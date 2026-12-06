@@ -13,10 +13,12 @@ import (
 // line (readerTopLine, issue #165) has it: topLine is the line at the top of
 // the text, from 0, of totalLines; lastTop the last line that may be at the
 // top (pageCounter); rows the number of rows of text the reader shows on
-// all of its pages, 0 while it shows none; and chapter the title of the
-// entry of the table of contents the top line is in (Session.CurrentEntry).
-func readerTopLine(line cf.TopLine, topLine, totalLines, lastTop, rows int, info fbutils.BookInfo, chapter string) string {
-	values := topLineValues(topLine, totalLines, lastTop, rows, info, chapter)
+// all of its pages, 0 while it shows none; chapter the title of the entry
+// of the table of contents the top line is in (Session.CurrentEntry); and
+// space tells a row of space, which a page key passes (PageTarget), or is
+// nil for a book without any.
+func readerTopLine(line cf.TopLine, topLine, totalLines, lastTop, rows int, info fbutils.BookInfo, chapter string, space func(int) bool) string {
+	values := topLineValues(topLine, totalLines, lastTop, rows, info, chapter, space)
 	return line.Render(func(name string) string { return values[name] })
 }
 
@@ -27,7 +29,7 @@ func (s *Session) topLine(topLine, totalLines int) string {
 	if lastTop < 0 {
 		lastTop = lastLineTop(totalLines, s.shownRows())
 	}
-	return readerTopLine(s.conf.TopLine, topLine, totalLines, lastTop, s.shownRows(), s.book.Info, s.chapter())
+	return readerTopLine(s.conf.TopLine, topLine, totalLines, lastTop, s.shownRows(), s.book.Info, s.chapter(), s.spaceRow())
 }
 
 // lastLineTop returns the first line at the top that shows the last of
@@ -39,7 +41,7 @@ func lastLineTop(totalLines, rows int) int {
 }
 
 // topLineValues returns the value of every name of cf.TopLineNames, as the
-// pattern form shows it.
+// pattern form shows it, with space as readerTopLine has it.
 //
 // The percent is 100 when the last line is on the screen
 // (common.LastLineShown), and else common.PercentRead of the top line, the
@@ -47,7 +49,7 @@ func lastLineTop(totalLines, rows int) int {
 // page counter counts to lastTop (pageCounter). Without a book (no lines)
 // all are 0. The author is empty for a book without one, and the chapter is
 // the one given.
-func topLineValues(topLine, totalLines, lastTop, rows int, info fbutils.BookInfo, chapter string) map[string]string {
+func topLineValues(topLine, totalLines, lastTop, rows int, info fbutils.BookInfo, chapter string, space func(int) bool) map[string]string {
 	percent, lines := 0, "0/0"
 	if totalLines > 0 {
 		percent = common.PercentRead(topLine, totalLines)
@@ -60,7 +62,7 @@ func topLineValues(topLine, totalLines, lastTop, rows int, info fbutils.BookInfo
 	return map[string]string{
 		"percent": fmt.Sprint(percent),
 		"lines":   lines,
-		"pages":   pageCounter(topLine, totalLines, lastTop, rows),
+		"pages":   pageCounter(topLine, totalLines, lastTop, rows, space),
 		"author":  authorForBook(info),
 		"title":   info.Title,
 		"chapter": chapter,
@@ -74,7 +76,11 @@ func topLineValues(topLine, totalLines, lastTop, rows int, info fbutils.BookInfo
 // and the counter is how many presses reach it from the top of the book, so
 // it is the last exactly there. Without a book it is "0/0", and while the
 // reader shows no rows it is empty.
-func pageCounter(topLine, totalLines, lastTop, rows int) string {
+//
+// Where a page key rounds past rows of space (space, PageTarget, #220) the
+// presses are counted as the key makes them, one at a time, so the counter
+// still agrees with the key: its last screen is where Page Down stops.
+func pageCounter(topLine, totalLines, lastTop, rows int, space func(int) bool) string {
 	if rows <= 0 {
 		return ""
 	}
@@ -85,8 +91,16 @@ func pageCounter(topLine, totalLines, lastTop, rows int) string {
 	step := max(rows-1, 1)
 	// presses is how many presses of a page key reach the last screen
 	presses := func(from int) int {
-		left := max(lastTop-max(from, 0), 0)
-		return (left + step - 1) / step
+		from = max(from, 0)
+		if space == nil {
+			left := max(lastTop-from, 0)
+			return (left + step - 1) / step
+		}
+		n := 0
+		for next := pageTarget(from, step, lastTop, space); next > from; next = pageTarget(from, step, lastTop, space) {
+			from, n = next, n+1
+		}
+		return n
 	}
 
 	pages := presses(0) + 1

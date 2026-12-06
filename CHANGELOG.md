@@ -4,6 +4,8 @@ The newest version first; the lines of a version in the order the changes were m
 
 ## Unreleased
 
+- [*] Reader: a page key, half-page key or a click that turns the page never leaves an empty row between paragraphs at the top of the screen: moving on it goes to the row of text after the space, moving back to the one before it, and the counter of screens counts the presses as the keys now make them; before, the top row could be the empty row. The line keys and the wheel still stop on it
+
 ## 0.13.0 (2026-12-06)
 
 - [*] Settings screen: where the settings file now says another value, the explanation says so before the setting's help, so that a narrow terminal shows it too, and a row too narrow for `the file now says red` says `file: red`

@@ -188,13 +188,13 @@ func (d display) readerPressed(key tea.Key) display {
 	case moveLineDown:
 		return d.scrolled(1)
 	case movePageUp:
-		return d.scrolled(-d.page())
+		return d.paged(-d.page())
 	case movePageDown:
-		return d.scrolled(d.page())
+		return d.paged(d.page())
 	case moveHalfUp:
-		return d.scrolled(-d.halfPage())
+		return d.paged(-d.halfPage())
 	case moveHalfDown:
-		return d.scrolled(d.halfPage())
+		return d.paged(d.halfPage())
 	case moveHome:
 		return d.scrolled(-d.book.top)
 	case moveEnd:
@@ -239,6 +239,13 @@ func (d display) scrolled(lines int) display {
 	return d
 }
 
+// paged returns the display after a key that moves the text by a page or
+// half of one, lines rows down or up: as scrolled, but never to a row of
+// space between two paragraphs at the top (app.Session.PageTarget, #220).
+func (d display) paged(lines int) display {
+	return d.scrolled(d.session.PageTarget(d.book.top, lines, d.lastPageTop()) - d.book.top)
+}
+
 // readerWheeled returns the display after a turn of the mouse wheel in the
 // reader, wherever the mouse is: the text moves by app.WheelLines lines.
 func (d display) readerWheeled(button tea.MouseButton) display {
@@ -266,7 +273,7 @@ func (d display) readerClicked(y int) display {
 		return d
 	}
 	if turn := d.clickTurn(y); turn != 0 {
-		return d.scrolled(turn * d.page())
+		return d.paged(turn * d.page())
 	}
 	return d
 }
