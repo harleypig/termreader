@@ -243,7 +243,7 @@ func (d display) scrolled(lines int) display {
 // half of one, lines rows down or up: as scrolled, but never to a row of
 // space between two paragraphs at the top (app.Session.PageTarget, #220).
 func (d display) paged(lines int) display {
-	return d.scrolled(d.session.PageTarget(d.book.top, lines, d.lastPageTop()) - d.book.top)
+	return d.scrolled(d.session.PageTarget(d.book.top, lines, d.lastPageTop(), d.shownRows()) - d.book.top)
 }
 
 // readerWheeled returns the display after a turn of the mouse wheel in the

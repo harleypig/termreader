@@ -59,9 +59,11 @@ func isSpaceRow(s *shown, line int) bool {
 }
 
 // checkPaged checks one press of a key that moves by step rows, down for
-// step above 0: the top is a row of text, the key moved at least step rows
-// unless it was stopped by an end of the book, and every row it moved past
-// step is space, so no text is skipped.
+// step above 0: the top is a row of text, and every row it moved past step
+// is space, so no text is skipped. Moving on, the key moved at least step
+// rows unless it was stopped by the end of the book. Moving back it may
+// stop short of step, where going back would have lost a row of text
+// (TestPageKeysShowEveryRow checks that), but then only over space.
 func checkPaged(t *testing.T, s *shown, key string, from, step int) {
 	t.Helper()
 	top := s.display.book.top
@@ -72,7 +74,14 @@ func checkPaged(t *testing.T, s *shown, key string, from, step int) {
 	switch {
 	case step > 0 && want >= s.display.lastPageTop(), step < 0 && want <= 0:
 		// stopped by an end, which is checked by the caller
-	case step > 0 && top < want, step < 0 && top > want:
+	case step < 0 && top > want:
+		for line := want; line < top; line++ {
+			if !isSpaceRow(s, line) {
+				t.Errorf("%s from line %d went to line %d, short of %d rows over text at line %d", key, from, top, -step, line)
+				break
+			}
+		}
+	case step > 0 && top < want:
 		t.Errorf("%s from line %d went to line %d, less than %d rows", key, from, top, step)
 	default:
 		lo, hi := min(want, top), max(want, top)
@@ -202,6 +211,55 @@ func TestPageDownThenUp(t *testing.T) {
 				s.press("PageDown")
 			}
 		})
+	}
+}
+
+// Page Down, Page Up, Page Down settles where a back key rounds forward
+// rather than lose a row of text (two rows of space): from every place Page
+// Down reaches, one Page Up and Page Down comes back to the same top or to
+// one at most the space below it, and a second goes nowhere new. The counter
+// never goes up on a Page Up.
+//
+// Goes red if the back key's forward rounding makes the pair drift on down
+// the book, or if the counter runs backwards.
+func TestPageUpDownSettles(t *testing.T) {
+	paragraphs := make([]string, 60)
+	for i := range paragraphs {
+		paragraphs[i] = fmt.Sprintf("Paragraph %02d %s", i+1, strings.Repeat("goes on for a while. ", i%3*2))
+	}
+	s := openBook(t, bookOptions{cols: 27, rows: 17, paragraphs: paragraphs,
+		conf: "readerParagraphSpace = 2\nreaderTopLine = <%{pages}>\n"})
+	counter := func() int {
+		var at, of int
+		if _, err := fmt.Sscanf(strings.Fields(s.title())[0], "<%d/%d>", &at, &of); err != nil {
+			t.Fatalf("the title %q has no counter: %v", s.title(), err)
+		}
+		return at
+	}
+	for presses := 0; ; presses++ {
+		if presses > s.display.book.lines {
+			t.Fatal("Page Down never reaches the end")
+		}
+		from := s.display.book.top
+		if from+s.display.page() >= s.display.lastPageTop() {
+			// at the end Page Down is held back, so it moves less than a
+			// page and the pair does not come back to it
+			break
+		}
+		s.press("PageDown")
+		p1 := s.display.book.top
+		before := counter()
+		s.press("PageUp")
+		if counter() > before {
+			t.Errorf("Page Up from line %d took the counter from %d to %d", p1, before, counter())
+		}
+		s.press("PageDown")
+		p2 := s.display.book.top
+		s.press("PageUp", "PageDown")
+		p3 := s.display.book.top
+		if p2 < p1 || p2 > p1+2 || p3 != p2 {
+			t.Errorf("from line %d Page Up and Page Down went to %d, and again to %d", p1, p2, p3)
+		}
 	}
 }
 

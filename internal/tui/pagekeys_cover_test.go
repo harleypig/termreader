@@ -9,8 +9,9 @@ import (
 // Walking a whole book with a page key forward shows every row of text on
 // some screen (#220): the rounding passes over rows of space only, so the
 // screens one press apart leave no row of text between them. Checked for
-// Page Down, half a page down and a click in the bottom band, and for half
-// a page up walking back, with one and two pages, at an odd and an even
+// Page Down, half a page down and a click in the bottom band, and for Page
+// Up, b, Ctrl+B, half a page up and a click in the top band walking back,
+// with one and two pages, at an odd and an even
 // height, and with one, two and three rows of space between paragraphs, in
 // a book whose paragraphs take one, two or three rows, so that the rounding
 // meets runs of space it lands in the middle of.
@@ -22,11 +23,11 @@ import (
 // row or two leaves them green; they are walked to hold them to the same
 // bar should their step ever grow.
 //
-// Not covered here: Page Up walking back, which fails this bar today.
-// Rounding back by two or more rows of space moves the bottom of the screen
-// up by as many, past the one row a page keeps from the screen before, so
-// a row of text above the old top is on neither screen. Add Page Up to the
-// keys once that is settled.
+// The back keys go red if they round back by two or more rows of space:
+// that moves the bottom of the screen up past the one row a page keeps from
+// the screen before, so a row of text above the old top is on neither
+// screen (seen red at 27x17 with two rows of space before PageTarget
+// rounded forward there instead).
 func TestPageKeysShowEveryRow(t *testing.T) {
 	paragraphs := make([]string, 90)
 	for i := range paragraphs {
@@ -41,6 +42,10 @@ func TestPageKeysShowEveryRow(t *testing.T) {
 		{"d", true, func(s *shown) { s.press("d") }},
 		{"a click in the bottom band", true, func(s *shown) { s.click(0, 10, s.display.height) }},
 		{"u", false, func(s *shown) { s.press("u") }},
+		{"PageUp", false, func(s *shown) { s.press("PageUp") }},
+		{"b", false, func(s *shown) { s.press("b") }},
+		{"Ctrl+B", false, func(s *shown) { s.press("C-b") }},
+		{"a click in the top band", false, func(s *shown) { s.click(0, 10, 1) }},
 	}
 	walked := 0
 	for _, size := range []struct {
@@ -60,8 +65,8 @@ func TestPageKeysShowEveryRow(t *testing.T) {
 		}
 	}
 	// the floor: every size, space and key above was walked
-	if walked != 4*3*4 {
-		t.Errorf("walked %d books, want %d", walked, 4*3*4)
+	if walked != 4*3*8 {
+		t.Errorf("walked %d books, want %d", walked, 4*3*8)
 	}
 }
 

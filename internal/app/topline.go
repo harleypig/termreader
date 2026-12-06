@@ -97,7 +97,7 @@ func pageCounter(topLine, totalLines, lastTop, rows int, space func(int) bool) s
 			return (left + step - 1) / step
 		}
 		n := 0
-		for next := pageTarget(from, step, lastTop, space); next > from; next = pageTarget(from, step, lastTop, space) {
+		for next := pageTarget(from, step, lastTop, rows, space); next > from; next = pageTarget(from, step, lastTop, rows, space) {
 			from, n = next, n+1
 		}
 		return n
