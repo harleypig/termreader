@@ -4,6 +4,8 @@ The newest version first; the lines of a version in the order the changes were m
 
 ## Unreleased
 
+## 0.13.0 (2026-12-06)
+
 - [*] Settings screen: where the settings file now says another value, the explanation says so before the setting's help, so that a narrow terminal shows it too, and a row too narrow for `the file now says red` says `file: red`
 - [*] Settings screen: a line taken out of the settings file since the reader started is told as a changed line is (`the file now says default`); before, the row showed the value this reader runs with and no note, as though it were the default
 - [*] Settings screen: a control character in a value the settings file now says is shown as a space in the row's note; before, it reached the terminal
