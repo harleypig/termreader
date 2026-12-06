@@ -346,9 +346,15 @@ func TestSettingsScreenKeepsForThisRun(t *testing.T) {
 	wide := settingsScreenFormat(t, book, settingsScreenWidth, false)
 	narrow := settingsScreenFormat(t, book, 40, false)
 
+	// a page of 21 rows on, rounded past a row of space to the row of text
+	// after it (#220)
+	second := 21
+	for wide[second].Frame == fb2text.Space {
+		second++
+	}
 	s.Press("PageDown")
-	waitReaderRows(s, "the second page", wide, 21)
-	top := fb2text.RowOf(narrow, wide[21].Line, wide[21].Offset)
+	waitReaderRows(s, "the second page", wide, second)
+	top := fb2text.RowOf(narrow, wide[second].Line, wide[second].Offset)
 
 	openSettingsScreen(s)
 	settingsSelect(s, settingsRowMaxWidth)
