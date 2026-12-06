@@ -138,9 +138,11 @@
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks. Small
-## capitals and changed letters are drawn in capitals, letter for letter,
-## so the text itself, and a place in it, never change. Two more parts,
-## layout and hidden, are not built yet and are refused. readerBoxes is
+## capitals and text the styles put in capitals are drawn in capitals,
+## text they put in small letters in small letters, and capitalised words
+## with a capital at the start of each word, all letter for letter, so the
+## text itself, and a place in it, never change. Two more parts, layout
+## and hidden, are not built yet and are refused. readerBoxes is
 ## another name for the boxes part; where the file sets both, the later
 ## line counts, and a later line that disagrees is reported.
 #readerBookStyles = looks
@@ -165,16 +167,16 @@
 ## kinds are italic, bold, bolditalic (both at once; by default the looks
 ## of italic and bold together), underline, struck, fixed and smallcaps
 ## (small capitals an EPUB book's styles ask for, which are drawn in
-## capitals letter for letter whatever their look). A look is
-## one or more of bold, dim, italic, underline, strike and a color of the
-## text (black, red, green, yellow, blue, magenta, cyan, white or
-## default), joined by +; plain shows the kind as plain text. default is the color of the rest of the text, so
-## italic:default alone is plain text too. A kind you leave out keeps its
-## default look: italic for italic, bold for bold, underline for
-## underline, strike for struck, dim for fixed and plain for smallcaps.
-## Of a kind you name
-## twice, the last one counts. For example, for a terminal that shows no
-## italic, underline it in cyan, and show fixed-width text as plain text:
+## capitals letter for letter whatever their look). A look is one or more
+## of bold, dim, italic, underline, strike and a color of the text (black,
+## red, green, yellow, blue, magenta, cyan, white or default), joined by +;
+## plain shows the kind as plain text. default is the color of the rest of
+## the text, so italic:default alone is plain text too. A kind you leave
+## out keeps its default look: italic for italic, bold for bold, underline
+## for underline, strike for struck, dim for fixed and plain for smallcaps.
+## Of a kind you name twice, the last one counts. For example, for a
+## terminal that shows no italic, underline it in cyan, and show
+## fixed-width text as plain text:
 ##   termreader -o "readerStyles=italic:underline+cyan fixed:plain" book.fb2
 #readerStyles = 0
 
