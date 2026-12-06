@@ -138,9 +138,11 @@
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks. Small
-## capitals and changed letters are drawn in capitals, letter for letter,
-## so the text itself, and a place in it, never change. Two more parts,
-## layout and hidden, are not built yet and are refused. readerBoxes is
+## capitals and text the styles put in capitals are drawn in capitals,
+## text they put in small letters in small letters, and capitalised words
+## with a capital at the start of each word, all letter for letter, so the
+## text itself, and a place in it, never change. Two more parts, layout
+## and hidden, are not built yet and are refused. readerBoxes is
 ## another name for the boxes part; where the file sets both, the later
 ## line counts, and a later line that disagrees is reported.
 #readerBookStyles = looks
