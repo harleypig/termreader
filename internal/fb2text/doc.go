@@ -27,8 +27,9 @@
 // (Line.Block, Line.Break), that a line is a note (Line.Note), where a
 // picture stood (Line.Pictures), and whether it lies in a box (Line.Box).
 // A caller that wants less asks for less, as
-// WithoutBoxes does; FormatBook reads none of it but the boxes, so a book
-// looks as it did. The next person to add a tag hands it on the same way,
+// WithoutBoxes does; FormatBook reads none of it but the boxes and the
+// block of a subtitle or an author's line, which it centres or sets to the
+// right (#222). The next person to add a tag hands it on the same way,
 // or adds it to the list below with the reason.
 //
 // In FB2, <emphasis> is Emphasised, <strong> Strong, <strikethrough>

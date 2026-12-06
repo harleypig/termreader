@@ -1309,15 +1309,35 @@ func formatLine(parsed []Line, ind int, marks []Mark, maxWidth int, justify, not
 		// An empty line inside an epigraph does not end it.
 		made = []Row{{}}
 
-	default:
+	case Paragraph:
 		*inEpi = false
-		made, places = rows(line.Text, maxWidth-len(paragraphIndent), maxWidth, justify, place)
-		if made[0].Text != "" {
-			made[0].Text = paragraphIndent + made[0].Text
+		if line.Block != SubtitleBlock && line.Block != AuthorBlock {
+			made, places = paragraphRows(line.Text, maxWidth, justify, place)
+			break
+		}
+		// A subtitle is centred and the author of a poem or a quotation set
+		// to the right (#222): broken into rows as a long title is, and then
+		// each row of either.
+		made, places = rows(line.Text, maxWidth, maxWidth, false, place)
+		for k := range made {
+			if made[k].Text == "" {
+				continue
+			}
+			shift := maxWidth - cellsOf(made[k].Text, TerminalCells)
+			if line.Block == SubtitleBlock {
+				made[k].Text = center(made[k].Text, maxWidth)
+				shift /= 2
+			} else {
+				made[k].Text = strings.Repeat(" ", shift) + made[k].Text
+			}
 			if place {
-				places[0].prefix += len(paragraphIndent)
+				places[k].prefix += shift
 			}
 		}
+
+	default:
+		*inEpi = false
+		made, places = paragraphRows(line.Text, maxWidth, justify, place)
 	}
 
 	for k := range made {
@@ -1327,6 +1347,20 @@ func formatLine(parsed []Line, ind int, marks []Mark, maxWidth int, justify, not
 		markRows(made, places, line.Text, marks)
 	}
 	return made
+}
+
+// paragraphRows returns the rows of a paragraph of text for the width
+// maxWidth, and where each is in text with place set, as rows does: the
+// first row begins with the paragraph's indent.
+func paragraphRows(text string, maxWidth int, justify, place bool) ([]Row, []placing) {
+	made, places := rows(text, maxWidth-len(paragraphIndent), maxWidth, justify, place)
+	if made[0].Text != "" {
+		made[0].Text = paragraphIndent + made[0].Text
+		if place {
+			places[0].prefix += len(paragraphIndent)
+		}
+	}
+	return made, places
 }
 
 // placing is where the text of a row is in the text of its line: the bytes

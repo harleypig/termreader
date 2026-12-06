@@ -5,6 +5,7 @@ The newest version first; the lines of a version in the order the changes were m
 ## Unreleased
 
 - [*] Reader: a page key, half-page key or a click that turns the page never leaves an empty row between paragraphs at the top of the screen: moving on it goes to the row of text after the space, moving back to the one before it, and the counter of screens counts the presses as the keys now make them; before, the top row could be the empty row. The line keys and the wheel still stop on it
+- [*] Reader: a subtitle of an FB2 book stands centred, as a title does but without the empty rows around it, and the author under a poem or a quotation is set to the right, as an epigraph's author is; each row of a long one is centred or set to the right. Before, both were indented like a paragraph
 
 ## 0.13.0 (2026-12-06)
 

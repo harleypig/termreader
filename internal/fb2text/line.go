@@ -18,6 +18,11 @@ const (
 	// it. A word wider than a row begins a row and is cut where it is full.
 	// With justification on, every row of a paragraph but the last is
 	// stretched to the full width with extra spaces.
+	//
+	// A paragraph whose Block is SubtitleBlock or AuthorBlock is broken
+	// into rows as a long title is, without indent and never stretched,
+	// and then each row of a subtitle is centred as a title is, and each
+	// row of an author's line ends at the right edge (#222).
 	Paragraph LineKind = iota
 	// Title is a line of a title; there can be several in a row. FormatBook
 	// centres a title that fits the width and breaks a longer one into rows
@@ -118,7 +123,8 @@ type Line struct {
 	Links []Link
 	// Block says what kind of block of the book the line came from, where
 	// the book says more than Kind does: a Paragraph may be a verse, a
-	// subtitle, a list item. FormatBook does not read it.
+	// subtitle, a list item. FormatBook reads it only to centre a subtitle
+	// and to set an author's line to the right (see Paragraph).
 	Block Block
 	// List and Item tell which list and which item of it the line stands
 	// in, where a parser knows lists (EPUB <ul>, <ol> and <li>): List

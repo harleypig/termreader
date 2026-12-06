@@ -2,6 +2,7 @@ package fb2text
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,10 +28,15 @@ func TestMoreBesideTheTextChangesNoText(t *testing.T) {
 
 	got, want := parseBody(t, rich), parseBody(t, plain)
 	sameLines(t, got, want)
+	// The block of a subtitle is the one thing beside the text the rows
+	// show: it is centred (#222). The plain book's line is given that block
+	// alone, so the rows still show that nothing else changes them.
+	shownWant := slices.Clone(want)
+	shownWant[1].Block = SubtitleBlock
 	for _, width := range []int{20, 33, 80} {
 		for _, justify := range []bool{false, true} {
 			a, _ := FormatBook(got, width, justify)
-			b, _ := FormatBook(want, width, justify)
+			b, _ := FormatBook(shownWant, width, justify)
 			if strings.Join(a, "\n") != strings.Join(b, "\n") {
 				t.Errorf("width %d, justify %v: rows differ:\n%s\nwant\n%s", width, justify, strings.Join(a, "\n"), strings.Join(b, "\n"))
 			}
