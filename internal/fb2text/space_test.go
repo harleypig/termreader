@@ -86,9 +86,9 @@ func TestSpaceBetweenParagraphs(t *testing.T) {
 // No space between a poem's verses, next to a subtitle, or between the
 // parts of a paragraph a line break split; space again between the
 // paragraphs around them that are none of these. No space before the author
-// of a poem or a quotation, nor after a poem's author. Two stanzas run on
-// into each other, since the parsers hand on nothing about where the second
-// begins.
+// of a poem or a quotation, nor after a poem's author. The verses here say
+// nothing of a stanza, so they run on; the space a stanza takes is
+// TestSpaceBetweenStanzas'.
 //
 // Each case goes red if its part of the rule in joined is taken out.
 func TestNoSpaceInsideABlock(t *testing.T) {

@@ -185,6 +185,11 @@
 //     reader that shows no ruby puts around it) is left out.
 //   - The heading level of a title line (kept for the table of contents
 //     only), and that an empty line was an hr.
+//   - A subtitle, a poem's verses, its author and where a stanza begins
+//     (fb2text.SubtitleBlock, VerseBlock, AuthorBlock, Line.Stanza): HTML
+//     has no element for any of them, and a book marks them only by its own
+//     classes and stylesheet, which the normal form of the book's styles
+//     (#190) is the place to read. No line of an EPUB book carries them.
 //   - A list item's marker, the " | " between table cells and the quotation
 //     marks of q are written into the text. These are display choices made
 //     in the parser; taking them out changes Text, and with it every saved

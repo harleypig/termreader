@@ -139,6 +139,12 @@ type Line struct {
 	// EPUB <br>, or a line of a <pre>), not at the end of the block: the
 	// next line is the same block going on. FormatBook does not read it.
 	Break bool
+	// Stanza tells that the line is the first of a stanza of a poem (FB2
+	// <stanza>): its title, its subtitle or its first verse, whichever comes
+	// first. FormatLayout puts the space between paragraphs before it, but
+	// before the first stanza of a poem (#223). It lies in the padding after
+	// Break, so a line is no larger for it.
+	Stanza bool
 	// Note is the id a link reaches a note by, on every line of the note
 	// that has text and its empty lines; empty for a line that is no note.
 	// What makes a note is in the documentation of each parser. A note
@@ -401,7 +407,7 @@ func (l Line) String() string {
 
 // GoString returns, for the %#v verb, what String returns followed by
 // everything else the line carries that is not empty: its marks, links,
-// block, break, note and pictures. String leaves them out because the
+// block, break, stanza, note and pictures. String leaves them out because the
 // tests compare lines by it; a test that compares whole lines prints them
 // with %#v to show what differs. It is meant to be read, not compiled.
 //
@@ -423,6 +429,9 @@ func (l Line) GoString() string {
 	}
 	if l.Break {
 		out.WriteString(" break")
+	}
+	if l.Stanza {
+		out.WriteString(" stanza")
 	}
 	if l.Note != "" {
 		fmt.Fprintf(&out, " note %q", l.Note)

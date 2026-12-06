@@ -38,8 +38,9 @@
 // Note, and an address "#id" landing on the element with that id. <v> is a
 // VerseBlock, <subtitle> a SubtitleBlock, a <p> of a <cite> a CiteBlock,
 // <text-author> outside an epigraph an AuthorBlock, <td> and <th> a
-// TableBlock. A line of a <section> with an id in a <body name="notes"> (or
-// "comments") has that id as its Note.
+// TableBlock. The first line of a <stanza>, its title, subtitle or first
+// verse, is a Stanza. A line of a <section> with an id in a <body
+// name="notes"> (or "comments") has that id as its Note.
 //
 // An <image> of a body, inside a paragraph or between paragraphs, is a
 // Picture: its l:href as Ref ("#cover.jpg", the id of a <binary>), its alt
@@ -58,9 +59,10 @@
 //   - The description beyond BookInfo (annotation, keywords, date, cover
 //     page, translator, document-info, publish-info, custom-info): it is
 //     not the text of the book, and no caller asks for it.
-//   - The structure of a <poem>, <stanza> and <table> beyond the block of
-//     each line, a <date> in a poem (a Paragraph), and xml:lang: no caller
-//     asks for them, and each would be a field on every line.
+//   - The structure of a <poem> and a <table> beyond the block of each line,
+//     and of a <stanza> beyond where it begins, a <date> in a poem (a
+//     Paragraph), and xml:lang: no caller asks for them, and each would be
+//     a field on every line.
 //   - That a title is that of a <poem> or a <stanza>: it is a Title line,
 //     as a section's title is, and only a section's title is in the table
 //     of contents. No caller asks to tell them apart.
