@@ -173,7 +173,7 @@ var settingGroups = []settingGroup{
 	{"Colours and styles", []string{"textColor", "backColor", "readerStyles", "readerBookStyles", "readerBoxes", "readerEndMark"}},
 	{"Page", []string{
 		"justify", "readerPages", "readerMaxWidth", "readerParagraphSpace", "readerMargin",
-		"readerTopLine", "readerEndSpace",
+		"readerTopLine", "readerEndSpace", "readerLinks",
 	}},
 	{"Mouse", []string{"readerMouse", "readerClickArea"}},
 	{"Search", []string{"readerSearch"}},

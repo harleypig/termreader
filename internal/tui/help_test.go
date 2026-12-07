@@ -209,6 +209,19 @@ func keyChecks() map[app.KeyView]map[string]keyCheck {
 					t.Errorf("%s does not copy the text on the screen", key)
 				}
 			},
+			"show or hide the addresses of links": func(t *testing.T, key string) {
+				s := readerAt(t)
+				s.pressShown(key)
+				if !s.display.session.Config().Links {
+					t.Errorf("%s does not show the addresses of links", key)
+				}
+				s.wantAt(50)
+				s.pressShown(key)
+				if s.display.session.Config().Links {
+					t.Errorf("%s again does not hide them", key)
+				}
+				s.wantAt(50)
+			},
 			"quit": func(t *testing.T, key string) {
 				if !quits(readerAt(t).pressShown(key)) {
 					t.Errorf("%s does not end the program", key)

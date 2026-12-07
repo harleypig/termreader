@@ -202,6 +202,7 @@ Reader:
   s                       open the settings
   F1, h                   show the keys
   c                       copy the text on the screen, without the frame
+  l                       show or hide the addresses of links
   q                       quit
   Wheel                   three lines up or down
   Click                   top/bottom rows: a page up/down

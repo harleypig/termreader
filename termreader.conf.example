@@ -156,6 +156,18 @@
 ## In this file it takes the same values as useDb.
 #readerBoxes = 0
 
+## Show a link of a book that leads out of it with its address, as
+## [text](address): https:, mailto: and every other address with a scheme.
+## The default is off, which shows the text alone. The key l in the reader
+## turns it on and off for the run, without saving it.
+##
+## In this file it takes the same values as useDb. A link inside the book,
+## such as a note's mark or a chapter, shows its text alone either way, as
+## does a link whose text is its address. The place in the book, a search
+## and the table of contents go by the book's own text, so they stay the
+## same; the copy key copies the addresses on the screen with the text.
+#readerLinks = 1
+
 ## Show the styles of a book's text: italic, bold, underlined, struck
 ## through and fixed-width text each look different from plain text and
 ## from each other, as far as the terminal can show them; off, all of the

@@ -302,6 +302,11 @@ const (
 	Highlighted
 	// Styled is an FB2 <style>, whose name is the Mark's Name.
 	Styled
+	// Added is no mark of the book, and no parser sets it: it is the kind
+	// of a RowMark on the characters FormatLayout adds to a row that the
+	// book does not have, the brackets and the address of a link shown
+	// with its address (Layout.Links, #193).
+	Added
 )
 
 // String returns the name of the kind.
@@ -337,6 +342,8 @@ func (k MarkKind) String() string {
 		return "highlighted"
 	case Styled:
 		return "styled"
+	case Added:
+		return "added"
 	}
 	return fmt.Sprintf("mark %d", uint8(k))
 }

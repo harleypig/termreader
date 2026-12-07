@@ -260,9 +260,9 @@ func rowMarks(row fbutils.Row, text []rune, found [][2]int) []bool {
 	}
 
 	// a space the formatting added between two marked characters of one
-	// match is marked with them
+	// match is marked with them; a link's address is not
 	for i := range chars {
-		if chars[i] >= 0 {
+		if chars[i] >= 0 || chars[i] == addedChar {
 			continue
 		}
 		before, after := -1, -1
@@ -284,16 +284,32 @@ func rowMarks(row fbutils.Row, text []rune, found [][2]int) []bool {
 	return marks
 }
 
+// addedChar is what rowChars gives a character of a row that is no text of
+// the book: the brackets and the address of a link (links.go).
+const addedChar = -2
+
 // rowChars returns for each character of the text of row the character of
 // text, the text of its line, that it shows, or -1 for a space the
-// formatting added: to indent, centre or shift the row, or to justify it.
-// The row shows the text from its Offset on as it is, but for those spaces
-// and for the spaces where a row ends, which are in no row.
+// formatting added: to indent, centre or shift the row, or to justify it,
+// and addedChar for a character of a link's address (fbutils.Added). The
+// row shows the text from its Offset on as it is, but for those and for
+// the spaces where a row ends, which are in no row.
 func rowChars(row fbutils.Row, text []rune) []int {
 	shown := []rune(row.Text)
 	chars := make([]int, len(shown))
+	for _, m := range row.Marks {
+		if m.Kind != fbutils.Added {
+			continue
+		}
+		for k := max(m.Start, 0); k < min(m.End, len(chars)); k++ {
+			chars[k] = addedChar
+		}
+	}
 	at := row.Offset
 	for i, r := range shown {
+		if chars[i] == addedChar {
+			continue
+		}
 		chars[i] = -1
 		if at < len(text) && text[at] == r {
 			chars[i] = at

@@ -39,10 +39,11 @@ func (s *Session) Config() *cf.Config {
 // changes in the display. Per setting:
 //
 //   - justify, readerPages, readerMaxWidth, readerBoxes,
-//     readerParagraphSpace and readerMargin: the book is formatted again
-//     for the new page width and justification, with or without its boxes
-//     (from the lines as parsed, which keep the marks of a box either way),
-//     with the new space between paragraphs and margin in a box, and the
+//     readerParagraphSpace, readerMargin and readerLinks: the book is
+//     formatted again for the new page width and justification, with or
+//     without its boxes (from the lines as parsed, which keep the marks of
+//     a box either way), with the new space between paragraphs and margin
+//     in a box, with or without the addresses of its links, and the
 //     margin of a page is in Book; the line at the top is
 //     the one that holds the place the book is read at, as after a resize:
 //     the same text stays at the top. The place does not change, so
@@ -93,7 +94,7 @@ func (s *Session) Configure(conf *cf.Config, width int) Configured {
 		s.readForm()
 	}
 	if s.length > 0 && (pageWidth != s.width || conf.Justify != old.Justify || conf.NoBoxes != old.NoBoxes || looks ||
-		conf.ParagraphSpace != old.ParagraphSpace || conf.Margin != old.Margin) {
+		conf.ParagraphSpace != old.ParagraphSpace || conf.Margin != old.Margin || conf.Links != old.Links) {
 		if lines, err := s.formatRows(&s.book, pageWidth); err == nil && len(lines) > 0 {
 			s.lines, s.width = lines, pageWidth
 			s.position = fbutils.RowOf(lines, s.place.Paragraph, s.place.Offset)

@@ -269,6 +269,14 @@ func isReaderCopy(key tea.Key) bool {
 	return letter == 'c'
 }
 
+// isLinksKey tells whether a key is l, which shows the addresses of the
+// links of the book in the reader and hides them again, for this run
+// (issue #193). In the library l is typed into the filter.
+func isLinksKey(key tea.Key) bool {
+	letter, _ := letterOf(key)
+	return letter == 'l'
+}
+
 // isSettingsKey tells whether a key is s, which opens the settings screen
 // from the reader (issue #168). In the library s is typed into the filter.
 func isSettingsKey(key tea.Key) bool {
