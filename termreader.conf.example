@@ -132,19 +132,35 @@
 
 ## Take from a book's own styles what the terminal can show: looks, the
 ## look of stretches of text an EPUB book's stylesheet asks for (italic or
-## upright, bold or not, underline, small capitals and the like), and
-## boxes, an author's note in a frame. The default, on, takes both; off
-## takes neither, so text has the looks of its tags alone (readerStyles).
+## upright, bold or not, underline, small capitals and the like); layout,
+## where its paragraphs stand; and boxes, an author's note in a frame. The
+## default, on, takes all three; off takes none, so text has the looks of
+## its tags alone (readerStyles) and the reader's own layout.
 ##
 ## In this file on and off take the same values as useDb. To take some of
-## it, list the parts, separated by spaces or commas: boxes, looks. Small
-## capitals and text the styles put in capitals are drawn in capitals,
-## text they put in small letters in small letters, and capitalised words
-## with a capital at the start of each word, all letter for letter, so the
-## text itself, and a place in it, never change. Two more parts, layout
-## and hidden, are not built yet and are refused. readerBoxes is
-## another name for the boxes part; where the file sets both, the later
-## line counts, and a later line that disagrees is reported.
+## it, list the parts, separated by spaces or commas: boxes, looks,
+## layout. Small capitals and text the styles put in capitals are drawn in
+## capitals, text they put in small letters in small letters, and
+## capitalised words with a capital at the start of each word, all letter
+## for letter, so the text itself, and a place in it, never change.
+##
+## What layout takes, for a paragraph (a title, a subtitle, a verse, an
+## epigraph and an author's line keep the reader's own layout):
+##   text-align: center and right set its rows centred or at the right;
+##     left and start keep the reader's own, and justify is readerJustify's.
+##   margin-left, padding-left, margin-right, padding-right: columns kept
+##     free at that side, an em two columns; the text keeps 20 columns.
+##   text-indent: its first row's indent in place of the reader's two
+##     columns; a negative one hangs the first row out to the left.
+##   margin-top, margin-bottom: empty rows above and below it, an em one
+##     row, at most 3; where the reader puts readerParagraphSpace rows,
+##     the larger of the two.
+## Space that every paragraph of the book has at a side is the page's, and
+## readerMargin stands in its place. The text never moves: a place in the
+## book, a search and a copy are the same with layout on or off. One more
+## part, hidden, is not built yet and is refused. readerBoxes is another
+## name for the boxes part; where the file sets both, the later line
+## counts, and a later line that disagrees is reported.
 #readerBookStyles = looks
 
 ## Show an author's note of an EPUB book in a box: a block the book's

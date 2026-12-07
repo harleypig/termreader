@@ -1165,6 +1165,23 @@ type Layout struct {
 	// the rows are those of the book's own text (see links.go), and the
 	// lines are not changed.
 	Links func(line int) []Link
+	// Place, where not nil, gives for a line by its index where a book asks
+	// it to stand (#190), where ok is true. Only a paragraph the reader lays
+	// out as one takes it across its rows (not a title, an epigraph, a
+	// verse, a subtitle or an author's line); see Placement. Its rows keep
+	// their Line and Offset, and the lines are not changed.
+	//
+	// Above and Below put rows of space between two lines where either
+	// takes its placement: the larger of the lower line's Above and the
+	// upper line's Below, at most MaxPlaceSpace, as margins that meet give
+	// the larger. Where the reader puts the space between paragraphs
+	// (Space) the larger of the two counts, so a book never takes away the
+	// reader's space; where the reader puts none, the book's stands alone.
+	// None is put after a SectionStart, whose empty row stands, before a
+	// SectionStart or an EmptyLine, nor above the first row; an EmptyLine
+	// above counts as one row of it. Where a box begins or ends between the
+	// two lines, the rows are outside the box.
+	Place func(line int) (p Placement, ok bool)
 }
 
 // FormatLayout is FormatRows with the space between paragraphs and the
@@ -1197,28 +1214,57 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 	// the line before is a paragraph, and no box began or ended after it
 	afterParagraph := false
 
+	// the placement of the line before and of this one, where the line takes
+	// one (Layout.Place)
+	var before, here *Placement
+	placeOf := func(ind int) *Placement {
+		if layout.Place == nil || !takesPlace(parsed[ind]) {
+			return nil
+		}
+		if p, ok := layout.Place(ind); ok {
+			return &p
+		}
+		return nil
+	}
+	spaceRows := func(ind, n int, frame Frame) {
+		for range n {
+			formatted = append(formatted, Row{Line: ind, Frame: frame})
+		}
+	}
+
 	for ind, line := range parsed {
+		before, here = here, placeOf(ind)
+		book := 0
+		if ind > 0 && len(formatted) > 0 {
+			book = bookSpace(parsed, ind, before, here)
+		}
+
 		edge := false
 		if inBox && (line.Box == 0 || line.Box&BoxStart != 0) {
 			closeBox()
 			edge = true
 		}
 		if !inBox && line.Box != 0 {
+			spaceRows(ind, book, Space)
 			top := Row{Line: ind, Frame: FrameTop}
 			if !sides {
 				top.Frame = RuleAbove
 			}
 			formatted = append(formatted, top)
 			inBox, inEpi, edge = true, false, true
+		} else if edge {
+			spaceRows(ind, book, Space)
 		}
-		if afterParagraph && !edge && spaced(parsed, ind) {
+		if !edge {
+			n := book
+			if afterParagraph && spaced(parsed, ind) {
+				n = max(n, layout.Space)
+			}
 			frame := Space
 			if inBox && sides {
 				frame = FrameSpace
 			}
-			for range layout.Space {
-				formatted = append(formatted, Row{Line: ind, Frame: frame})
-			}
+			spaceRows(ind, n, frame)
 		}
 		width := maxWidth
 		if inBox && sides {
@@ -1230,7 +1276,7 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 				marks = m
 			}
 		}
-		rows := formatLine(parsed, ind, marks, layout.Links, width, justify, len(formatted) > 0, &inEpi, &epiWidth)
+		rows := formatLine(parsed, ind, marks, layout.Links, here, width, justify, len(formatted) > 0, &inEpi, &epiWidth)
 		if inBox && sides {
 			for k := range rows {
 				rows[k].Frame, rows[k].Indent = FrameText, indent
@@ -1289,12 +1335,35 @@ func joined(parsed []Line, ind int) bool {
 	return before.Block == AuthorBlock && parsed[i].Block == VerseBlock
 }
 
+// bookSpace returns the rows of space a book's placements put above the
+// line parsed[ind], after the line before it, as Layout.Place says; before
+// and here are their placements, nil for a line that takes none. ind is 1
+// or more.
+func bookSpace(parsed []Line, ind int, before, here *Placement) int {
+	if parsed[ind-1].Kind == SectionStart || parsed[ind].Kind == SectionStart || parsed[ind].Kind == EmptyLine {
+		return 0
+	}
+	n := 0
+	if here != nil {
+		n = int(here.Above)
+	}
+	if before != nil {
+		n = max(n, int(before.Below))
+	}
+	// the empty row of an EmptyLine above is one row of the space already
+	if parsed[ind-1].Kind == EmptyLine {
+		n--
+	}
+	return min(max(n, 0), MaxPlaceSpace)
+}
+
 // formatLine returns the rows of the line ind of parsed for the width
 // maxWidth, as FormatRows describes them, each with its Line and Offset set,
-// and marks cut to them; links are Layout.Links. notFirst tells that rows
-// come before them; inEpi and epiWidth carry whether an epigraph is being
+// and marks cut to them; links are Layout.Links, and pl the line's
+// placement, nil for none (Layout.Place). notFirst tells that rows come
+// before them; inEpi and epiWidth carry whether an epigraph is being
 // formatted, and the width of its longest line, from one line to the next.
-func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, maxWidth int, justify, notFirst bool, inEpi *bool, epiWidth *int) []Row {
+func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, pl *Placement, maxWidth int, justify, notFirst bool, inEpi *bool, epiWidth *int) []Row {
 	line := parsed[ind]
 	// the text the rows show: the line's own, or with the addresses of
 	// links put into it, which are marked
@@ -1363,6 +1432,10 @@ func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, ma
 
 	case Paragraph:
 		*inEpi = false
+		if pl != nil && pl.placed() {
+			made, places = placedRows(line.Text, *pl, maxWidth, justify, place)
+			break
+		}
 		if line.Block != SubtitleBlock && line.Block != AuthorBlock {
 			made, places = paragraphRows(line.Text, maxWidth, justify, place)
 			break
