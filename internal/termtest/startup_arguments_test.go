@@ -9,7 +9,7 @@ import "testing"
 func TestStartupTooManyArguments(t *testing.T) {
 	dir := t.TempDir()
 	first := Book(t, dir, "english.fb2")
-	second := Book(t, dir, "reader-long.fb2")
+	second := longBookFile(t, dir)
 
 	s := StartProgram(t, ShellOptions{Options: Options{Dir: dir}}, binary, first, second)
 

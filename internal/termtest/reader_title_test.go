@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The title line of the reading view (issue #58): percent read, the line at
@@ -17,7 +19,7 @@ import (
 // line to its last position (#227) and back, one line at a time.
 func TestReaderTitleFollowsEveryLine(t *testing.T) {
 	// 82 columns: english.fb2 has 32 lines at this width.
-	r := openReader(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
+	r := openTestdata(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
 	total := len(r.Lines)
 	if total != 32 {
 		t.Fatalf("the book has %d lines, want 32", total)
@@ -78,7 +80,7 @@ func TestReaderTitleFollowsEveryLine(t *testing.T) {
 // The first line is [1/total]; the book is at 100% from where its last line
 // comes onto the screen (issue #112).
 func TestReaderTitleAtTheFirstAndTheLastLine(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	if len(r.Lines) != longSampleLines {
 		t.Fatalf("the book has %d lines, want %d", len(r.Lines), longSampleLines)
 	}
@@ -128,7 +130,7 @@ func TestReaderTitleAtTheFirstAndTheLastLine(t *testing.T) {
 
 // The title after a page key is the one of the new first line, too.
 func TestReaderTitleAfterPageKeys(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	if len(r.Lines) != longSampleLines {
 		t.Fatalf("the book has %d lines, want %d", len(r.Lines), longSampleLines)
 	}
@@ -145,23 +147,31 @@ func TestReaderTitleAfterPageKeys(t *testing.T) {
 }
 
 func TestReaderTitleNamesTheAuthorAndTheBook(t *testing.T) {
+	// built writes b into the directory of the session.
+	built := func(b testsupport.Book) func(t *testing.T, dir string) string {
+		return func(t *testing.T, dir string) string { return fb2File(t, dir, "book.fb2", b) }
+	}
 	tests := []struct {
-		name, book, title string
+		name  string
+		book  func(t *testing.T, dir string) string
+		title string
 	}{
-		{"initial of the first name, last name and title", "english.fb2",
+		{"initial of the first name, last name and title",
+			func(t *testing.T, dir string) string { return Book(t, dir, "english.fb2") },
 			"J.Doe - The Golden Sample"},
-		{"last name only for an author without a first name", "reader-lastname.fb2",
+		{"last name only for an author without a first name", built(lastNameBook()),
 			"Voltaire - A Book By One Name"},
-		{"non-ASCII names are intact", "reader-cyrillic.fb2",
+		{"non-ASCII names are intact", built(cyrillicBook()),
 			"Л.Толстой - Война и мир"},
 		// before #160 the line showed "[100%] [1/1]  - A Book Nobody Wrote"
-		{"the title alone, with no dash, for a book without an author", "reader-noauthor.fb2",
+		{"the title alone, with no dash, for a book without an author",
+			built(oneSection("", "", "A Book Nobody Wrote", "The only paragraph of a book that names no author.")),
 			"A Book Nobody Wrote"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			s := Start(t, Options{Dir: dir}, Book(t, dir, tt.book))
+			s := Start(t, Options{Dir: dir}, tt.book(t, dir))
 			s.WaitTitle(tt.title)
 
 			// Nothing but the position is in front of it and nothing
@@ -191,7 +201,10 @@ func TestReaderLongTitleDoesNotBreakTheFrame(t *testing.T) {
 	for _, size := range []struct{ cols, rows int }{{80, 24}, {60, 20}, {40, 17}} {
 		t.Run(fmt.Sprintf("%dx%d", size.cols, size.rows), func(t *testing.T) {
 			dir := t.TempDir()
-			s := Start(t, Options{Dir: dir, Cols: size.cols, Rows: size.rows}, Book(t, dir, "reader-longtitle.fb2"))
+			s := Start(t, Options{Dir: dir, Cols: size.cols, Rows: size.rows}, fb2File(t, dir, "reader-longtitle.fb2", oneSection("Jane", "Doe",
+				"A Title That Goes On And On A Title That Goes On And On A Title That Goes On And On "+
+					"A Title That Goes On And On A Title That Goes On And On A Title That Goes On And On And Then Stops",
+				"The only paragraph of a book with a very long title.")))
 			s.WaitFor("[1/")
 			screen := s.WaitFor("The only paragraph")
 

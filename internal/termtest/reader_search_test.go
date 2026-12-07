@@ -14,7 +14,7 @@ import (
 // the entry line in the bottom line of the frame, the notices, the marks in
 // reverse video, and the place that is saved after a move to a match.
 //
-// reader-long.fb2 has 120 paragraphs "Paragraph NNN of the long book.", one
+// longBook has 120 paragraphs "Paragraph NNN of the long book.", one
 // line each, so the line of a match is its number less one.
 
 // The notices of the search, as the bottom line shows them.
@@ -42,7 +42,7 @@ func waitMarked(t *testing.T, s *Session, row int) {
 // /, n, N, ? and Escape, a search that goes round and one that finds
 // nothing, and the place saved at the end.
 func TestReaderSearch(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	r.Press("/")
 	waitBottomLine(r.Session, "╚", "/")
@@ -101,7 +101,7 @@ func TestReaderSearch(t *testing.T) {
 // Goes red if n searches from the line at the top, or if the match is
 // brought past the last position.
 func TestReaderSearchAgainInTheLastScreen(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	last := r.LastPage()
 
 	r.Press("/")
@@ -119,7 +119,7 @@ func TestReaderSearchAgainInTheLastScreen(t *testing.T) {
 // At 200 columns, with two pages, the match is at the top of the left page.
 func TestReaderSearchTwoPages(t *testing.T) {
 	dir := t.TempDir()
-	s := Start(t, Options{Cols: 200, Rows: 24, Dir: dir}, Book(t, dir, "reader-long.fb2"))
+	s := Start(t, Options{Cols: 200, Rows: 24, Dir: dir}, longBookFile(t, dir))
 	s.WaitTitle("[1/120]")
 
 	s.Press("/")
@@ -135,7 +135,7 @@ func TestReaderSearchTwoPages(t *testing.T) {
 // With readerSearch = regexp what is typed is a regular expression, and a
 // wrong one is told and moves nothing.
 func TestReaderSearchRegexp(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{Conf: "readerSearch = regexp\n"})
+	r := openReader(t, longBook(), readerOptions{Conf: "readerSearch = regexp\n"})
 
 	r.Press("/")
 	r.Type("paragraph 0[6-9]5")

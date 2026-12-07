@@ -4,9 +4,6 @@ package termtest
 
 import (
 	"fmt"
-	"html"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"unicode"
@@ -192,36 +189,6 @@ func cut(line string, n int) string {
 // compare text whatever way it was wrapped and justified.
 func words(lines []string) string {
 	return strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
-}
-
-// bookSource is a small book that a test writes itself.
-type bookSource struct {
-	First, Last string   // the author
-	Title       string   // the title of the book in its description
-	Heading     string   // the title at the top of the text
-	Paragraphs  []string // the text
-}
-
-// writeBook writes the book as a UTF-8 FB2 file into dir and returns its
-// path.
-func writeBook(t *testing.T, dir, name string, book bookSource) string {
-	t.Helper()
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	b.WriteString(`<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">` + "\n")
-	fmt.Fprintf(&b, "<description><title-info><genre>prose</genre><author><first-name>%s</first-name><last-name>%s</last-name></author><book-title>%s</book-title><lang>en</lang></title-info></description>\n",
-		html.EscapeString(book.First), html.EscapeString(book.Last), html.EscapeString(book.Title))
-	fmt.Fprintf(&b, "<body><title><p>%s</p></title><section>\n", html.EscapeString(book.Heading))
-	for _, p := range book.Paragraphs {
-		fmt.Fprintf(&b, "<p>%s</p>\n", html.EscapeString(p))
-	}
-	b.WriteString("</section></body></FictionBook>\n")
-
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
 }
 
 // windows1251 encodes a UTF-8 FB2 book as windows-1251 and changes its XML

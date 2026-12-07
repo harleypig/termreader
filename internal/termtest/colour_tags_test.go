@@ -294,27 +294,18 @@ func TestColourTagsInALongReaderTitle(t *testing.T) {
 // An EPUB book: its text comes from another parser, and is drawn by the same
 // reader.
 func TestColourTagsInAnEPUB(t *testing.T) {
-	x := html.EscapeString
 	const title, heading, paragraph = "EPUB <c:red>tags", "Chapter <b:blue>One", "Write <c:red> for red text, <b:blue> for a blue background."
 
-	files := epubFiles()
-	for i := 0; i+1 < len(files); i += 2 {
-		switch files[i] {
-		case "OEBPS/content.opf":
-			files[i+1] = strings.Replace(files[i+1], "The Terminal EPUB", x(title), 1)
-			files[i+1] = strings.Replace(files[i+1], `opf:file-as="Doe, Jane">Jane Doe`, `opf:file-as="`+x("<t:green>Doe, Jane")+`">`+x("Jane <t:green>Doe"), 1)
-		case "OEBPS/text/ch1.xhtml":
-			files[i+1] = `<?xml version="1.0" encoding="UTF-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Not shown</title></head>
-<body><h1>` + x(heading) + `</h1><p>` + x(paragraph) + `</p><p>` + x("<t:green>The second paragraph.") + `</p></body></html>`
-		}
-	}
-	if joined := strings.Join(files, "\n"); !strings.Contains(joined, x(title)) || !strings.Contains(joined, x("Jane <t:green>Doe")) {
-		t.Fatal("the generated EPUB has not got the title and the author of this test")
-	}
+	// The tags are in the title, the last name of the author (and so in
+	// the name by which the book is filed, "<t:green>Doe, Jane") and the
+	// first chapter.
+	book := terminalBook()
+	book.Title = title
+	book.Authors = []testsupport.Author{{First: "Jane", Last: "<t:green>Doe"}}
+	book.Sections[0] = testsupport.Section{Title: heading, Paragraphs: []string{paragraph, "<t:green>The second paragraph."}}
 
 	dir := t.TempDir()
-	s := Start(t, Options{Dir: dir}, epubWrite(t, dir, "tags.epub", files...))
+	s := Start(t, Options{Dir: dir}, epubWrite(t, dir, "tags.epub", terminalEPUB(book)))
 	s.WaitFor("Chapter Two")
 
 	if got, want := s.Title(), "J.<t:green>Doe - "+title; !strings.HasSuffix(got, "] "+want) {

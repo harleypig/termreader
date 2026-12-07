@@ -593,7 +593,9 @@ func (s *Session) LibraryRecords() []string {
 // testdataPath returns the path of the test file name. The two books that
 // the tests of the parser read as well are kept once, in the testdata of
 // internal/fb2text (#52): english.fb2, and russian.fb2, which the tests here
-// call platform-russian.fb2. The others are in testdata here.
+// call platform-russian.fb2. Every other book of these tests is built when
+// it runs (books_test.go, #129), and none is kept in testdata here: a name
+// that is neither of the two is a file that is not there.
 func testdataPath(name string) string {
 	switch name {
 	case "english.fb2":

@@ -47,7 +47,7 @@ func waitMouseButton(s *Session, where, want string) {
 // terminal still reports turns no page; the arrow keys, which a terminal
 // with alternate scroll sends for the wheel, scroll.
 func TestReaderMouseSelects(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{Conf: "readerMouse = select\n"})
+	r := openReader(t, longBook(), readerOptions{Conf: "readerMouse = select\n"})
 	mouseButton := func(where, want string) {
 		t.Helper()
 		waitMouseButton(r.Session, where, want)
