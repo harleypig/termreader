@@ -817,6 +817,8 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 	// In a body of notes, note is the id of the note being read, the
 	// outermost section with an id, and noteDepth how deep its tag is.
 	notesBody, note, noteDepth := false, "", 0
+	// A <stanza> has begun and its first line is still to come (#223).
+	stanza := false
 	for {
 		t, err := decoder.Token()
 		if err == io.EOF {
@@ -918,6 +920,7 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 				toc.startTitle()
 			}
 			if isInBookContent(tags) {
+				stanza = stanza || se.Name.Local == "stanza"
 				id := attrOf(se, "id")
 				ids.note(id, curr.textOffset())
 				if notesBody && note == "" && id != "" && se.Name.Local == "section" {
@@ -947,6 +950,9 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 					toc.endSection()
 				case "title":
 					toc.endTitle()
+				case "stanza":
+					// a stanza without a line marks none after it
+					stanza = false
 				}
 			}
 			if isInline(se.Name.Local) {
@@ -997,6 +1003,9 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 						}
 						line.Note = note
 						line.Pictures = curr.picturesOf(line)
+						if line.Text != "" {
+							line.Stanza, stanza = stanza, false
+						}
 						lines = append(lines, line)
 					}
 					curr.reset(Paragraph)
@@ -1124,7 +1133,9 @@ type Layout struct {
 	// two, nor next to a verse or a subtitle, nor before the author of a poem
 	// or a quotation or after a poem's author, nor after a line a line break
 	// ended, nor between two items of one list (Line.List, Item), a nested
-	// list's included; there is between two paragraphs of one item. 0 or
+	// list's included; there is between two paragraphs of one item. There is
+	// before every stanza of a poem but its first (Line.Stanza, #223), and
+	// before a stanza's title rather than between it and its verses. 0 or
 	// less is none.
 	Space int
 	// BoxMargin is the number of empty cells between a side of a box and its
@@ -1182,7 +1193,7 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 			formatted = append(formatted, top)
 			inBox, inEpi, edge = true, false, true
 		}
-		if afterParagraph && !edge && line.Kind == Paragraph && !joined(parsed, ind) {
+		if afterParagraph && !edge && spaced(parsed, ind) {
 			frame := Space
 			if inBox && sides {
 				frame = FrameSpace
@@ -1221,16 +1232,27 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 	return formatted, nil
 }
 
+// spaced tells that the line parsed[ind] takes the space between paragraphs
+// above it, after the paragraph before it: a paragraph not joined to it,
+// and the first line of a stanza whose poem has a verse before it, so every
+// stanza of a poem but its first (#223), its title included. ind is 1 or
+// more: FormatLayout asks only after a paragraph.
+func spaced(parsed []Line, ind int) bool {
+	if parsed[ind].Stanza {
+		return parsed[ind-1].Block == VerseBlock
+	}
+	return parsed[ind].Kind == Paragraph && !joined(parsed, ind)
+}
+
 // joined tells that the paragraph parsed[ind] takes no space above it after
 // the paragraph before it (#187): the one before ended at a line break
 // inside its block, either is a verse or a subtitle, the line is the author
 // of a poem or a quotation (no space between a text and its author, as for
 // an epigraph's), or the one before is the author that ends a poem, which
-// runs on into what follows as a poem without an author does. The parsers
-// hand on nothing about where a stanza begins, so a poem's verses run on
-// through it, as they did before the space. The items of a list stand
-// directly under each other (#160): two lines of one list and of two items.
-// ind is 1 or more: FormatLayout asks only after a paragraph.
+// runs on into what follows as a poem without an author does. The verses
+// of one stanza run on; where a stanza begins is spaced's to tell. The
+// items of a list stand directly under each other (#160): two lines of one
+// list and of two items. ind is 1 or more.
 func joined(parsed []Line, ind int) bool {
 	before, line := parsed[ind-1], parsed[ind]
 	verseOrSubtitle := func(b Block) bool { return b == VerseBlock || b == SubtitleBlock }
@@ -1309,15 +1331,35 @@ func formatLine(parsed []Line, ind int, marks []Mark, maxWidth int, justify, not
 		// An empty line inside an epigraph does not end it.
 		made = []Row{{}}
 
-	default:
+	case Paragraph:
 		*inEpi = false
-		made, places = rows(line.Text, maxWidth-len(paragraphIndent), maxWidth, justify, place)
-		if made[0].Text != "" {
-			made[0].Text = paragraphIndent + made[0].Text
+		if line.Block != SubtitleBlock && line.Block != AuthorBlock {
+			made, places = paragraphRows(line.Text, maxWidth, justify, place)
+			break
+		}
+		// A subtitle is centred and the author of a poem or a quotation set
+		// to the right (#222): broken into rows as a long title is, and then
+		// each row of either.
+		made, places = rows(line.Text, maxWidth, maxWidth, false, place)
+		for k := range made {
+			if made[k].Text == "" {
+				continue
+			}
+			shift := maxWidth - cellsOf(made[k].Text, TerminalCells)
+			if line.Block == SubtitleBlock {
+				made[k].Text = center(made[k].Text, maxWidth)
+				shift /= 2
+			} else {
+				made[k].Text = strings.Repeat(" ", shift) + made[k].Text
+			}
 			if place {
-				places[0].prefix += len(paragraphIndent)
+				places[k].prefix += shift
 			}
 		}
+
+	default:
+		*inEpi = false
+		made, places = paragraphRows(line.Text, maxWidth, justify, place)
 	}
 
 	for k := range made {
@@ -1327,6 +1369,20 @@ func formatLine(parsed []Line, ind int, marks []Mark, maxWidth int, justify, not
 		markRows(made, places, line.Text, marks)
 	}
 	return made
+}
+
+// paragraphRows returns the rows of a paragraph of text for the width
+// maxWidth, and where each is in text with place set, as rows does: the
+// first row begins with the paragraph's indent.
+func paragraphRows(text string, maxWidth int, justify, place bool) ([]Row, []placing) {
+	made, places := rows(text, maxWidth-len(paragraphIndent), maxWidth, justify, place)
+	if made[0].Text != "" {
+		made[0].Text = paragraphIndent + made[0].Text
+		if place {
+			places[0].prefix += len(paragraphIndent)
+		}
+	}
+	return made, places
 }
 
 // placing is where the text of a row is in the text of its line: the bytes

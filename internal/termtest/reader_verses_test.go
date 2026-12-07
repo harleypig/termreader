@@ -67,29 +67,33 @@ func brokenEPUB(t *testing.T, dir string) string {
 }
 
 // The poem and the subtitle at 40x24 with no settings file: no row between
-// the verses, through the stanzas too, none before or after the subtitle,
-// none before the poem's author or after it, and a row of space between the
-// other paragraphs. A search for the third
-// verse puts it at the top, the top line counts the rows as the formatter
-// makes them, and the place saved is the verse's whatever the space.
+// the verses of a stanza, one between the two stanzas (#223), none before or
+// after the subtitle, which is centred (#222), none before the poem's author
+// or after it, which is set to the right (#222), and a row of space between
+// the other paragraphs. A search for the third verse, the first of the
+// second stanza, puts it at the top, not the row of space above it; the top
+// line counts the rows as the formatter makes them, and the place saved is
+// the verse's whatever the space.
 //
-// Goes red if a row of space falls between two verses, next to the
-// subtitle, on either side of the poem's author, or is missing between two plain paragraphs; if a search lands
-// on another row; if the count of rows on the top line is not the
+// Goes red if a row of space falls between two verses of a stanza or is
+// missing between the stanzas, next to the subtitle, on either side of the
+// poem's author, or is missing between two plain paragraphs; if a search
+// lands on another row; if the count of rows on the top line is not the
 // formatter's; or if the place saved with the space differs from that
 // without.
 func TestReaderSpacingPoem(t *testing.T) {
 	want := []string{
 		"                 One",
 		"   Before the subtitle.",
-		"   A subtitle",
+		"              A subtitle",
 		"   After the subtitle.",
 		"               The poem",
 		"   Verse one,",
 		"   verse two.",
+		"",
 		"   Verse three,",
 		"   verse four.",
-		"   A poet",
+		"                               A poet",
 		"   After the poem.",
 		"",
 		"   Line 01.",

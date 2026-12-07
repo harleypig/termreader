@@ -64,11 +64,11 @@ paragraph |The text of the note.|
 |hananynarrowterminalcouldeverb|
 |e and then some more words|
 |after it.|
-|  * * *|
+|            * * *             |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                 Quoted Person|
 ||
 |         Chapter Two          |
 |  Leading and trailing spaces,|
@@ -116,11 +116,11 @@ paragraph |The text of the note.|
 |hananynarrowterminalcouldeverb|
 |e and  then  some  more  words|
 |after it.|
-|  * * *|
+|            * * *             |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                 Quoted Person|
 ||
 |         Chapter Two          |
 |  Leading and trailing spaces,|
@@ -165,11 +165,11 @@ paragraph |The text of the note.|
 |tanyspacesatallthatiswiderthanany|
 |narrowterminalcouldeverbe and|
 |then some more words after it.|
-|  * * *|
+|              * * *              |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                    Quoted Person|
 ||
 |           Chapter Two           |
 |  Leading and trailing spaces,|
@@ -213,11 +213,11 @@ paragraph |The text of the note.|
 |tanyspacesatallthatiswiderthanany|
 |narrowterminalcouldeverbe     and|
 |then some more words after it.|
-|  * * *|
+|              * * *              |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                    Quoted Person|
 ||
 |           Chapter Two           |
 |  Leading  and  trailing  spaces,|
@@ -247,11 +247,11 @@ paragraph |The text of the note.|
 |  Short.|
 |  Averyveryveryverylongwordwithoutanyspacesatallthatiswiderthananynarrowterminal|
 |couldeverbe and then some more words after it.|
-|  * * *|
+|                                     * * *                                      |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                                                                   Quoted Person|
 ||
 |                                  Chapter Two                                   |
 |  Leading and trailing spaces, and several spaces inside.|
@@ -280,11 +280,11 @@ paragraph |The text of the note.|
 |  Short.|
 |  Averyveryveryverylongwordwithoutanyspacesatallthatiswiderthananynarrowterminal|
 |couldeverbe and then some more words after it.|
-|  * * *|
+|                                     * * *                                      |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the text.|
-|  Quoted Person|
+|                                                                   Quoted Person|
 ||
 |                                  Chapter Two                                   |
 |  Leading and trailing spaces, and several spaces inside.|
@@ -343,14 +343,14 @@ paragraph |The text of the note.|
 |couldeverbe and then|
 |some more words|
 |after it.|
-|  * * *|
+|       * * *        |
 |  First line of a|
 |poem,|
 |  second line of a|
 |poem.|
 |  A quotation inside|
 |the text.|
-|  Quoted Person|
+|       Quoted Person|
 ||
 |    Chapter Two     |
 |  Leading and|
@@ -414,14 +414,14 @@ paragraph |The text of the note.|
 |couldeverbe and then|
 |some   more    words|
 |after it.|
-|  * * *|
+|       * * *        |
 |  First  line  of  a|
 |poem,|
 |  second line  of  a|
 |poem.|
 |  A quotation inside|
 |the text.|
-|  Quoted Person|
+|       Quoted Person|
 ||
 |    Chapter Two     |
 |  Leading        and|
@@ -476,12 +476,12 @@ paragraph |The text of the note.|
 |atiswiderthananynarrowter|
 |minalcouldeverbe and then|
 |some more words after it.|
-|  * * *|
+|          * * *          |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside the|
 |text.|
-|  Quoted Person|
+|            Quoted Person|
 ||
 |       Chapter Two       |
 |  Leading and trailing|
@@ -534,12 +534,12 @@ paragraph |The text of the note.|
 |atiswiderthananynarrowter|
 |minalcouldeverbe and then|
 |some more words after it.|
-|  * * *|
+|          * * *          |
 |  First line of a poem,|
 |  second line of a poem.|
 |  A quotation inside  the|
 |text.|
-|  Quoted Person|
+|            Quoted Person|
 ||
 |       Chapter Two       |
 |  Leading  and   trailing|

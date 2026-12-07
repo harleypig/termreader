@@ -18,6 +18,11 @@ const (
 	// it. A word wider than a row begins a row and is cut where it is full.
 	// With justification on, every row of a paragraph but the last is
 	// stretched to the full width with extra spaces.
+	//
+	// A paragraph whose Block is SubtitleBlock or AuthorBlock is broken
+	// into rows as a long title is, without indent and never stretched,
+	// and then each row of a subtitle is centred as a title is, and each
+	// row of an author's line ends at the right edge (#222).
 	Paragraph LineKind = iota
 	// Title is a line of a title; there can be several in a row. FormatBook
 	// centres a title that fits the width and breaks a longer one into rows
@@ -118,7 +123,8 @@ type Line struct {
 	Links []Link
 	// Block says what kind of block of the book the line came from, where
 	// the book says more than Kind does: a Paragraph may be a verse, a
-	// subtitle, a list item. FormatBook does not read it.
+	// subtitle, a list item. FormatBook reads it only to centre a subtitle
+	// and to set an author's line to the right (see Paragraph).
 	Block Block
 	// List and Item tell which list and which item of it the line stands
 	// in, where a parser knows lists (EPUB <ul>, <ol> and <li>): List
@@ -133,6 +139,12 @@ type Line struct {
 	// EPUB <br>, or a line of a <pre>), not at the end of the block: the
 	// next line is the same block going on. FormatBook does not read it.
 	Break bool
+	// Stanza tells that the line is the first of a stanza of a poem (FB2
+	// <stanza>): its title, its subtitle or its first verse, whichever comes
+	// first. FormatLayout puts the space between paragraphs before it, but
+	// before the first stanza of a poem (#223). It lies in the padding after
+	// Break, so a line is no larger for it.
+	Stanza bool
 	// Note is the id a link reaches a note by, on every line of the note
 	// that has text and its empty lines; empty for a line that is no note.
 	// What makes a note is in the documentation of each parser. A note
@@ -395,7 +407,7 @@ func (l Line) String() string {
 
 // GoString returns, for the %#v verb, what String returns followed by
 // everything else the line carries that is not empty: its marks, links,
-// block, break, note and pictures. String leaves them out because the
+// block, break, stanza, note and pictures. String leaves them out because the
 // tests compare lines by it; a test that compares whole lines prints them
 // with %#v to show what differs. It is meant to be read, not compiled.
 //
@@ -417,6 +429,9 @@ func (l Line) GoString() string {
 	}
 	if l.Break {
 		out.WriteString(" break")
+	}
+	if l.Stanza {
+		out.WriteString(" stanza")
 	}
 	if l.Note != "" {
 		fmt.Fprintf(&out, " note %q", l.Note)
