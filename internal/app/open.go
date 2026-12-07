@@ -92,10 +92,13 @@ type Book struct {
 	// of them was passed over; shownAs what each of its looks is shown as;
 	// and looked the marks made from it for each line, by its index, whose
 	// looks differ from those of its tags (looks.go). form is nil for a book
-	// read without it, and looked where no line's looks differ.
+	// read without it, and looked where no line's looks differ. placed is
+	// where each line stands, by its index, as the form asks (place.go);
+	// nil where no line's place differs from the reader's own.
 	form    *fbutils.Styles
 	shownAs []formLook
 	looked  [][]fbutils.Mark
+	placed  []fbutils.Placement
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or
