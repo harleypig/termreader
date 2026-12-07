@@ -27,14 +27,11 @@ func TestLinksLandOnTheirCharacter(t *testing.T) {
 	// built from its number: an escape typed into the source is easily
 	// turned into the invisible character itself
 	acute := string(rune(0x301))
-	data := zipOf(t,
-		entry{"mimetype", mimetype},
-		entry{"META-INF/container.xml", containerFor("OEBPS/content.opf")},
-		entry{"OEBPS/content.opf", packageOf(`<dc:title>Land</dc:title>`, "one.xhtml", "two.xhtml")},
-		entry{"OEBPS/one.xhtml", page(`<p id="top">Top.</p>`)},
-		entry{"OEBPS/two.xhtml", page(`<p>漢字 e` + acute + ` <a href="#here">jump</a>  <b id="here">x</b> 字<i id="two">y</i> ` +
-			`<a href="one.xhtml#top">up</a> <a href="#two">two</a> <a href="#none">no</a> <a href="three.xhtml">gone</a> <code id="two">z</code></p>` +
-			`<p id="here">Again.</p><p>Then <b id="three">w</b> <a href="#three">three</a>.</p>`)},
+	data := testsupport.OEBPS(t, testsupport.PackageOf(`<dc:title>Land</dc:title>`, "one.xhtml", "two.xhtml"),
+		testsupport.Text("one.xhtml", testsupport.XHTML("", `<p id="top">Top.</p>`)),
+		testsupport.Text("two.xhtml", testsupport.XHTML("", `<p>漢字 e`+acute+` <a href="#here">jump</a>  <b id="here">x</b> 字<i id="two">y</i> `+
+			`<a href="one.xhtml#top">up</a> <a href="#two">two</a> <a href="#none">no</a> <a href="three.xhtml">gone</a> <code id="two">z</code></p>`+
+			`<p id="here">Again.</p><p>Then <b id="three">w</b> <a href="#three">three</a>.</p>`)),
 	)
 	_, lines, err := Parse(bytes.NewReader(data), int64(len(data)), true)
 	if err != nil {
@@ -71,7 +68,7 @@ func TestLinksLandOnTheirCharacter(t *testing.T) {
 // end of the line, or the character after the last.
 func TestEmptyElementAtTheEndLandsOnTheLastCharacter(t *testing.T) {
 	for _, end := range []string{`Text <a id="e"></a>`, `Text<span id="e"></span>`, `Text <b id="e"> </b>`} {
-		_, lines := mustParse(t, bookOf(t, `<p>`+end+`</p><p>Next.</p><p><a href="#e">go</a></p>`))
+		_, lines := mustParse(t, testsupport.Bodies(t, plainMetadata, `<p>`+end+`</p><p>Next.</p><p><a href="#e">go</a></p>`))
 		if got, want := epubLinks(lines[3]), "go>#e@1:3"; got != want {
 			t.Errorf("%s: %s, want %s\n%v", end, got, want, lines)
 		}
@@ -102,7 +99,7 @@ func TestEmptyElementsAtTheEndCountCharacters(t *testing.T) {
 		{`<p>Text <a id="e"></a><br/>More</p>`, "go>#e@1:3 f>#f@1:0? g>#g@1:0?"},
 		{`<h2>Title <a id="e"></a></h2>`, "go>#e@1:4 f>#f@1:0? g>#g@1:0?"},
 	} {
-		_, lines := mustParse(t, bookOf(t, tt.para+`<p>Next.</p>`+
+		_, lines := mustParse(t, testsupport.Bodies(t, plainMetadata, tt.para+`<p>Next.</p>`+
 			`<p><a href="#e">go</a> <a href="#f">f</a> <a href="#g">g</a></p>`))
 		if got := epubLinks(lines[len(lines)-1]); got != tt.want {
 			t.Errorf("%s: %s, want %s\n%v", tt.para, got, tt.want, lines)
@@ -131,12 +128,8 @@ func TestIDsOfOneLongParagraphCostItsLength(t *testing.T) {
 			fmt.Fprintf(&body, `<span id="i%d">漢%d</span> `, k, k)
 		}
 		fmt.Fprintf(&body, `<a href="#i0">a</a> <a href="#i1">b</a> <a href="#i%d">c</a></p>`, n-1)
-		return zipOf(t,
-			entry{"mimetype", mimetype},
-			entry{"META-INF/container.xml", containerFor("OEBPS/content.opf")},
-			entry{"OEBPS/content.opf", packageOf(`<dc:title>Ids</dc:title>`, "one.xhtml")},
-			entry{"OEBPS/one.xhtml", page(body.String())},
-		)
+		return testsupport.OEBPS(t, testsupport.PackageOf(`<dc:title>Ids</dc:title>`, "one.xhtml"),
+			testsupport.Text("one.xhtml", testsupport.XHTML("", body.String())))
 	}
 
 	data := book(20_000)

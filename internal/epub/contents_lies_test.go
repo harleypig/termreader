@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // Tables that do not match the text they are the table of (issue #166):
@@ -20,23 +21,23 @@ func lyingBook(t *testing.T, nav, ncx string, navInSpine bool) []byte {
 	t.Helper()
 	var manifest, spine strings.Builder
 	for i, d := range tocDocs {
-		fmt.Fprintf(&manifest, `<item id="d%d" href="%s" media-type="application/xhtml+xml"/>`+"\n", i, d.name)
+		fmt.Fprintf(&manifest, `<item id="d%d" href="%s" media-type="application/xhtml+xml"/>`+"\n", i, d.Name)
 		fmt.Fprintf(&spine, `<itemref idref="d%d"/>`+"\n", i)
 	}
-	files := append([]entry(nil), tocDocs...)
-	files = append(files, entry{"extra.xhtml", page(`<h1>Extra</h1><p>Not in the spine.</p>`)})
+	files := append([]testsupport.File(nil), tocDocs...)
+	files = append(files, testsupport.Text("extra.xhtml", testsupport.XHTML("", `<h1>Extra</h1><p>Not in the spine.</p>`)))
 	manifest.WriteString(`<item id="extra" href="extra.xhtml" media-type="application/xhtml+xml"/>` + "\n")
 	spineAttr := ""
 	if nav != "" {
 		manifest.WriteString(`<item id="nav" href="nav/toc.xhtml" media-type="application/xhtml+xml" properties="nav"/>` + "\n")
-		files = append(files, entry{"nav/toc.xhtml", nav})
+		files = append(files, testsupport.Text("nav/toc.xhtml", nav))
 		if navInSpine {
 			spine.WriteString(`<itemref idref="nav"/>` + "\n")
 		}
 	}
 	if ncx != "" {
 		manifest.WriteString(`<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>` + "\n")
-		files = append(files, entry{"toc.ncx", ncx})
+		files = append(files, testsupport.Text("toc.ncx", ncx))
 		spineAttr = ` toc="ncx"`
 	}
 	opf := `<?xml version="1.0" encoding="UTF-8"?>
@@ -47,7 +48,7 @@ func lyingBook(t *testing.T, nav, ncx string, navInSpine bool) []byte {
   <spine` + spineAttr + `>
 ` + spine.String() + `  </spine>
 </package>`
-	return epubOf(t, opf, files...)
+	return testsupport.OEBPS(t, opf, files...)
 }
 
 func TestContentsEPUBThatLies(t *testing.T) {

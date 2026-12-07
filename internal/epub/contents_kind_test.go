@@ -23,7 +23,7 @@ func TestContentsEPUBOfTheTOCKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var entries []entry
+	var files []testsupport.File
 	marked := false
 	for _, f := range zr.File {
 		data, err := readFile(f, 1<<20)
@@ -34,12 +34,12 @@ func TestContentsEPUBOfTheTOCKind(t *testing.T) {
 		if strings.Contains(content, `properties="nav"`) {
 			content, marked = strings.Replace(content, `properties="nav"`, "", 1), true
 		}
-		entries = append(entries, entry{f.Name, content})
+		files = append(files, testsupport.Text(f.Name, content))
 	}
 	if !marked {
 		t.Fatal("epub-toc has no navigation document")
 	}
-	withoutNav := zipOf(t, entries...)
+	withoutNav := testsupport.ZipFiles(t, files)
 	for name, data := range map[string][]byte{"navigation document": built.Data, "NCX file": withoutNav} {
 		t.Run(name, func(t *testing.T) {
 			lines, toc := contentsOf(t, data)

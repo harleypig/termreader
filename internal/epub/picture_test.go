@@ -115,19 +115,20 @@ func TestPictureInABox(t *testing.T) {
 // two pictures in OEBPS/images/.
 func pictureBook(t *testing.T, docs ...string) []byte {
 	t.Helper()
-	entries := []entry{
-		{"mimetype", mimetype},
-		{"META-INF/container.xml", containerFor("OEBPS/content.opf")},
-		{"OEBPS/images/cover.png", "\x89PNG not a picture"},
-		{"OEBPS/images/Pic One.png", "\x89PNG not a picture"},
+	// the package file last, after the documents it names
+	files := []testsupport.File{
+		testsupport.Text("mimetype", mimetype),
+		testsupport.Text("META-INF/container.xml", testsupport.Container("OEBPS/content.opf")),
+		testsupport.Text("OEBPS/images/cover.png", "\x89PNG not a picture"),
+		testsupport.Text("OEBPS/images/Pic One.png", "\x89PNG not a picture"),
 	}
 	var names []string
 	for i := 0; i < len(docs); i += 2 {
 		names = append(names, "text/"+docs[i])
-		entries = append(entries, entry{"OEBPS/text/" + docs[i], page(docs[i+1])})
+		files = append(files, testsupport.Text("OEBPS/text/"+docs[i], testsupport.XHTML("", docs[i+1])))
 	}
-	entries = append(entries, entry{"OEBPS/content.opf", packageOf(`<dc:title>Pictures</dc:title>`, names...)})
-	return zipOf(t, entries...)
+	files = append(files, testsupport.Text("OEBPS/content.opf", testsupport.PackageOf(`<dc:title>Pictures</dc:title>`, names...)))
+	return testsupport.ZipFiles(t, files)
 }
 
 func parseData(t *testing.T, data []byte) []fb2text.Line {

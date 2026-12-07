@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // What the printout says of a stylesheet passed over is true. Falsifiers:
@@ -21,15 +23,18 @@ func TestFormPassedOverSays(t *testing.T) {
 		}
 		const rule = "*/ p { color: red }"
 		each := (int(maxStyleTotal) - 100 - imports.Len()) / 16
-		files := []entry{{"ch1.xhtml", page(`<p>X.</p>`)}, {"style.css", imports.String()}}
+		files := []testsupport.File{
+			testsupport.Text("ch1.xhtml", testsupport.Stylesheet(testsupport.XHTML("", `<p>X.</p>`), "style.css")),
+			testsupport.Text("style.css", imports.String()),
+		}
 		for i := range 17 {
 			pad := each - len("/*") - len(rule)
 			if i == 0 {
 				pad += (int(maxStyleTotal) - 100 - imports.Len()) % 16
 			}
-			files = append(files, entry{fmt.Sprintf("s%d.css", i), "/*" + strings.Repeat("x", pad) + rule})
+			files = append(files, testsupport.Text(fmt.Sprintf("s%d.css", i), "/*"+strings.Repeat("x", pad)+rule))
 		}
-		_, table := styledForm(t, epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), files...))
+		_, table := styledForm(t, testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), files...))
 		var got string
 		for _, p := range table.PassedOver {
 			if p.What == "OEBPS/s16.css" {
@@ -42,11 +47,11 @@ func TestFormPassedOverSays(t *testing.T) {
 	})
 
 	t.Run("loop through another", func(t *testing.T) {
-		_, table := styledForm(t, epubOf(t, packageOf(plainMetadata, "ch1.xhtml"),
-			entry{"ch1.xhtml", page(`<p>X.</p>`)},
-			entry{"style.css", `@import "a.css"; p { color: red }`},
-			entry{"a.css", `@import "b.css"; p { font-style: italic }`},
-			entry{"b.css", `@import "a.css"; p { font-weight: bold }`}))
+		_, table := styledForm(t, testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"),
+			testsupport.Text("ch1.xhtml", testsupport.Stylesheet(testsupport.XHTML("", `<p>X.</p>`), "style.css")),
+			testsupport.Text("style.css", `@import "a.css"; p { color: red }`),
+			testsupport.Text("a.css", `@import "b.css"; p { font-style: italic }`),
+			testsupport.Text("b.css", `@import "a.css"; p { font-weight: bold }`)))
 		passed := fmt.Sprint(table.PassedOver)
 		if strings.Contains(passed, "imports itself") || !strings.Contains(passed, "OEBPS/a.css imported again by OEBPS/b.css, a loop of @import") {
 			t.Errorf("passed over %s", passed)
