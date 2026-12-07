@@ -118,6 +118,7 @@ var viewKeys = map[KeyView][]KeyHelp{
 		{Keys: []string{"s"}, What: "open the settings"},
 		{Keys: []string{"F1", "h"}, What: "show the keys", Hint: "help"},
 		{Keys: []string{"c"}, What: "copy the text on the screen, without the frame"},
+		{Keys: []string{"l"}, What: "show or hide the addresses of links"},
 		{Keys: []string{"q"}, What: "quit", Hint: "quit"},
 		{Keys: []string{"Wheel"}, What: "three lines up or down"},
 		{Keys: []string{"Click"}, What: "top/bottom rows: a page up/down"},

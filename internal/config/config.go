@@ -141,6 +141,10 @@ type Config struct {
 	// later line that disagrees about boxes is reported.
 	BookStyles                    BookStyles
 	boxesInFile, bookStylesInFile bool
+	// Links tells that the reader shows a link of a book that leads out of
+	// it with its address, as [text](address) (readerLinks, issue #193);
+	// off, which is the default, a link shows its text alone.
+	Links bool
 	// Styles is how the reader shows italic, bold and the other styles of
 	// a book's text (readerStyles, issue #191); the zero value is on, with
 	// the default looks.
@@ -928,6 +932,9 @@ var readerOptions = []readerOption{
 	}},
 	{"readerBookStyles", func(c *Config, r func(string, ...any), _, v string, f bool) { c.setBookStyles(r, v, f) }},
 	{"readerBoxes", func(c *Config, r func(string, ...any), n, v string, f bool) { c.setBoxes(r, n, v, f) }},
+	{"readerLinks", func(c *Config, r func(string, ...any), n, v string, f bool) {
+		c.Links = readBool(r, n, v, c.Links, f)
+	}},
 	{"readerStyles", func(c *Config, r func(string, ...any), _, v string, f bool) {
 		c.Styles = readStyles(r, v, c.Styles, f)
 	}},

@@ -150,6 +150,8 @@ var settingRows = []settingRow{
 		value: func(c *Config) string { return bookStylesText(c.BookStyles) }},
 	{name: "readerBoxes", kind: KindOnOff,
 		value: func(c *Config) string { return onOff(!c.NoBoxes) }},
+	{name: "readerLinks", kind: KindOnOff,
+		value: func(c *Config) string { return onOff(c.Links) }},
 	{name: "readerStyles", kind: KindOnOff,
 		value: func(c *Config) string { return stylesText(c.Styles) }},
 	{name: "readerEndMark", kind: KindOnOff,

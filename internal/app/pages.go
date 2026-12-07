@@ -63,13 +63,17 @@ func (s *Session) layout(width int) int {
 // as the settings lay it out: justified or not, with or without its boxes,
 // with marks of the book's tags or, where the looks part of
 // readerBookStyles is on and the book was read with them, of its styles
-// (looks.go), with the space between paragraphs and the margin in a box.
+// (looks.go), with the space between paragraphs and the margin in a box,
+// and with the addresses of its links where readerLinks is on (links.go).
 func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	layout := fbutils.Layout{
 		Width: width, Justify: s.conf.Justify, Space: s.conf.ParagraphSpace, BoxMargin: s.conf.Margin,
 	}
 	if s.conf.BookStyles.Looks() && book.looked != nil {
 		layout.Marks = book.lookedMarksOf
+	}
+	if s.conf.Links {
+		layout.Links = book.linksShown
 	}
 	return fbutils.FormatLayout(s.shownLines(book), layout)
 }

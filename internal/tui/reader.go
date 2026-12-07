@@ -215,6 +215,11 @@ func (d display) readerPressed(key tea.Key) display {
 	if isContentsKey(key) {
 		return d.openContents()
 	}
+	if isLinksKey(key) {
+		// l shows the addresses of links or hides them, for this run
+		// (issue #193): the book is laid out again at the same place
+		return d.held(d.session.ToggleLinks(textWidth(d.width)))
+	}
 
 	// The keys that do not move the text are the session's to give a
 	// meaning.
