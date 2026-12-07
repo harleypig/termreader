@@ -92,7 +92,7 @@
 ## The number of empty rows between two paragraphs in the reader: 0 to 2,
 ## 1 by default. There is no space next to a title, an epigraph, a
 ## subtitle, a poem, an empty line of the book or the start of a section,
-## between the lines of a poem or of a paragraph split by a line break,
+## between the lines of a stanza or of a paragraph split by a line break,
 ## between a quotation and its author, between the items of a list, nor
 ## where a box begins or ends.
 #readerParagraphSpace = 0
