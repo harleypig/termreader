@@ -5,6 +5,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // What a stylesheet can be, and what a book can make of one (#172): the
@@ -13,10 +15,10 @@ import (
 
 // linkedBook returns an EPUB of one document whose head holds links, with
 // the given files beside the document.
-func linkedBook(t testing.TB, links string, files ...entry) []byte {
+func linkedBook(t testing.TB, links string, files ...testsupport.File) []byte {
 	t.Helper()
-	doc := strings.Replace(page(twoParagraphs), `<link rel="stylesheet" href="style.css"/>`, links, 1)
-	return epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), append([]entry{{"ch1.xhtml", doc}}, files...)...)
+	doc := strings.Replace(testsupport.XHTML("", twoParagraphs), `</head>`, links+`</head>`, 1)
+	return testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), append([]testsupport.File{testsupport.Text("ch1.xhtml", doc)}, files...)...)
 }
 
 // The forms a stylesheet is written in. Each case says whether .n is a box
@@ -63,36 +65,36 @@ func TestBoxStylesheetLinks(t *testing.T) {
 	rule := `.n{border:1px solid}`
 	tests := []struct {
 		name, links string
-		files       []entry
+		files       []testsupport.File
 		box         bool
 	}{
 		// ../Styles/ from a document in Text/ is TestBoxStylesheetPath
-		{"up and back down", `<link rel="stylesheet" href="../OEBPS/Styles/main.css"/>`, []entry{{"Styles/main.css", rule}}, true},
-		{"a fragment", `<link rel="stylesheet" href="style.css#x"/>`, []entry{{"style.css", rule}}, true},
-		{"other capitals than the file", `<link rel="stylesheet" href="STYLE.CSS"/>`, []entry{{"style.css", rule}}, true},
-		{"percent-encoded", `<link rel="stylesheet" href="st%79le.css"/>`, []entry{{"style.css", rule}}, true},
-		{"from the root of the archive", `<link rel="stylesheet" href="/OEBPS/style.css"/>`, []entry{{"style.css", rule}}, true},
-		{"the rel in capitals", `<link rel="StyleSheet" href="style.css"/>`, []entry{{"style.css", rule}}, true},
+		{"up and back down", `<link rel="stylesheet" href="../OEBPS/Styles/main.css"/>`, []testsupport.File{testsupport.Text("Styles/main.css", rule)}, true},
+		{"a fragment", `<link rel="stylesheet" href="style.css#x"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
+		{"other capitals than the file", `<link rel="stylesheet" href="STYLE.CSS"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
+		{"percent-encoded", `<link rel="stylesheet" href="st%79le.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
+		{"from the root of the archive", `<link rel="stylesheet" href="/OEBPS/style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
+		{"the rel in capitals", `<link rel="StyleSheet" href="style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
 		// no file of the archive has that name: the query is taken off, as
 		// for every other reference of the book (#160)
-		{"a query", `<link rel="stylesheet" href="style.css?v=2"/>`, []entry{{"style.css", rule}}, true},
+		{"a query", `<link rel="stylesheet" href="style.css?v=2"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
 		// a name outside the archive finds nothing in it
-		{"outside the archive", `<link rel="stylesheet" href="../../../../etc/passwd"/>`, []entry{{"style.css", rule}}, false},
+		{"outside the archive", `<link rel="stylesheet" href="../../../../etc/passwd"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, false},
 		// the document read as a stylesheet holds no rule for .n
-		{"the document itself", `<link rel="stylesheet" href="ch1.xhtml"/>`, []entry{{"style.css", rule}}, false},
+		{"the document itself", `<link rel="stylesheet" href="ch1.xhtml"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, false},
 		// an alternate stylesheet is one the reader of a browser picks; it
 		// is not in force until then
-		{"an alternate stylesheet", `<link rel="alternate stylesheet" href="style.css"/>`, []entry{{"style.css", rule}}, false},
-		{"alternate after stylesheet", `<link rel="stylesheet alternate" href="style.css"/>`, []entry{{"style.css", rule}}, false},
+		{"an alternate stylesheet", `<link rel="alternate stylesheet" href="style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, false},
+		{"alternate after stylesheet", `<link rel="stylesheet alternate" href="style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, false},
 		// preload is a hint to fetch early; the stylesheet is in force
-		{"preload and stylesheet", `<link rel="preload stylesheet" href="style.css"/>`, []entry{{"style.css", rule}}, true},
-		{"an empty rel", `<link rel="" href="style.css"/>`, []entry{{"style.css", rule}}, false},
+		{"preload and stylesheet", `<link rel="preload stylesheet" href="style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, true},
+		{"an empty rel", `<link rel="" href="style.css"/>`, []testsupport.File{testsupport.Text("style.css", rule)}, false},
 		{"two, the second takes it away", `<link rel="stylesheet" href="a.css"/><link rel="stylesheet" href="b.css"/>`,
-			[]entry{{"a.css", rule}, {"b.css", `.n{border:none}`}}, false},
+			[]testsupport.File{testsupport.Text("a.css", rule), testsupport.Text("b.css", `.n{border:none}`)}, false},
 		{"two, the second gives it", `<link rel="stylesheet" href="a.css"/><link rel="stylesheet" href="b.css"/>`,
-			[]entry{{"a.css", `p{color:red}`}, {"b.css", rule}}, true},
+			[]testsupport.File{testsupport.Text("a.css", `p{color:red}`), testsupport.Text("b.css", rule)}, true},
 		{"two, the second silent", `<link rel="stylesheet" href="a.css"/><link rel="stylesheet" href="b.css"/>`,
-			[]entry{{"a.css", rule}, {"b.css", `p{color:red}`}}, true},
+			[]testsupport.File{testsupport.Text("a.css", rule), testsupport.Text("b.css", `p{color:red}`)}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

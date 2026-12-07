@@ -29,13 +29,13 @@ func TestReferenceWithAQuery(t *testing.T) {
 <head><title>A page</title><link rel="stylesheet" href="style.css?v=2"/></head>
 <body><div class="n"><p>One <a href="ch2.xhtml?x=1#t">on</a>.</p><p>Two.</p></div>` +
 		`<p>P <img src="images/p.png?v=2"/><img src="images/odd?name.png"/><img src="images/missing.png?v=2"/>.</p></body></html>`
-	data := epubOf(t, opf,
-		entry{"ch1.xhtml", ch1},
-		entry{"ch2.xhtml", page(`<p>X.</p><p id="t">T</p>`)},
-		entry{"style.css", `.n { border: 1px solid }`},
-		entry{"images/p.png", "\x89PNG not a picture"},
-		entry{"images/odd?name.png", "\x89PNG not a picture"},
-		entry{"toc.ncx", ncxOf(point("Two", "ch2.xhtml?v=3#t", ""))},
+	data := testsupport.OEBPS(t, opf,
+		testsupport.Text("ch1.xhtml", ch1),
+		testsupport.Text("ch2.xhtml", testsupport.Stylesheet(testsupport.XHTML("", `<p>X.</p><p id="t">T</p>`), "style.css")),
+		testsupport.Text("style.css", `.n { border: 1px solid }`),
+		testsupport.Text("images/p.png", "\x89PNG not a picture"),
+		testsupport.Text("images/odd?name.png", "\x89PNG not a picture"),
+		testsupport.Text("toc.ncx", ncxOf(point("Two", "ch2.xhtml?v=3#t", ""))),
 	)
 
 	lines, toc := contentsOf(t, data)
@@ -62,14 +62,17 @@ func TestReferenceWithAQuery(t *testing.T) {
 func TestReferencesWithQueriesBounded(t *testing.T) {
 	book := func(n int) []byte {
 		var head, body strings.Builder
-		files := []entry{{"ch2.xhtml", page(`<p id="t">T</p>`)}, {"style.css", `.n { border: 1px solid }`}}
+		files := []testsupport.File{
+			testsupport.Text("ch2.xhtml", testsupport.Stylesheet(testsupport.XHTML("", `<p id="t">T</p>`), "style.css")),
+			testsupport.Text("style.css", `.n { border: 1px solid }`),
+		}
 		for k := range n {
 			fmt.Fprintf(&head, `<link rel="stylesheet" href="style.css?k=%d"/>`, k)
 			fmt.Fprintf(&body, `<p class="n"><a href="ch2.xhtml?k=%d#t">l</a><img src="p%d.png?k=%d"/><img src="gone.png?k=%d"/></p>`, k, k, k, k)
-			files = append(files, entry{fmt.Sprintf("p%d.png", k), "\x89PNG"})
+			files = append(files, testsupport.Text(fmt.Sprintf("p%d.png", k), "\x89PNG"))
 		}
 		ch1 := `<html><head>` + head.String() + `</head><body>` + body.String() + `</body></html>`
-		return epubOf(t, packageOf(plainMetadata, "ch1.xhtml", "ch2.xhtml"), append(files, entry{"ch1.xhtml", ch1})...)
+		return testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml", "ch2.xhtml"), append(files, testsupport.Text("ch1.xhtml", ch1))...)
 	}
 
 	const n = 1000

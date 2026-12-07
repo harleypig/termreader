@@ -17,11 +17,11 @@ import (
 // links style.css, which holds css, or is not there if css is empty.
 func styledBook(t testing.TB, css, body string) []byte {
 	t.Helper()
-	files := []entry{{"ch1.xhtml", page(body)}}
+	files := []testsupport.File{testsupport.Text("ch1.xhtml", testsupport.Stylesheet(testsupport.XHTML("", body), "style.css"))}
 	if css != "" {
-		files = append(files, entry{"style.css", css})
+		files = append(files, testsupport.Text("style.css", css))
 	}
-	return epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), files...)
+	return testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), files...)
 }
 
 // boxLines returns the lines of a book as one string, a line each.
@@ -106,15 +106,16 @@ func TestBoxFromNoteClass(t *testing.T) {
 // nothing.
 func TestBoxStylesheetNotRead(t *testing.T) {
 	rule := `.n { border: 1px solid }`
-	notLinked := strings.Replace(page(twoParagraphs), `<link rel="stylesheet" href="style.css"/>`, "", 1)
+	linked := testsupport.Stylesheet(testsupport.XHTML("", twoParagraphs), "style.css")
+	notLinked := testsupport.XHTML("", twoParagraphs)
 	tooLarge := rule + strings.Repeat(" ", maxStyleSize)
 	books := map[string][]byte{
 		"missing":    styledBook(t, "", twoParagraphs),
 		"damaged":    styledBook(t, "\x00\xff\xfe{{{;;}}}\x01 border", twoParagraphs),
 		"too large":  styledBook(t, tooLarge, twoParagraphs),
-		"not linked": epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), entry{"ch1.xhtml", notLinked}, entry{"style.css", rule}),
-		"not a stylesheet link": epubOf(t, packageOf(plainMetadata, "ch1.xhtml"),
-			entry{"ch1.xhtml", strings.Replace(page(twoParagraphs), `rel="stylesheet"`, `rel="icon"`, 1)}, entry{"style.css", rule}),
+		"not linked": testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), testsupport.Text("ch1.xhtml", notLinked), testsupport.Text("style.css", rule)),
+		"not a stylesheet link": testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"),
+			testsupport.Text("ch1.xhtml", strings.Replace(linked, `rel="stylesheet"`, `rel="icon"`, 1)), testsupport.Text("style.css", rule)),
 	}
 	for name, data := range books {
 		if got := boxLines(t, data); got != plainTwo {
@@ -132,8 +133,8 @@ func TestBoxStylesheetNotRead(t *testing.T) {
 // still make one, as with no stylesheet at all.
 func TestBoxStyleElementNotRead(t *testing.T) {
 	inHead := func(css, body string) []byte {
-		doc := strings.Replace(page(body), `</head>`, `<style type="text/css">`+css+`</style></head>`, 1)
-		return epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), entry{"ch1.xhtml", doc})
+		doc := strings.Replace(testsupport.Stylesheet(testsupport.XHTML("", body), "style.css"), `</head>`, `<style type="text/css">`+css+`</style></head>`, 1)
+		return testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), testsupport.Text("ch1.xhtml", doc))
 	}
 	if got := boxLines(t, inHead(`.n { border: 1px solid }`, twoParagraphs)); got != plainTwo {
 		t.Errorf("a border in a <style> element:\n%s\nwant:\n%s", got, plainTwo)
@@ -235,9 +236,9 @@ func TestBoxWhereTheNoteIs(t *testing.T) {
 // The stylesheet is found relative to the document, and read once for
 // many documents.
 func TestBoxStylesheetPath(t *testing.T) {
-	doc := strings.Replace(page(twoParagraphs), `href="style.css"`, `href="../Styles/my%20style.css"`, 1)
-	data := epubOf(t, packageOf(plainMetadata, "Text/a.xhtml", "Text/b.xhtml"),
-		entry{"Text/a.xhtml", doc}, entry{"Text/b.xhtml", doc}, entry{"Styles/my style.css", `.n{border:1px solid}`})
+	doc := testsupport.Stylesheet(testsupport.XHTML("", twoParagraphs), "../Styles/my%20style.css")
+	data := testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "Text/a.xhtml", "Text/b.xhtml"),
+		testsupport.Text("Text/a.xhtml", doc), testsupport.Text("Text/b.xhtml", doc), testsupport.Text("Styles/my style.css", `.n{border:1px solid}`))
 	want := boxedTwo + "\n" + boxedTwo
 	if got := boxLines(t, data); got != want {
 		t.Errorf("lines:\n%s\nwant:\n%s", got, want)

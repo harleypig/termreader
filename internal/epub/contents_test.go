@@ -7,14 +7,15 @@ import (
 	"testing"
 
 	"github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The documents of the books of these tests. ch1 has an element with an id
 // in the middle of a paragraph and one on a heading; cover has no text.
-var tocDocs = []entry{
-	{"ch1.xhtml", page(`<h1>One</h1><p>First.</p><p>Second <span id="mid">middle</span> end.</p><h2 id="part 2">Part Two</h2><p>Text.</p>`)},
-	{"ch2.xhtml", page(`<h1>Two</h1><p>X.</p><div><h2>Two A</h2><p>a</p><h3>Two A i</h3><p>i</p></div>`)},
-	{"cover.xhtml", page(`<img src="c.png" alt=""/>`)},
+var tocDocs = []testsupport.File{
+	testsupport.Text("ch1.xhtml", testsupport.XHTML("", `<h1>One</h1><p>First.</p><p>Second <span id="mid">middle</span> end.</p><h2 id="part 2">Part Two</h2><p>Text.</p>`)),
+	testsupport.Text("ch2.xhtml", testsupport.XHTML("", `<h1>Two</h1><p>X.</p><div><h2>Two A</h2><p>a</p><h3>Two A i</h3><p>i</p></div>`)),
+	testsupport.Text("cover.xhtml", testsupport.XHTML("", `<img src="c.png" alt=""/>`)),
 }
 
 // tocBook returns an EPUB of tocDocs, in that order, with a navigation
@@ -30,21 +31,21 @@ func tocBookOf(t *testing.T, nav, ncx string, withTables bool) []byte {
 	t.Helper()
 	var manifest, spine strings.Builder
 	for i, d := range tocDocs {
-		fmt.Fprintf(&manifest, `<item id="d%d" href="%s" media-type="application/xhtml+xml"/>`+"\n", i, d.name)
+		fmt.Fprintf(&manifest, `<item id="d%d" href="%s" media-type="application/xhtml+xml"/>`+"\n", i, d.Name)
 		fmt.Fprintf(&spine, `<itemref idref="d%d"/>`+"\n", i)
 	}
-	files := append([]entry(nil), tocDocs...)
+	files := append([]testsupport.File(nil), tocDocs...)
 	spineAttr := ""
 	if nav != "" {
 		manifest.WriteString(`<item id="nav" href="nav/toc.xhtml" media-type="application/xhtml+xml" properties="nav"/>` + "\n")
 		if withTables {
-			files = append(files, entry{"nav/toc.xhtml", nav})
+			files = append(files, testsupport.Text("nav/toc.xhtml", nav))
 		}
 	}
 	if ncx != "" {
 		manifest.WriteString(`<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>` + "\n")
 		if withTables {
-			files = append(files, entry{"toc.ncx", ncx})
+			files = append(files, testsupport.Text("toc.ncx", ncx))
 		}
 		spineAttr = ` toc="ncx"`
 	}
@@ -56,7 +57,7 @@ func tocBookOf(t *testing.T, nav, ncx string, withTables bool) []byte {
   <spine` + spineAttr + `>
 ` + spine.String() + `  </spine>
 </package>`
-	return epubOf(t, opf, files...)
+	return testsupport.OEBPS(t, opf, files...)
 }
 
 // navOf returns a navigation document, in nav/, with the given lists.
@@ -182,7 +183,7 @@ func TestContentsEPUBMissingTable(t *testing.T) {
 // A book without a table and without headings has no table; its lines are
 // those of Parse.
 func TestContentsEPUBNone(t *testing.T) {
-	data := bookOf(t, "<p>One.</p>", "<p>Two.</p>")
+	data := testsupport.Bodies(t, plainMetadata, "<p>One.</p>", "<p>Two.</p>")
 	lines, toc := contentsOf(t, data)
 	if len(toc) != 0 {
 		t.Errorf("table = %v, want none", toc)
@@ -208,13 +209,13 @@ func TestContentsEPUBDocumentStart(t *testing.T) {
 // Every id is found when ids are asked for, and an id is at its first
 // element; none is found when they are not.
 func TestConvertDocumentIDs(t *testing.T) {
-	d := convertDocument([]byte(page(`<p id="a">One <b id="b">two</b></p><hr id="c"/><p>Three <a name="d">x</a></p><p id="a">Again</p>`)),
+	d := convertDocument([]byte(testsupport.XHTML("", `<p id="a">One <b id="b">two</b></p><hr id="c"/><p>Three <a name="d">x</a></p><p id="a">Again</p>`)),
 		true, nil)
 	want := map[string]textPlace{"a": {0, 0}, "b": {0, 4}, "c": {2, 0}, "d": {2, 6}}
 	if fmt.Sprint(d.ids) != fmt.Sprint(want) {
 		t.Errorf("ids = %v, want %v (lines %v)", d.ids, want, d.lines)
 	}
-	if plain := convertDocument([]byte(page(`<p id="a">One</p>`)), false, nil); plain.ids != nil {
+	if plain := convertDocument([]byte(testsupport.XHTML("", `<p id="a">One</p>`)), false, nil); plain.ids != nil {
 		t.Errorf("ids without asking: %v", plain.ids)
 	}
 }

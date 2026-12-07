@@ -25,10 +25,10 @@ func goldenBook(t testing.TB) []byte {
 <head><meta charset="utf-8"/><title>Not shown</title><link rel="stylesheet" href="../style.css"/>
 <style>p { text-indent: 1em }</style></head>
 `
-	return zipOf(t,
-		entry{"mimetype", mimetype},
-		entry{"META-INF/container.xml", containerFor("EPUB/package.opf")},
-		entry{"EPUB/package.opf", `<?xml version="1.0" encoding="UTF-8"?>
+	return testsupport.ZipFiles(t, []testsupport.File{
+		testsupport.Text("mimetype", mimetype),
+		testsupport.Text("META-INF/container.xml", testsupport.Container("EPUB/package.opf")),
+		testsupport.Text("EPUB/package.opf", `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="uid">urn:uuid:00000000-0000-4000-8000-000000000084</dc:identifier>
@@ -69,10 +69,10 @@ func goldenBook(t testing.TB) []byte {
     <itemref idref="c4"/>
     <itemref idref="notes" linear="no"/>
   </spine>
-</package>`},
-		entry{"EPUB/style.css", "p { margin: 0 }\n"},
-		entry{"EPUB/images/cover.png", "\x89PNG not a picture"},
-		entry{"EPUB/nav.xhtml", head + `<body>
+</package>`),
+		testsupport.Text("EPUB/style.css", "p { margin: 0 }\n"),
+		testsupport.Text("EPUB/images/cover.png", "\x89PNG not a picture"),
+		testsupport.Text("EPUB/nav.xhtml", head+`<body>
 <nav epub:type="toc" id="toc">
   <h1>Contents</h1>
   <ol>
@@ -92,20 +92,20 @@ func goldenBook(t testing.TB) []byte {
 <nav epub:type="landmarks">
   <ol><li><a epub:type="cover" href="text/cover.xhtml">Cover</a></li></ol>
 </nav>
-</body></html>`},
-		entry{"EPUB/text/cover.xhtml", head + `<body>
+</body></html>`),
+		testsupport.Text("EPUB/text/cover.xhtml", head+`<body>
 <div class="cover"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800"><title>Cover</title>
 <image width="600" height="800" href="../images/cover.png"/></svg></div>
-</body></html>`},
-		entry{"EPUB/text/title.xhtml", head + `<body>
+</body></html>`),
+		testsupport.Text("EPUB/text/title.xhtml", head+`<body>
 <section epub:type="titlepage">
   <h1>Jane Q. Doe</h1>
   <h1>The Golden EPUB: a title that is rather longer than a narrow terminal is wide</h1>
   <p class="epigraph">A short epigraph.</p>
   <p class="epigraph-attribution">Its Author</p>
 </section>
-</body></html>`},
-		entry{"EPUB/text/chapter 1.xhtml", head + `<body>
+</body></html>`),
+		testsupport.Text("EPUB/text/chapter 1.xhtml", head+`<body>
 <section epub:type="chapter">
   <h2>Chapter One</h2>
   <blockquote epub:type="epigraph">
@@ -131,8 +131,8 @@ func goldenBook(t testing.TB) []byte {
   <blockquote><p>A quotation inside the text, which is an ordinary paragraph.</p><p>Quoted Person</p></blockquote>
   <p>He said <q>quoted words</q> and left.</p>
 </section>
-</body></html>`},
-		entry{"EPUB/text/chapters-2-3.xhtml", head + `<body>
+</body></html>`),
+		testsupport.Text("EPUB/text/chapters-2-3.xhtml", head+`<body>
 <h2 id="c2">Chapter Two</h2>
 <h3>Lists and a Table</h3>
 <p><span epub:type="pagebreak" id="page2">2</span>Things to take:</p>
@@ -169,16 +169,16 @@ Text without a paragraph around it.
 <img src="../images/cover.png" alt="not shown">
 <script>document.write("not shown");</script>
 <p hidden="hidden">Not shown.</p>
-</body></html>`},
-		entry{"EPUB/text/chapter-4.html", `<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1251"></head>
-<body><h2>` + string(testsupport.Windows1251(t, "Глава четвёртая")) + `</h2>
-<p>` + string(testsupport.Windows1251(t, "Съешь же ещё этих мягких французских булок, да выпей чаю — в другой кодировке, чем остальные главы.")) + `</p>
+</body></html>`),
+		testsupport.Text("EPUB/text/chapter-4.html", `<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1251"></head>
+<body><h2>`+string(testsupport.Windows1251(t, "Глава четвёртая"))+`</h2>
+<p>`+string(testsupport.Windows1251(t, "Съешь же ещё этих мягких французских булок, да выпей чаю — в другой кодировке, чем остальные главы."))+`</p>
 <p>The last paragraph of the book.</p>
-</body></html>`},
-		entry{"EPUB/text/notes.xhtml", head + `<body>
+</body></html>`),
+		testsupport.Text("EPUB/text/notes.xhtml", head+`<body>
 <aside epub:type="footnote" id="n1"><p>A note outside the reading order: not read.</p></aside>
-</body></html>`},
-	)
+</body></html>`),
+	})
 }
 
 // rowCells returns the number of cells a row of the book takes on a

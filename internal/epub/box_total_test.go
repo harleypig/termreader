@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // setStyleTotal makes the bound on all the stylesheets of a book small for
@@ -23,15 +25,15 @@ func setStyleTotal(t *testing.T, total int64) {
 func sheetsBook(t testing.TB, n, size int) []byte {
 	t.Helper()
 	var links, body strings.Builder
-	var files []entry
+	var files []testsupport.File
 	for i := range n {
 		fmt.Fprintf(&links, `<link rel="stylesheet" href="s%d.css"/>`, i)
 		fmt.Fprintf(&body, `<p class="c%d">x</p>`, i)
 		rule := fmt.Sprintf(".c%d{border:1px solid}", i)
-		files = append(files, entry{fmt.Sprintf("s%d.css", i), rule + strings.Repeat(" ", size-len(rule))})
+		files = append(files, testsupport.Text(fmt.Sprintf("s%d.css", i), rule+strings.Repeat(" ", size-len(rule))))
 	}
 	doc := `<html><head>` + links.String() + `</head><body>` + body.String() + `</body></html>`
-	return epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), append(files, entry{"ch1.xhtml", doc})...)
+	return testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), append(files, testsupport.Text("ch1.xhtml", doc))...)
 }
 
 // boxed returns which paragraphs of a book are in a box, as a string of
@@ -81,8 +83,8 @@ func TestBoxStylesheetTotalBounded(t *testing.T) {
 	// one stylesheet linked by every paragraph's document, five times
 	doc := `<html><head>` + strings.Repeat(`<link rel="stylesheet" href="s.css"/>`, 5) + `</head><body><p class="n">x</p></body></html>`
 	sheet := `.n{border:1px solid}` + strings.Repeat(" ", 2*size)
-	data := epubOf(t, packageOf(plainMetadata, "ch1.xhtml", "ch2.xhtml"),
-		entry{"ch1.xhtml", doc}, entry{"ch2.xhtml", doc}, entry{"s.css", sheet})
+	data := testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml", "ch2.xhtml"),
+		testsupport.Text("ch1.xhtml", doc), testsupport.Text("ch2.xhtml", doc), testsupport.Text("s.css", sheet))
 	if got, want := boxed(t, data), "bb"; got != want {
 		t.Errorf("one stylesheet linked ten times: %s, want %s", got, want)
 	}
@@ -96,7 +98,7 @@ func TestBoxStylesheetTooLargeCostsNothing(t *testing.T) {
 	const size = 1000
 	setStyleTotal(t, 3*size)
 	var links, body strings.Builder
-	var files []entry
+	var files []testsupport.File
 	for i := range 4 {
 		fmt.Fprintf(&links, `<link rel="stylesheet" href="s%d.css"/>`, i)
 		fmt.Fprintf(&body, `<p class="c%d">x</p>`, i)
@@ -105,10 +107,10 @@ func TestBoxStylesheetTooLargeCostsNothing(t *testing.T) {
 		if i == 0 {
 			n = maxStyleSize + 1
 		}
-		files = append(files, entry{fmt.Sprintf("s%d.css", i), rule + strings.Repeat(" ", n-len(rule))})
+		files = append(files, testsupport.Text(fmt.Sprintf("s%d.css", i), rule+strings.Repeat(" ", n-len(rule))))
 	}
 	doc := `<html><head>` + links.String() + `</head><body>` + body.String() + `</body></html>`
-	data := epubOf(t, packageOf(plainMetadata, "ch1.xhtml"), append(files, entry{"ch1.xhtml", doc})...)
+	data := testsupport.OEBPS(t, testsupport.PackageOf(plainMetadata, "ch1.xhtml"), append(files, testsupport.Text("ch1.xhtml", doc))...)
 	if got, want := boxed(t, data), ".bbb"; got != want {
 		t.Errorf("a stylesheet too large, then three that fit: %s, want %s", got, want)
 	}

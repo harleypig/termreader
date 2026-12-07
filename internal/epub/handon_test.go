@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The parser hands on what the book says beside the text of a line (#195):
@@ -99,14 +100,11 @@ func epubLinks(l fb2text.Line) string {
 // inside the book with where it lands, in its own document or another,
 // before or after it.
 func TestLinksCarryTheirAddress(t *testing.T) {
-	data := zipOf(t,
-		entry{"mimetype", mimetype},
-		entry{"META-INF/container.xml", containerFor("OEBPS/content.opf")},
-		entry{"OEBPS/content.opf", packageOf(`<dc:title>Links</dc:title>`, "text/one.xhtml", "text/two.xhtml")},
-		entry{"OEBPS/text/one.xhtml", page(`<p id="top">See <a epub:type="noteref" href="two.xhtml#n1">1</a>, <a href="https://example.org">the site</a>, ` +
-			`<a href="#later">later</a>, <a href="two.xhtml">two</a>, <a href="missing.xhtml#x">gone</a> and <a role="doc-noteref" href="#nowhere">here</a>.</p>` +
-			`<p>Then <b id="later">this</b>.</p>`)},
-		entry{"OEBPS/text/two.xhtml", page(`<p>Back <a href="one.xhtml#top">up</a>.</p><aside id="n1"><p>The note.</p></aside>`)},
+	data := testsupport.OEBPS(t, testsupport.PackageOf(`<dc:title>Links</dc:title>`, "text/one.xhtml", "text/two.xhtml"),
+		testsupport.Text("text/one.xhtml", testsupport.XHTML("", `<p id="top">See <a epub:type="noteref" href="two.xhtml#n1">1</a>, <a href="https://example.org">the site</a>, `+
+			`<a href="#later">later</a>, <a href="two.xhtml">two</a>, <a href="missing.xhtml#x">gone</a> and <a role="doc-noteref" href="#nowhere">here</a>.</p>`+
+			`<p>Then <b id="later">this</b>.</p>`)),
+		testsupport.Text("text/two.xhtml", testsupport.XHTML("", `<p>Back <a href="one.xhtml#top">up</a>.</p><aside id="n1"><p>The note.</p></aside>`)),
 	)
 	_, lines, err := Parse(bytes.NewReader(data), int64(len(data)), true)
 	if err != nil {

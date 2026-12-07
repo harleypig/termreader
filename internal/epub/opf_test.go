@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // infoOf returns the description a package file with this metadata gives.
 func infoOf(t *testing.T, metadata string) fb2text.BookInfo {
 	t.Helper()
-	pkg, err := parsePackage([]byte(packageOf(metadata, "ch1.xhtml")))
+	pkg, err := parsePackage([]byte(testsupport.PackageOf(metadata, "ch1.xhtml")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestManifestAndSpine(t *testing.T) {
 
 // What was read of a package file before it breaks off is kept.
 func TestDamagedPackage(t *testing.T) {
-	whole := packageOf(plainMetadata+`<dc:subject>Late</dc:subject>`, "ch1.xhtml")
+	whole := testsupport.PackageOf(plainMetadata+`<dc:subject>Late</dc:subject>`, "ch1.xhtml")
 	cut := whole[:strings.Index(whole, "<dc:subject>")+len("<dc:subject>La")]
 
 	pkg, err := parsePackage([]byte(cut))
@@ -236,7 +237,7 @@ func TestDamagedPackage(t *testing.T) {
 	}
 
 	// The same through Parse: the error says which file, and what it is.
-	info, lines, err := parse(epubOf(t, cut, entry{"ch1.xhtml", page("<p>Text.</p>")}))
+	info, lines, err := parse(testsupport.OEBPS(t, cut, testsupport.Text("ch1.xhtml", testsupport.XHTML("", "<p>Text.</p>"))))
 	var damage *fb2text.DamagedError
 	if !errors.As(err, &damage) {
 		t.Fatalf("error = %v, want a DamagedError", err)
