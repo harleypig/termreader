@@ -70,8 +70,11 @@ func TestReaderMouseSelects(t *testing.T) {
 	mouseButton("the reader again", "0")
 
 	// the help tells of a plain drag
+	// the help is longer than the terminal: its first screen and its end
 	r.Press("F1")
 	screen := r.WaitTitle("Keys: Reader")
+	r.Press("End")
+	screen = append(screen, r.WaitTitle("[7-28/28] Keys: Reader")...)
 	text := strings.Join(screen, "\n")
 	if !strings.Contains(text, "Drag") || strings.Contains(text, "Shift+drag") || strings.Contains(text, "top/bottom rows") {
 		t.Errorf("the help of the reader that leaves the mouse is\n%s", text)

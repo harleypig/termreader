@@ -231,8 +231,9 @@ const (
 
 // settingsRowSearch is the row of readerSearch, the last: after the rows
 // of the values of the line at the top, one for each name it can show,
-// readerEndSpace, and in Mouse readerMouse and readerClickArea.
-var settingsRowSearch = settingsRowMargin + 1 + len(cf.TopLineNames()) + 3
+// readerLinks, readerEndSpace, and in Mouse readerMouse and
+// readerClickArea.
+var settingsRowSearch = settingsRowMargin + 1 + len(cf.TopLineNames()) + 4
 
 // settingsSelect moves the selection from the first row down to a row.
 func settingsSelect(s *Session, row int) {
