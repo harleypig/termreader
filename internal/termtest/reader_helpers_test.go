@@ -70,8 +70,8 @@ func readerConf(t *testing.T, dir, text string) {
 	}
 }
 
-// longSampleLines is the number of lines of reader-long.fb2 at any width:
-// 120 paragraphs of one line each.
+// longSampleLines is the number of lines of longBook at any width: 120
+// paragraphs of one line each.
 const longSampleLines = 120
 
 // position is how the title line of the reader names the line (from 0) at
@@ -97,14 +97,31 @@ func readerFormat(t *testing.T, path string, width int, justify bool) (fb2text.B
 	return info, lines
 }
 
-// openReader starts the program with a book from testdata and waits until
-// its first line is at the top of the reader.
+// openReader starts the program with the book b, written as an FB2 file,
+// and waits until its first line is at the top of the reader.
 //
 // It refuses a book that has a line wider than the reader at this size: the
 // reader would cut such a line, and the tests that use this helper are about
 // something else. The formatter makes none since #49;
 // TestReaderWideLineIsNotCut is the test for that.
-func openReader(t *testing.T, name string, opts readerOptions) *readerView {
+func openReader(t *testing.T, b testsupport.Book, opts readerOptions) *readerView {
+	t.Helper()
+	return openReaderWith(t, "book.fb2", opts, func(dir string) string {
+		return fb2File(t, dir, "book.fb2", b)
+	})
+}
+
+// openTestdata is openReader with a book from testdata (testdataPath).
+func openTestdata(t *testing.T, name string, opts readerOptions) *readerView {
+	t.Helper()
+	return openReaderWith(t, name, opts, func(dir string) string {
+		return Book(t, dir, name)
+	})
+}
+
+// openReaderWith is openReader with the book that write writes into the
+// directory of the session, which the messages call name.
+func openReaderWith(t *testing.T, name string, opts readerOptions, write func(dir string) string) *readerView {
 	t.Helper()
 
 	if opts.Cols == 0 {
@@ -117,7 +134,7 @@ func openReader(t *testing.T, name string, opts readerOptions) *readerView {
 
 	r := &readerView{
 		t:      t,
-		Path:   Book(t, dir, name),
+		Path:   write(dir),
 		Width:  opts.Cols - 2,
 		Height: opts.Rows - 2,
 	}

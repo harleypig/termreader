@@ -40,7 +40,7 @@ func pagesAt(text []string, cols int) (left, right []string) {
 // page with the same line at the top, and back at 200 two again.
 func TestReaderTwoPages(t *testing.T) {
 	dir := t.TempDir()
-	book := Book(t, dir, "reader-long.fb2")
+	book := longBookFile(t, dir)
 	_, lines := readerFormat(t, book, (200-2-app.PageGap)/2, false)
 	s := Start(t, Options{Cols: 200, Rows: 24, Dir: dir}, book)
 

@@ -12,7 +12,7 @@ import (
 
 // The keys and the mouse in the reading view (issue #58).
 //
-// Most of these tests read reader-long.fb2: 120 one-line paragraphs, 120
+// Most of these tests read longBook: 120 one-line paragraphs, 120
 // lines at any width (longSampleLines), so a position is easy to see and
 // several pages fit. WaitAt checks the title line and every row of the text,
 // so "the reader is at line n" always means both.
@@ -34,7 +34,7 @@ var (
 )
 
 func TestReaderLineKeys(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	line := 0
 	for _, key := range readerLineDownKeys {
@@ -56,7 +56,7 @@ func TestReaderLineKeys(t *testing.T) {
 }
 
 func TestReaderPageKeys(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	if r.Page() != 21 {
 		t.Fatalf("a page is %d lines, want 21 in a terminal of 24 rows", r.Page())
 	}
@@ -87,7 +87,7 @@ func TestReaderPageKeys(t *testing.T) {
 }
 
 func TestReaderHalfPageKeys(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	if r.HalfPage() != 11 {
 		t.Fatalf("half a page is %d lines, want 11 in a terminal of 24 rows", r.HalfPage())
 	}
@@ -113,7 +113,7 @@ func TestReaderHalfPageKeys(t *testing.T) {
 func TestReaderHomeAndEnd(t *testing.T) {
 	for _, keys := range [][2]string{{"Home", "End"}, {"g", "G"}} {
 		t.Run(keys[0]+" and "+keys[1], func(t *testing.T) {
-			r := openReader(t, "reader-long.fb2", readerOptions{})
+			r := openReader(t, longBook(), readerOptions{})
 			end := r.EndRow()
 			if end != r.Height-3 {
 				t.Fatalf("the end marker is on row %d of %d at the last position, want two empty rows below it", end+1, r.Height)
@@ -146,7 +146,7 @@ func TestReaderHomeAndEnd(t *testing.T) {
 }
 
 func TestReaderStopsAtTheFirstLine(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	keys := append(append([]string{}, readerLineUpKeys...), readerPageUpKeys...)
 	keys = append(append(keys, readerHalfUpKeys...), "Home", "g")
@@ -169,7 +169,7 @@ func TestReaderStopsAtTheFirstLine(t *testing.T) {
 // The end of the book is one place for every key (#227): End goes to the
 // last position, and no key moves the text further from there.
 func TestReaderStopsAtTheLastPosition(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	last := r.LastPage()
 	r.Press("End")
 	r.WaitAt(last)
@@ -204,7 +204,7 @@ func TestReaderStopsAtTheLastPosition(t *testing.T) {
 }
 
 func TestReaderEndMarker(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	// Not while the text fills the window.
 	if screen := strings.Join(r.Screen(), "\n"); strings.Contains(screen, endMarker) {
@@ -259,7 +259,7 @@ func TestReaderEndMarker(t *testing.T) {
 
 // A book that is shorter than the window shows the marker from the start.
 func TestReaderEndMarkerOfAShortBook(t *testing.T) {
-	r := openReader(t, "reader-cyrillic.fb2", readerOptions{})
+	r := openReader(t, cyrillicBook(), readerOptions{})
 	const lines = 2
 	if len(r.Lines) != lines {
 		t.Fatalf("the book has %d lines, want %d", len(r.Lines), lines)
@@ -271,7 +271,7 @@ func TestReaderEndMarkerOfAShortBook(t *testing.T) {
 }
 
 func TestReaderF2OpensTheLibrary(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	r.Press("Down", "Down")
 	r.WaitAt(2)
 
@@ -290,7 +290,7 @@ func TestReaderF2OpensTheLibrary(t *testing.T) {
 }
 
 func TestReaderF2DoesNothingWithoutTheLibrary(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{Conf: "useDb = 0\n"})
+	r := openReader(t, longBook(), readerOptions{Conf: "useDb = 0\n"})
 	r.Press("Down", "Down")
 	r.WaitAt(2)
 
@@ -306,7 +306,7 @@ func TestReaderF2DoesNothingWithoutTheLibrary(t *testing.T) {
 }
 
 func TestReaderOtherKeysDoNothing(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	line := 5
 	for i := 0; i < line; i++ {
 		r.Press("Down")
@@ -354,7 +354,7 @@ func TestReaderOtherKeysDoNothing(t *testing.T) {
 func TestReaderKeyAfterAPrefixKeyActsOnce(t *testing.T) {
 	for _, prefix := range []string{"C-q", "C-w", "C-s", "C-p"} {
 		t.Run(prefix, func(t *testing.T) {
-			r := openReader(t, "reader-long.fb2", readerOptions{})
+			r := openReader(t, longBook(), readerOptions{})
 			page := r.Page()
 			r.Press("Down")
 			r.WaitAt(1)
@@ -423,7 +423,7 @@ func TestReaderKeyAfterAPrefixKeyActsOnce(t *testing.T) {
 // default readerClickArea of 10 each band of 24 rows is 2 rows, the title
 // row and the frame's bottom row included.
 func TestReaderMouseClickTurnsThePage(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	page := r.Page()
 
 	// terminal rows from 1: the top band 1-2, the bottom band 23-24
@@ -459,7 +459,7 @@ func TestReaderMouseClickTurnsThePage(t *testing.T) {
 // button went down. The terminal reports every cell the mouse moves over, and
 // each report used to turn one more page.
 func TestReaderMouseDragIsOneClick(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	page := r.Page()
 
 	readerMouseDrag(r.Session, [][2]int{{40, 23}, {41, 23}, {42, 23}, {42, 24}, {43, 24}})
@@ -481,7 +481,7 @@ func TestReaderMouseDragIsOneClick(t *testing.T) {
 // The wheel scrolls the text by a few lines, wherever the mouse is, and stops
 // at both ends of the book (#65).
 func TestReaderMouseWheelScrolls(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	const step = app.WheelLines
 	const wheelUp, wheelDown = 64, 65
 
@@ -537,7 +537,7 @@ func TestReaderMouseWheelScrolls(t *testing.T) {
 
 // The wheel between Ctrl+Q and Ctrl+Q does not take the first Ctrl+Q back.
 func TestReaderMouseWheelBetweenCtrlQ(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	r.Press("C-q")
 	readerMouse(r.Session, 65, 40, 20)
@@ -550,7 +550,7 @@ func TestReaderMouseWheelBetweenCtrlQ(t *testing.T) {
 
 // The middle and the right button do nothing in the reader.
 func TestReaderMouseOtherButtonsDoNothing(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	line := 5
 	for i := 0; i < line; i++ {
 		r.Press("Down")
@@ -618,7 +618,7 @@ func TestReaderCloseButtonDoesNotLeaveAnEmptyScreen(t *testing.T) {
 	}
 	for name, tt := range closeIt {
 		t.Run(name, func(t *testing.T) {
-			r := openReader(t, "reader-long.fb2", readerOptions{Conf: tt.conf})
+			r := openReader(t, longBook(), readerOptions{Conf: tt.conf})
 			r.Press("Down", "Down")
 			r.WaitAt(2)
 
@@ -658,7 +658,7 @@ func TestReaderCloseButtonDoesNotLeaveAnEmptyScreen(t *testing.T) {
 // past it, breaks the frame, or leaves the reader not answering; or if a
 // page down by click and by key end in different places.
 func TestReaderFrameClickAtTheEndsOfTheBook(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	// The keys are handled in order: once the reader shows line 1, the
 	// clicks before Down were handled, and moved nothing.
@@ -692,7 +692,7 @@ func TestReaderFrameClickAtTheEndsOfTheBook(t *testing.T) {
 // The title bar of the reader has no buttons: it is the corner, the title
 // and the frame up to the other corner (#65).
 func TestReaderTitleBarHasNoButtons(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 
 	want := "╔" + r.TitleAt(0)
 	want += strings.Repeat("═", 80-1-utf8.RuneCountInString(want)) + "╗"
@@ -755,7 +755,7 @@ func TestReaderWindowCannotBeShrunkResizedOrMoved(t *testing.T) {
 			if bands {
 				conf = ""
 			}
-			r := openReader(t, "reader-long.fb2", readerOptions{Conf: conf})
+			r := openReader(t, longBook(), readerOptions{Conf: conf})
 			line := 5
 			for i := 0; i < line; i++ {
 				r.Press("Down")

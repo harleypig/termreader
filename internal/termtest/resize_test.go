@@ -270,7 +270,7 @@ func TestResizeTooSmallAndBackWithDialogs(t *testing.T) {
 	}
 	// A second book, so that there is one that can be removed: the open one
 	// cannot.
-	other := Book(t, first.Dir, "reader-lastname.fb2")
+	other := fb2File(t, first.Dir, "reader-lastname.fb2", lastNameBook())
 	second := Start(t, Options{Dir: first.Dir, ConfDir: first.ConfDir}, other)
 	second.WaitTitle("[1/")
 	if code := second.Quit(); code != 0 {

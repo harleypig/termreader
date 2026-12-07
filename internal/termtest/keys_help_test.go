@@ -61,7 +61,7 @@ func TestKeyHintInTheBottomLine(t *testing.T) {
 // line of the reader's keys is not on the screen.
 func TestReaderHelp(t *testing.T) {
 	const cols, rows = 80, 30
-	r := openReader(t, "reader-long.fb2", readerOptions{Cols: cols, Rows: rows})
+	r := openReader(t, longBook(), readerOptions{Cols: cols, Rows: rows})
 	r.Press("Down", "Down")
 	r.WaitAt(2)
 
@@ -90,7 +90,7 @@ func TestReaderHelp(t *testing.T) {
 	// together say every line of the reader's keys. Goes red if a line of
 	// the keys cannot be reached by scrolling, or is left out.
 	t.Run("80x24 scrolls", func(t *testing.T) {
-		r := openReader(t, "reader-long.fb2", readerOptions{})
+		r := openReader(t, longBook(), readerOptions{})
 		r.Press("h")
 		first := r.WaitTitle("[1-22/")
 		checkFrame(t, first, 80, 24)
@@ -131,7 +131,7 @@ func TestLibraryHelp(t *testing.T) {
 func TestHelpInTheSmallestTerminal(t *testing.T) {
 	cols, rows := app.MinTerminalWidth, app.MinTerminalHeight
 	dir := t.TempDir()
-	r := Start(t, Options{Cols: cols, Rows: rows, Dir: dir}, Book(t, dir, "reader-long.fb2"))
+	r := Start(t, Options{Cols: cols, Rows: rows, Dir: dir}, longBookFile(t, dir))
 	r.WaitFor("Paragraph 001")
 	r.Press("F1")
 	screen := r.WaitTitle("[1-15/")
@@ -158,7 +158,7 @@ func TestHelpInTheSmallestTerminal(t *testing.T) {
 // q ends the program at once in the reader, and the place is saved as
 // after Ctrl+Q twice.
 func TestReaderQuitsWithQ(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	r.Press("Down", "Down", "Down")
 	r.WaitAt(3)
 	r.Press("q")
@@ -172,7 +172,7 @@ func TestReaderQuitsWithQ(t *testing.T) {
 
 // Ctrl+L draws the screen again and moves nothing; the program goes on.
 func TestRedrawKey(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	r.Press("Down", "C-l", "Down")
 	r.WaitAt(2)
 	checkFrame(t, r.Screen(), 80, 24)
