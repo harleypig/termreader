@@ -1052,7 +1052,7 @@ func epiMaxWidth(parsed []Line, lineStart int, links func(int) []Link) int {
 
 		text := line.Text
 		if links != nil {
-			if adds := linkAdditions(text, links(lineStart)); len(adds) > 0 {
+			if adds, _ := linkAdditions(text, links(lineStart)); len(adds) > 0 {
 				text = withAdditions(text, adds)
 			}
 		}
@@ -1299,8 +1299,9 @@ func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, ma
 	// the text the rows show: the line's own, or with the addresses of
 	// links put into it, which are marked
 	var adds []addition
+	var glue rune
 	if links != nil {
-		adds = linkAdditions(line.Text, links(ind))
+		adds, glue = linkAdditions(line.Text, links(ind))
 	}
 	if len(adds) > 0 {
 		line.Text = withAdditions(line.Text, adds)
@@ -1400,6 +1401,9 @@ func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, ma
 	if len(adds) > 0 {
 		bookOffsets(made, parsed[ind].Text, adds)
 		addedLast(made)
+		if glue != 0 {
+			unglue(made, glue)
+		}
 	}
 	return made
 }

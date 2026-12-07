@@ -293,7 +293,10 @@ const addedChar = -2
 // formatting added: to indent, centre or shift the row, or to justify it,
 // and addedChar for a character of a link's address (fbutils.Added). The
 // row shows the text from its Offset on as it is, but for those and for
-// the spaces where a row ends, which are in no row.
+// the spaces where a row ends, which are in no row. A row that begins
+// inside an address has its Offset on the character after the link's
+// text, which may be a space, so the spaces before the address are the
+// formatting's and are not taken for that one.
 func rowChars(row fbutils.Row, text []rune) []int {
 	shown := []rune(row.Text)
 	chars := make([]int, len(shown))
@@ -306,11 +309,23 @@ func rowChars(row fbutils.Row, text []rune) []int {
 		}
 	}
 	at := row.Offset
+	lead := false
+	for i, r := range shown {
+		if r != ' ' {
+			lead = chars[i] == addedChar
+			break
+		}
+	}
 	for i, r := range shown {
 		if chars[i] == addedChar {
+			lead = false
 			continue
 		}
 		chars[i] = -1
+		if lead && r == ' ' {
+			continue
+		}
+		lead = false
 		if at < len(text) && text[at] == r {
 			chars[i] = at
 			at++

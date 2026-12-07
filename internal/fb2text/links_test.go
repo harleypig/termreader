@@ -124,7 +124,11 @@ func checkShown(t *testing.T, what string, lines []Line, layout Layout) []Row {
 			t.Errorf("%s: line %d shows the book's text %q, want %q", what, i, got, want)
 		}
 		var want strings.Builder
-		for _, a := range linkAdditions(l.Text, l.Links) {
+		adds, glue := linkAdditions(l.Text, l.Links)
+		for _, a := range adds {
+			if glue != 0 {
+				a.text = strings.ReplaceAll(a.text, string(glue), " ")
+			}
 			want.WriteString(a.text)
 		}
 		if got := added[i].String(); got != want.String() {

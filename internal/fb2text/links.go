@@ -3,6 +3,7 @@ package fb2text
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -24,13 +25,22 @@ type addition struct {
 	text string
 }
 
+// glues are characters a cell wide that wrap and Justify do not take for a
+// space. An address is shown character for character, so its spaces are
+// neither a place to break a row nor one to stretch: linkAdditions writes
+// each of them as the first of these that no address of the line holds,
+// and unglue turns them back into spaces once the rows are made.
+var glues = []rune{' ', ' ', ' '}
+
 // linkAdditions returns what shows links, links of a line whose text is
 // text, as [text](address): "[" before the text of each and "](address)"
-// after it, in the order of the text. A link without text gets none, nor
-// does one that is not inside text or splits a character, nor one that
-// begins before the one before it ends: one part of the text can only be
-// shown as the text of one link.
-func linkAdditions(text string, links []Link) []addition {
+// after it, in the order of the text, and the glue its spaces are written
+// as (glues); 0 where no address has a space, or every glue is in one,
+// which keeps the spaces. A link without text gets none, nor does one that
+// is not inside text or splits a character, nor one that begins before
+// the one before it ends: one part of the text can only be shown as the
+// text of one link.
+func linkAdditions(text string, links []Link) ([]addition, rune) {
 	byStart := func(a, b Link) int { return cmp.Compare(a.Start, b.Start) }
 	if !slices.IsSortedFunc(links, byStart) {
 		links = slices.Clone(links)
@@ -39,6 +49,7 @@ func linkAdditions(text string, links []Link) []addition {
 
 	var adds []addition
 	end := 0
+	spaced := false
 	for _, l := range links {
 		if l.Start < end || l.Start >= l.End || l.End > len(text) ||
 			!utf8.RuneStart(text[l.Start]) || l.End < len(text) && !utf8.RuneStart(text[l.End]) {
@@ -46,8 +57,46 @@ func linkAdditions(text string, links []Link) []addition {
 		}
 		adds = append(adds, addition{l.Start, "["}, addition{l.End, "](" + l.Href + ")"})
 		end = l.End
+		spaced = spaced || strings.ContainsRune(l.Href, ' ')
 	}
-	return adds
+	if !spaced {
+		return adds, 0
+	}
+
+	for _, g := range glues {
+		if slices.ContainsFunc(adds, func(a addition) bool { return strings.ContainsRune(a.text, g) }) {
+			continue
+		}
+		for i := range adds {
+			adds[i].text = strings.ReplaceAll(adds[i].text, " ", string(g))
+		}
+		return adds, g
+	}
+	return adds, 0
+}
+
+// unglue turns glue in what was added to each of made back into spaces
+// (glues).
+func unglue(made []Row, glue rune) {
+	for i := range made {
+		var chars []rune
+		for _, m := range made[i].Marks {
+			if m.Kind != Added {
+				continue
+			}
+			if chars == nil {
+				chars = []rune(made[i].Text)
+			}
+			for k := max(m.Start, 0); k < min(m.End, len(chars)); k++ {
+				if chars[k] == glue {
+					chars[k] = ' '
+				}
+			}
+		}
+		if chars != nil {
+			made[i].Text = string(chars)
+		}
+	}
 }
 
 // withAdditions returns text with adds put into it.
