@@ -65,10 +65,8 @@ func settingsScreenBook(t *testing.T, dir string) string {
 		}
 		paragraphs[i] = p.String()
 	}
-	return writeBook(t, dir, "settings.fb2", bookSource{
-		First: "Jane", Last: "Doe", Title: "Settings Sample", Heading: "Settings Sample",
-		Paragraphs: paragraphs,
-	})
+	return fb2FileHeaded(t, dir, "settings.fb2", "Settings Sample",
+		oneSection("Jane", "Doe", "Settings Sample", paragraphs...))
 }
 
 // settingsScreenWidth is the width of a page at 80 columns with the

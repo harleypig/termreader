@@ -23,7 +23,7 @@ func TestReaderTextIsFormattedForTheInnerWidth(t *testing.T) {
 	// wider than the reader at any size since #49.)
 	for _, size := range []struct{ cols, rows int }{{82, 24}, {68, 20}, {102, 30}, {58, 18}} {
 		t.Run(fmt.Sprintf("%dx%d", size.cols, size.rows), func(t *testing.T) {
-			r := openReader(t, "english.fb2", readerOptions{Cols: size.cols, Rows: size.rows})
+			r := openTestdata(t, "english.fb2", readerOptions{Cols: size.cols, Rows: size.rows})
 
 			for _, other := range []int{size.cols, size.cols - 1, size.cols - 4} {
 				_, lines := readerFormat(t, r.Path, other, false)
@@ -74,7 +74,7 @@ func readerParagraph(t *testing.T, rows []string) []string {
 }
 
 func TestReaderJustifyOn(t *testing.T) {
-	r := openReader(t, "english.fb2", readerOptions{Cols: 82, Rows: 24, Conf: "justify = 1\n", Justify: true})
+	r := openTestdata(t, "english.fb2", readerOptions{Cols: 82, Rows: 24, Conf: "justify = 1\n", Justify: true})
 	paragraph := readerParagraph(t, r.WaitAt(0))
 	if len(paragraph) < 3 {
 		t.Fatalf("the paragraph has %d rows, want 3 or more:\n%s", len(paragraph), frameRows(paragraph))
@@ -106,7 +106,7 @@ func TestReaderJustifyOff(t *testing.T) {
 		"justify = 0":      "justify = 0\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := openReader(t, "english.fb2", readerOptions{Cols: 82, Rows: 24, Conf: conf})
+			r := openTestdata(t, "english.fb2", readerOptions{Cols: 82, Rows: 24, Conf: conf})
 			paragraph := readerParagraph(t, r.WaitAt(0))
 			if len(paragraph) < 3 {
 				t.Fatalf("the paragraph has %d rows, want 3 or more:\n%s", len(paragraph), frameRows(paragraph))
@@ -135,7 +135,7 @@ func TestReaderJustifyOff(t *testing.T) {
 // was the first line of the paragraph it lost its indent as well (#49, "To
 // check").
 //
-// reader-lastname.fb2 at 60 columns showed it. The paragraph must read
+// lastNameBook at 60 columns showed it. The paragraph must read
 //
 //	  The only paragraph of a book whose author has no first
 //	name.
@@ -146,7 +146,7 @@ func TestReaderJustifyOff(t *testing.T) {
 //	name.
 func TestReaderLastLineIsNotStretchedWithoutJustify(t *testing.T) {
 	dir := t.TempDir()
-	s := Start(t, Options{Dir: dir, Cols: 60, Rows: 20}, Book(t, dir, "reader-lastname.fb2"))
+	s := Start(t, Options{Dir: dir, Cols: 60, Rows: 20}, fb2File(t, dir, "reader-lastname.fb2", lastNameBook()))
 	s.WaitTitle("Voltaire - A Book By One Name")
 	s.WaitFor("The only paragraph")
 
@@ -177,7 +177,7 @@ func TestReaderColours(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(strings.ReplaceAll(strings.TrimSpace(tt.conf), "\n", ", "), func(t *testing.T) {
-			r := openReader(t, "reader-long.fb2", readerOptions{Conf: tt.conf})
+			r := openReader(t, longBook(), readerOptions{Conf: tt.conf})
 			// to the end, so that rows with text, empty rows and the end
 			// marker are all on the screen
 			r.Press("End", "Up", "Up")
@@ -213,7 +213,7 @@ func TestReaderColours(t *testing.T) {
 // colours: the text, the empty rows and the frame, in the reader and in the
 // library dialog. Only reverse video is used there, for the selected cell.
 func TestReaderDefaultColours(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{})
+	r := openReader(t, longBook(), readerOptions{})
 	check := func(where string) {
 		t.Helper()
 		screen := readerCells(r.Session)
@@ -241,7 +241,7 @@ func TestReaderDefaultColours(t *testing.T) {
 
 // The notes, the second <body> of a book, follow the text of the first one.
 func TestReaderNotesFollowTheBook(t *testing.T) {
-	r := openReader(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
+	r := openTestdata(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
 	// the book is shorter than two screens: a page down goes to its end
 	// (#227)
 	r.Press("PageDown")
@@ -316,7 +316,7 @@ func TestReaderWideLineIsNotCut(t *testing.T) {
 //	[1]
 //	 to a note, and a line break in the source.
 func TestReaderTextBeforeAFootnoteLinkIsShown(t *testing.T) {
-	r := openReader(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
+	r := openTestdata(t, "english.fb2", readerOptions{Cols: 82, Rows: 24})
 	rows := r.WaitAt(0)
 
 	// The paragraph as one text, however it is wrapped.

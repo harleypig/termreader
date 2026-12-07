@@ -50,7 +50,7 @@ func capRows(lines []string, top, rows int, lefts ...int) []string {
 // or not 80 wide, or if a resize moves the text.
 func TestReaderMaxWidth(t *testing.T) {
 	dir := t.TempDir()
-	book := Book(t, dir, "reader-long.fb2")
+	book := longBookFile(t, dir)
 	_, lines := readerFormat(t, book, 80, false)
 
 	check := func(s *Session, cols, top, rows int, lefts ...int) {

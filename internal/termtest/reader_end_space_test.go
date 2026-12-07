@@ -41,7 +41,7 @@ func TestReaderEndSpaceOnTheScreen(t *testing.T) {
 			t.Run(fmt.Sprintf("%s space %d", size.name, percent), func(t *testing.T) {
 				dir := t.TempDir()
 				readerConf(t, dir, fmt.Sprintf("readerTopLine = lines pages\nreaderEndSpace = %d\n", percent))
-				book := Book(t, dir, "reader-long.fb2")
+				book := longBookFile(t, dir)
 				pageWidth := size.cols - 2
 				if size.pages == 2 {
 					pageWidth = (size.cols - 2 - app.PageGap) / 2

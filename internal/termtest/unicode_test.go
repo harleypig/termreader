@@ -234,11 +234,9 @@ const combiningMarks = "combining marks"
 
 func wideBook(t *testing.T, dir string, paragraphs ...string) string {
 	t.Helper()
-	return writeBook(t, dir, "platform-wide.fb2", bookSource{
-		First: "Jane", Last: "Doe", Title: "Wide", Heading: "Wide",
-		// plain lines around the text: marks to see what moved
-		Paragraphs: append(append([]string{"First plain line."}, paragraphs...), "Last plain line."),
-	})
+	// plain lines around the text: marks to see what moved
+	return fb2FileHeaded(t, dir, "platform-wide.fb2", "Wide", oneSection("Jane", "Doe", "Wide",
+		append(append([]string{"First plain line."}, paragraphs...), "Last plain line.")...))
 }
 
 // Short lines with wide characters, combining marks and emoji do not break
@@ -361,10 +359,8 @@ func TestWideCharactersScrolling(t *testing.T) {
 func TestWideCharactersInTheTitle(t *testing.T) {
 	skipOnWindows(t, windowsWideOverwritten)
 	dir := t.TempDir()
-	book := writeBook(t, dir, "platform-wide-title.fb2", bookSource{
-		First: "伟", Last: "张", Title: "宽字符", Heading: "Plain heading",
-		Paragraphs: []string{"A plain paragraph."},
-	})
+	book := fb2FileHeaded(t, dir, "platform-wide-title.fb2", "Plain heading",
+		oneSection("伟", "张", "宽字符", "A plain paragraph."))
 	s := Start(t, Options{Dir: dir}, book)
 	screen := s.waitFrame("[1/", 80, 24)
 	if got, want := titleOf(screen), positionIn(0, 3, goldenRows)+" 伟.张 - 宽字符"; got != want {

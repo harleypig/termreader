@@ -139,7 +139,7 @@ func (o *outerTerminal) Press(keys ...string) {
 // wheel, or if a wheel or a click the terminal reports does not move the
 // reader as it should.
 func TestRealMouseReachesTheReader(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{Conf: "readerMouse = page\n"})
+	r := openReader(t, longBook(), readerOptions{Conf: "readerMouse = page\n"})
 	o := attachTerminal(r.Session)
 	o.waitMouse("1")
 
@@ -158,7 +158,7 @@ func TestRealMouseReachesTheReader(t *testing.T) {
 // reaches it there although it did not ask, or if the library does not get
 // the mouse.
 func TestRealMouseLeftToTheTerminal(t *testing.T) {
-	r := openReader(t, "reader-long.fb2", readerOptions{Conf: "readerMouse = select\n"})
+	r := openReader(t, longBook(), readerOptions{Conf: "readerMouse = select\n"})
 	o := attachTerminal(r.Session)
 	o.waitMouse("0")
 
