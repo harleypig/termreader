@@ -851,8 +851,8 @@ func TestSettingsResizeAndTooSmall(t *testing.T) {
 		t.Errorf("row %d (line %d), top %d of %d rows, want row %d in sight", s.display.settings.item, line, s.display.settings.top, rows, item)
 	}
 	// the column of the names is cut to half the width inside the empty
-	// columns there: 11 cells, a name in 10 of them
-	if !strings.Contains(strings.Join(s.screen(), "\n"), "readerSear text") {
+	// columns there: 11 cells, a name in 10 of them, cut in its middle
+	if !strings.Contains(strings.Join(s.screen(), "\n"), "rea…Search text") {
 		t.Errorf("the selected row is not on the screen:\n%s", strings.Join(s.screen(), "\n"))
 	}
 }

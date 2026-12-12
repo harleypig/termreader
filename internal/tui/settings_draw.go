@@ -416,6 +416,49 @@ func (d display) settingRow(i int, item settingItem) (label, value, note string)
 	return label, plain(value), plain(note)
 }
 
+// nameCut is the mark of the letters left out of a name too long for its
+// column (shownName).
+const nameCut = "…"
+
+// shownName returns the name of a setting in width cells, cut in the
+// middle where it is longer (#160): the names begin alike (readerBoxes,
+// readerBookStyles), so the end is what tells two rows apart, and it is
+// kept. Of the words of a name, which begin with a capital, the first gives
+// way first; then the rest of the name loses its middle and keeps its last
+// word; and where not even that fits, its end is kept whole.
+//
+//	readerBoxes in 10      read…Boxes
+//	readerClickArea in 10  …ClickArea
+//	readerBookStyles in 10 Boo…Styles
+func shownName(name string, width int) string {
+	// the names are ASCII, so a byte is a cell; the mark is one cell
+	switch {
+	case len(name) <= width:
+		return name
+	case width <= 1:
+		return name[len(name)-max(width, 0):]
+	}
+
+	if i := strings.IndexFunc(name, isCapital); i > 0 {
+		rest := name[i:]
+		last := rest[strings.LastIndexFunc(rest, isCapital):]
+		switch {
+		case len(rest)+2 <= width:
+			return name[:width-1-len(rest)] + nameCut + rest
+		case len(rest)+1 <= width:
+			return nameCut + rest
+		case len(last)+2 <= width:
+			return rest[:width-1-len(last)] + nameCut + last
+		}
+	}
+	return nameCut + name[len(name)-(width-1):]
+}
+
+// isCapital tells whether r begins a word of a setting's name.
+func isCapital(r rune) bool {
+	return r >= 'A' && r <= 'Z'
+}
+
 // settingsTitle is the title of the window: the name of the screen and
 // nothing else (#231). No count is in it, neither the book's nor one of
 // the rows of the list.
@@ -460,7 +503,7 @@ func (d display) drawSettings(screen *canvas) {
 		if says, ok := strings.CutPrefix(note, noteFileSays); ok && cellsOf(note, d.cells) > noteWidth {
 			note = noteFileSaysShort + says
 		}
-		screen.text(x, top+row, labelWidth-1, label, look)
+		screen.text(x, top+row, labelWidth-1, shownName(label, labelWidth-1), look)
 		screen.text(x+labelWidth, top+row, valueWidth-1, value, look)
 		screen.text(x+labelWidth+valueWidth, top+row, noteWidth, note, look)
 	}
