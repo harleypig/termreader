@@ -186,7 +186,8 @@ func (d display) settingsHint() (keys, label string, at int) {
 
 // drawSettingsHint draws the bottom line of the settings screen
 // (settingsHint), or of its preview: how to come back, in the look of the
-// label, so that nobody takes the preview for the reader.
+// label, so that nobody takes the preview for the reader. Over the open
+// list and the question on leaving drawKeyHint draws their own keys.
 func (d display) drawSettingsHint(screen *canvas) {
 	room := d.width - 2
 	if d.settings.previewing {
@@ -197,12 +198,6 @@ func (d display) drawSettingsHint(screen *canvas) {
 		screen.text(1, d.height-1, room, shownTitle(line, room, screen.count), lookSelected)
 		return
 	}
-	// the open list has keys of its own, and p shows no preview there
-	if d.settings.values.open {
-		screen.text(1, d.height-1, room, app.KeyHint(app.ViewSettingValues), lookTerminal)
-		return
-	}
-
 	// the keys and the label are one line: spaces between them, not the
 	// frame
 	keys, label, at := d.settingsHint()
