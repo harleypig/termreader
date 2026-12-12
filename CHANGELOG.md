@@ -26,6 +26,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Settings screen: a note of where a value comes from is cut after a whole word, or left out where not even its first word fits, and the selected setting's explanation then begins with it; a setting changed there whose note is left out has a `*` at the end of its row. Before, the note was cut to a stray letter at 33 columns, and at 27 columns nothing showed that a value was changed
 - [*] Settings screen: under the list the explanation takes at most half the rows, so at 27x17 a page of the list is seven rows; before, it was two rows for most settings
 - [*] Settings screen: the selected setting stays on the screen when a notice under the list makes the list shorter; before, at 46x17, it could scroll out of sight
+- [*] Reader: a link to an element of an FB2 book that stands without text after a paragraph of nothing but non-breaking spaces leads to the beginning of the next paragraph; before, it led to a character inside it, the second for one such space
 
 ## 0.13.0 (2026-12-06)
 
