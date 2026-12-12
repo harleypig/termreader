@@ -4,7 +4,7 @@ This document is about the stylesheets inside EPUB books. It covers what the sta
 
 Everything here was read on 2026-12-04 unless a line says otherwise. Each claim about a standard or a program names where it was read; a claim that could not be checked says so where it stands. No text of any book is quoted. Stylesheets are quoted only where their licence allows it, with the licence beside the quote; the others are described in words.
 
-The document has five parts and a closing section: the standard; clean stylesheets from five named sources; sloppy and wrong kinds; the table of what stylesheets ask for; what the reader takes today; and what a normal form would have to be able to say.
+The document has five parts and two closing sections: the standard; clean stylesheets from five named sources; sloppy and wrong kinds; the table of what stylesheets ask for; what the reader takes today; what a normal form would have to be able to say; and the test book of each kind.
 
 # 1. The standard
 
@@ -257,6 +257,50 @@ Not a design: #190 designs the normal form, and the owner sees it before it is b
 * **Values.** Colours come in five forms, and lengths in seven units; the form has to say a colour and a length in one way of its own, or pass the text on and leave each front end to read it.
 * **Budget.** Every step above (more selectors, inheritance, more properties) costs work per element, and a stylesheet is content from anywhere. The bounds of #189 and #214 (size per stylesheet, size per book, steps of work per book) carry over; the work per element grows with each kind of selector taken, and the bound has to be measured again with each.
 * **What a front end is told when nothing was read**: whether "this book's stylesheet was passed over (too large, out of budget, unreadable)" is something a front end is told, so that #190's "a way to see what was taken" can say it.
+
+# The test book of each kind
+
+Each kind above is a kind of test book in `internal/testsupport`, built from parts when the tests run, so that what the reader does with it is pinned (`go test -v -run TestKindsList ./internal/testsupport` lists them all). The `epub-sheet-` books are written for the tests in the shape the study describes; none is copied from a book. What the reader takes of each is pinned in `stylesheet_kinds_test.go`. The other books named here came earlier, with #190, and are pinned by its tests. A new kind found in a later pass gets a book and a line here.
+
+**The kinds this repository has met** (part 3):
+
+* A class used and never defined: `epub-sheet-web-serial`.
+* A stylesheet linked with a query string: `epub-sheet-query-link`.
+* A stylesheet meant for print, by its link or by `@media print`: `epub-style-cascade`.
+* A stylesheet over the size limit: `epub-sheet-too-large`. The bounds for one book (`maxStyleTotal`) and of work (`maxStyleWork`) have no test book; a book that reaches them would be read by every test that reads every kind, and `internal/epub` tests them with books of its own (`box_total_test.go`, `box_work_test.go`, `form_passed_test.go`).
+* Rules the reader cannot parse: `epub-sheet-unparseable`, and the values that cannot be read in `epub-style-cascade`.
+
+**The kinds the sources show** (part 3):
+
+* `@import`: `epub-style-cascade`.
+* `@font-face` with a missing font: `epub-sheet-at-rules`.
+* `!important` everywhere: `epub-style-cascade`.
+* Inline `style` against a class: `epub-style-cascade`, and `epub-style-looks`.
+* A property in a vendor form: `epub-sheet-vendor`.
+* Colours given five ways: `epub-sheet-values`, and `light-dark()` in `epub-sheet-fallback`.
+* Units a terminal has no meaning for: `epub-sheet-values`.
+* `display: none` used to hide or to show: `epub-sheet-hiding`, and `epub-style-example`.
+* Hidden by position: `epub-sheet-hiding`.
+* Text meaning carried only by a font or a colour: `epub-style-example` (`<b>` in small capitals and not bold, a coloured word), and `epub-sheet-web-serial` (an inline colour).
+* Several classes on one element: `epub-style-cascade`.
+* A `<style>` element in the page head: `epub-style-cascade`.
+* A byte order mark or a wrong charset: `epub-sheet-bom`, `epub-sheet-utf16` and `epub-sheet-charset`.
+* A declaration given twice, the second in a newer form: `epub-sheet-fallback`.
+* A selector a reader cannot match: `epub-sheet-selectors`, and the child and attribute selectors of `epub-style-cascade`.
+
+**The clean sources** (part 2), by how they mark things:
+
+* Pandoc: italic undone inside italic, in `epub-style-looks` and `epub-style-example`; its colours given twice, in `epub-sheet-fallback`.
+* Standard Ebooks: its rule for `<b>` and `<strong>`, in `epub-style-example`; its selectors, in `epub-sheet-selectors`; its hidden title page and text put off the page, in `epub-sheet-hiding`.
+* WebToEpub: the author's note in a box, in `epub-style-example`; underline and strike-through in a `style` attribute, in `epub-style-looks`; another voice in an inline colour, in `epub-sheet-web-serial`.
+* FanFicFare: classes kept with no rule and its size classes, in `epub-sheet-web-serial`; underline by a class, in `epub-style-looks`.
+* The EPUB 3 samples: their at-rules, `float`, `clear` and `oeb-page-head`, in `epub-sheet-at-rules`; `visibility: hidden`, in `epub-sheet-hiding`; `rgb()` and `pt`, in `epub-sheet-values`; the `-epub-` properties, in `epub-sheet-vendor`; the byte order mark, in `epub-sheet-bom`.
+
+**What has no test book, and why:**
+
+* **Sigil's default stylesheet and a word processor's export**: the study could not see either (part 2, *Sources not reached*), so there is no shape to write one after.
+* **Royal Road's hidden paragraphs on random classes**: WebToEpub removes them, and their classes, before the book is made (part 2), so a book of that tool holds neither.
+* **Standard Ebooks' `all-small-caps` and pandoc's `em em`**, each as written: the screen draws both as a look, and the tests of every kind in `internal/app` hold that a book outside their own short list draws as it would without its stylesheet. Small capitals and italic undone inside italic are held by `epub-style-example` and `epub-style-looks`.
 
 # Sources
 
