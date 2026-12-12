@@ -44,31 +44,42 @@ func TestExitCtrlQTwice(t *testing.T) {
 	s.ExpectTerminalGivenBack()
 }
 
+// A single Ctrl+Q neither ends the program nor saves the place. The start
+// names the book at its first line in the last file (#160), so the reader
+// moves to the second line first: a save would then write line 1, which
+// the start never wrote, and the save while reading is 30 s away. Goes red
+// if one Ctrl+Q ends the program, or saves the place; the end, which does
+// save, shows the last file is read where a save would land.
 func TestExitCtrlQOnceIsNotEnough(t *testing.T) {
 	dir := t.TempDir()
 	book := Book(t, dir, "english.fb2")
 	s := Start(t, Options{Dir: dir}, book)
 	s.WaitTitle(sampleTitle)
 
+	s.Press("Down")
+	s.WaitTitle(goldenPosition(1))
+
 	s.Press("C-q")
 	time.Sleep(500 * time.Millisecond)
 	if !s.Running() {
 		t.Fatal("the program ended after a single Ctrl+Q")
 	}
-	if got := s.Title(); got != sampleTitle {
-		t.Errorf("title = %q after a single Ctrl+Q, want the book as it was: %q", got, sampleTitle)
+	if got := s.Title(); got != goldenTitle(1) {
+		t.Errorf("title = %q after a single Ctrl+Q, want the book as it was: %q", got, goldenTitle(1))
 	}
 
-	// Nothing was saved since the start, which names the book at its first
-	// line in the last file (#160).
 	if gotBook, line, total := s.LastFile(); gotBook != book || line != 0 || total != goldenLines {
-		t.Errorf("last file = %q %d/%d while the program is still running, want %q 0/%d", gotBook, line, total, book, goldenLines)
+		t.Errorf("last file = %q %d/%d after a single Ctrl+Q, want what the start wrote: %q 0/%d", gotBook, line, total, book, goldenLines)
 	}
 
-	// The second Ctrl+Q ends the program, however late it comes.
+	// The second Ctrl+Q ends the program, however late it comes, and the
+	// end saves the line the reader is on.
 	s.Press("C-q")
 	if code := s.WaitExit(); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
+	}
+	if gotBook, line, total := s.LastFile(); gotBook != book || line != 1 || total != goldenLines {
+		t.Errorf("last file = %q %d/%d at the end, want %q 1/%d", gotBook, line, total, book, goldenLines)
 	}
 }
 
