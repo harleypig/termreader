@@ -34,3 +34,25 @@ func TestSaveIntervalFrom(t *testing.T) {
 		}
 	}
 }
+
+// SaveAtOnce's restore puts back the wait that was in force when it was
+// called - the one SaveIntervalEnv asked for, or one an outer SaveAtOnce
+// set - not saveInterval (#160). Goes red if restore writes the constant:
+// the wait set below is neither saveInterval nor 0.
+func TestSaveAtOnceRestoresTheWaitBefore(t *testing.T) {
+	before := saveAfter
+	t.Cleanup(func() { saveAfter = before })
+
+	saveAfter = 2 * time.Second
+	restore := SaveAtOnce()
+
+	if saveAfter != 0 {
+		t.Fatalf("saveAfter under SaveAtOnce = %v, want 0", saveAfter)
+	}
+
+	restore()
+
+	if saveAfter != 2*time.Second {
+		t.Errorf("saveAfter after restore = %v, want the 2s set before", saveAfter)
+	}
+}
