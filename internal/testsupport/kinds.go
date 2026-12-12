@@ -206,7 +206,14 @@ func BuildKind(tb testing.TB, name string) Built {
 		tb.Fatalf("BuildKind: no kind %q", name)
 		return Built{}
 	}
-	return build(tb)
+	return build(kindTB{TB: tb, kind: name})
+}
+
+// kindTB is the testing.TB a builder gets from BuildKind: it carries the
+// name of the kind being built, which SampleBook takes as the title.
+type kindTB struct {
+	testing.TB
+	kind string
 }
 
 // KindOf returns the kind called name, and whether there is one.

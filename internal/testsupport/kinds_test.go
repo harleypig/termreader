@@ -268,7 +268,9 @@ func TestCutKinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("epub-cut-document: the zip directory does not open: %v", err)
 	}
-	want := EPUBFiles(t, SampleBook(t, Latin))
+	book := SampleBook(t, Latin)
+	book.Title = "epub-cut-document"
+	want := EPUBFiles(t, book)
 	if len(r.File) != len(want) {
 		t.Fatalf("epub-cut-document holds %d files, want %d", len(r.File), len(want))
 	}
@@ -436,5 +438,64 @@ func TestBuilderMistakes(t *testing.T) {
 		if !tb.failed {
 			t.Errorf("%s did not fail the test", name)
 		}
+	}
+}
+
+// The books of the kinds are told apart by hand (#160): no two kinds give
+// one title, none gives SampleBook's own "A Test Book", and no two EPUB
+// kinds whose package file opens carry one identifier. Goes red if
+// BuildKind stops handing the kind's name to SampleBook (82 kinds would
+// share a title), or if the identifier stops following the title. The
+// kinds with no title (a file that is no book, a book cut before its
+// description) are not counted; neither is fb2-too-large, which takes
+// seconds to build and is titled by SampleBook as the others are.
+func TestKindsAreToldApart(t *testing.T) {
+	titles := map[string]string{}
+	ids := map[string]string{}
+	for _, k := range Kinds {
+		if _, skip := NotRead[k.Name]; skip {
+			continue
+		}
+		built := BuildKind(t, k.Name)
+		if title := built.Info.Title; title != "" {
+			if title == "A Test Book" {
+				t.Errorf("%s is titled %q, the title of every SampleBook", k.Name, title)
+			}
+			if other, ok := titles[title]; ok {
+				t.Errorf("%s and %s are both titled %q", other, k.Name, title)
+			}
+			titles[title] = k.Name
+		}
+		if k.Format != EPUBFormat {
+			continue
+		}
+		r, err := zip.NewReader(bytes.NewReader(built.Data), int64(len(built.Data)))
+		if err != nil {
+			continue
+		}
+		for _, f := range r.File {
+			if !strings.HasSuffix(f.Name, ".opf") {
+				continue
+			}
+			rc, err := f.Open()
+			if err != nil {
+				continue
+			}
+			opf, err := io.ReadAll(rc)
+			rc.Close()
+			_, rest, found := strings.Cut(string(opf), "<dc:identifier")
+			if err != nil || !found {
+				continue
+			}
+			_, rest, _ = strings.Cut(rest, ">")
+			id, _, _ := strings.Cut(rest, "<")
+			if other, ok := ids[id]; ok {
+				t.Errorf("%s and %s both carry the identifier %q", other, k.Name, id)
+			}
+			ids[id] = k.Name
+		}
+	}
+	if len(titles) < 80 || len(ids) < 50 {
+		t.Errorf("%d titles and %d identifiers were compared, want at least 80 and 50: the walk over the kinds missed most of them", len(titles), len(ids))
 	}
 }

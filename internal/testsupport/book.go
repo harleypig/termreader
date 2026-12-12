@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	"hash/crc32"
 	"strings"
 	"testing"
 )
@@ -118,10 +119,18 @@ func Paragraph(tb testing.TB, s Script, n int) string {
 // an author, a series with a number, a language and a genre, and two
 // sections with a title and two paragraphs each, one word of the first
 // paragraph emphasised. A test changes what it is about.
+//
+// Its title is "A Test Book", or the name of the kind when BuildKind builds
+// one (kindTB): so the books of the kinds, opened by hand one after
+// another, are told apart in the library and the reader's title (#160).
 func SampleBook(tb testing.TB, s Script) Book {
 	tb.Helper()
+	title := "A Test Book"
+	if k, ok := tb.(kindTB); ok {
+		title = k.kind
+	}
 	return Book{
-		Title:          "A Test Book",
+		Title:          title,
 		Authors:        []Author{{First: "Jane", Last: "Doe"}},
 		Sequence:       "Test Series",
 		SequenceNumber: "2",
@@ -592,7 +601,9 @@ func OPFMetadata(b Book) string {
 			m.WriteString(`    <meta name="calibre:series_index" content="` + xmlEscaper.Replace(b.SequenceNumber) + `"/>` + "\n")
 		}
 	}
-	m.WriteString(`    <dc:identifier id="id">urn:uuid:00000000-0000-4000-8000-000000000129</dc:identifier>` + "\n")
+	// The identifier follows the title, so books of other titles have
+	// other identifiers (#160); no reader reads it.
+	fmt.Fprintf(&m, `    <dc:identifier id="id">urn:uuid:%08x-0000-4000-8000-000000000129</dc:identifier>`+"\n", crc32.ChecksumIEEE([]byte(b.Title)))
 	return m.String()
 }
 
