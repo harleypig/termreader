@@ -211,11 +211,10 @@ func TestLooksShortcutsOnEveryTestBook(t *testing.T) {
 }
 
 // A stylesheet linked with the word spelled by a character reference
-// (rel="&#115;tylesheet") is not seen by saysStyle, so its document keeps
-// the looks of its tags: drawn as a book read without its styles is, never
-// worse. -styles, which reads every document, does take the stylesheet.
-// Falsifier: the document drawn with marks the book's tags do not give,
-// or the line's form lost from ParseBookStyles.
+// (rel="&#115;tylesheet") is seen by saysStyle, by its <link, so the
+// reader draws its looks as -styles reads them (#190).
+// Falsifier: the document drawn with the looks of its tags alone, or the
+// line's form lost from ParseBookStyles.
 func TestLooksEntityLinkKeepsTagLooks(t *testing.T) {
 	path := shortcutBook(t, ".x { font-style: italic }", shortcutDoc(`<link rel="&#115;tylesheet" href="s.css"/>`,
 		`<p>An <b>bold</b> word.</p><p class="x">Slanted by the sheet.</p>`))
@@ -230,8 +229,8 @@ func TestLooksEntityLinkKeepsTagLooks(t *testing.T) {
 	var on cf.Config
 	_, got := shownBook(t, on, looked, 60)
 	_, want := shownBook(t, on, plain, 60)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("drawn %+v, %+v without the styles", got, want)
+	if reflect.DeepEqual(got, want) || len(got) < 2 || len(got[1]) != 1 || !got[1][0].Look.Italic {
+		t.Errorf("drawn %+v, %+v without the styles; want the second line italic", got, want)
 	}
 	_, _, form, err := epub.ParseBookStyles(path)
 	if err != nil {

@@ -35,10 +35,14 @@ import (
 // "px", "%", "" for a bare number such as 0), or a keyword in Unit with Num
 // 0 ("auto", "smaller"). Said is false for a length the book does not give.
 // A zero length is kept as 0 with no unit, whatever unit it was written in.
+// Percent is a percentage added to Num and Unit, where the space of blocks
+// nested in each other adds a length in percent to one in another unit (a
+// body margin in percent around a quotation set in by em); 0 otherwise.
 type Length struct {
-	Num  float64
-	Unit string
-	Said bool
+	Num     float64
+	Unit    string
+	Said    bool
+	Percent float64
 }
 
 // String returns the length as written: "1em", "0", "auto"; "" if not said.
@@ -49,7 +53,11 @@ func (l Length) String() string {
 	if l.Num == 0 && l.Unit != "" && !isUnit(l.Unit) {
 		return l.Unit
 	}
-	return strconv.FormatFloat(l.Num, 'f', -1, 64) + l.Unit
+	s := strconv.FormatFloat(l.Num, 'f', -1, 64) + l.Unit
+	if l.Percent != 0 {
+		s = "calc(" + s + " + " + strconv.FormatFloat(l.Percent, 'f', -1, 64) + "%)"
+	}
+	return s
 }
 
 // isUnit tells whether u is a unit of a number rather than a keyword.
@@ -122,6 +130,11 @@ type Style struct {
 	// Visibility is "hidden" for one that is invisible but takes its
 	// space, or "visible".
 	Display, Visibility string
+	// Unsure tells, of a block left out or invisible, that a rule the
+	// reader does not read (one inside an at-rule it passes over, or of a
+	// selector it does not read yet) says display or visibility and could
+	// show it: CSS might show the text.
+	Unsure bool
 	// Position and Left say where a block is placed: Standard Ebooks puts
 	// text for screen readers off the page with "absolute" and -999em.
 	Position string
@@ -169,10 +182,15 @@ type PassedOver struct {
 // a line whose document says nothing of its styles (no stylesheet, no
 // <style>, no style attribute) where the form was read without such
 // documents: its looks are those of its tags, the marks of the line.
+//
+// Breaks are where a line kept as written (white-space pre, pre-wrap,
+// pre-line, break-spaces) breaks in the book: each the byte of Text of the
+// space the book's line break became. The text keeps the space.
 type LineLook struct {
 	Style  int
 	Styles []StyleSpan
 	Tags   bool
+	Breaks []int
 }
 
 // MaxStyles is how many distinct looks a book may have, the empty style
@@ -329,6 +347,7 @@ func Overlay(s, over Style) Style {
 	}
 	setS(&s.Display, over.Display)
 	setS(&s.Visibility, over.Visibility)
+	s.Unsure = s.Unsure || over.Unsure
 	setS(&s.Position, over.Position)
 	setL(&s.Left, over.Left)
 	setS(&s.WhiteSpace, over.WhiteSpace)

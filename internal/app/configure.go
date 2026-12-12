@@ -92,8 +92,8 @@ func (s *Session) Configure(conf *cf.Config, width int) Configured {
 
 	pageWidth := s.layout(width)
 	looks := conf.BookStyles.Looks() != old.BookStyles.Looks()
-	laid := conf.BookStyles.Layout() != old.BookStyles.Layout()
-	if looks && conf.BookStyles.Looks() || laid && conf.BookStyles.Layout() {
+	laid := conf.BookStyles.Layout() != old.BookStyles.Layout() || conf.BookStyles.Hidden() != old.BookStyles.Hidden()
+	if looks && conf.BookStyles.Looks() || laid && (conf.BookStyles.Layout() || conf.BookStyles.Hidden()) {
 		s.readForm()
 	}
 	if s.length > 0 && (pageWidth != s.width || conf.Justify != old.Justify || conf.NoBoxes != old.NoBoxes || looks || laid ||

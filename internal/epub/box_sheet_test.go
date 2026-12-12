@@ -34,7 +34,9 @@ func TestBoxStylesheetForms(t *testing.T) {
 		{"a byte order mark", string(rune(0xfeff)) + rule, true},
 		{"minified, no spaces", `p{margin:0}.n{border:1px solid #000;padding:1em}h1{x:y}`, true},
 		{"a list of selectors", `.a , div.n,.b{border:1px solid}`, true},
-		{"capitals in the property and value", `.N{BORDER:1PX SOLID}`, true},
+		{"capitals in the property and value", `.n{BORDER:1PX SOLID}`, true},
+		// a class is matched as written, as CSS matches it (#190)
+		{"a class in other capitals", `.N{border:1px solid}`, false},
 		// the later rule at the same specificity wins
 		{"repeated later with border none", rule + `.n{border:none}`, false},
 		// at-rules are not read, before or after, and a rule outside them
