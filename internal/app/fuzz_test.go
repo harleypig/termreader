@@ -2,7 +2,8 @@
 // ordinary tests with every go test. To fuzz one of them for real, name it
 // and give it a time:
 //
-//	go test -run '^$' -fuzz '^FuzzScalePosition$' -fuzztime 60s -fuzzminimizetime 0 ./internal/app
+//	go test -run '^$' -fuzz '^FuzzScalePosition$' -fuzztime 60s \
+//		-fuzzminimizetime 0 ./internal/app
 //
 // and the same with FuzzBookPath. An input that fails is written to
 // testdata/fuzz/<name of the test>/ and is then run with the seeds by every

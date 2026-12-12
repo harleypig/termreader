@@ -58,12 +58,31 @@ func TestLineGoString(t *testing.T) {
 		`paragraph |a b| [0:1 "a"] {box start}`,
 		"marks [{Span:{Start:0 End:1} Kind:emphasised Look:0 Name:}]",
 		"links [{Span:{Start:2 End:3} Href:#n1 Note:true",
-		" block 1", " break", ` note "n2"`,
+		" block verse", " break", ` note "n2"`,
 		"pictures [{At:1 Place:0 Ref:p.png",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%%#v of a line with everything: %s\nwant it to hold %q", got, want)
 		}
+	}
+}
+
+// Each kind of block has a name, and %#v of a line names its block
+// (#160). Red if a kind has no name of its own, or two share one.
+func TestBlockString(t *testing.T) {
+	seen := map[string]Block{}
+	for b := PlainBlock; b <= CaptionBlock; b++ {
+		name := b.String()
+		if strings.HasPrefix(name, "block ") {
+			t.Errorf("block %d has no name", b)
+		}
+		if other, ok := seen[name]; ok {
+			t.Errorf("blocks %d and %d are both %q", other, b, name)
+		}
+		seen[name] = b
+	}
+	if got := (CaptionBlock + 1).String(); got != fmt.Sprintf("block %d", CaptionBlock+1) {
+		t.Errorf("a block of no kind: %q", got)
 	}
 }
 

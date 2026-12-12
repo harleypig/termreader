@@ -195,6 +195,14 @@ func runTo(args []string, stdout, stderr io.Writer, startUI func(*cf.Config, *ap
 			fmt.Fprint(stderr, "termreader: -styles takes one book, and nothing else\n\n", usageText)
 			return exitUsage
 		}
+		// no settings are read, but an -o the reader would refuse is
+		// refused here too
+		for _, opt := range options {
+			if err := cf.CheckOption(opt); err != nil {
+				fmt.Fprintf(stderr, "termreader: -o %s: %v\n\n%s", opt, err, usageText)
+				return exitUsage
+			}
+		}
 		if err := app.WriteStyles(stdout, flags.Arg(0)); err != nil {
 			return reportError(stderr, err)
 		}
@@ -396,15 +404,20 @@ func showPaths(w io.Writer, conf *cf.Config) {
 	}
 
 	// The library is a directory; the settings file must be a file, and a
-	// directory there, or a link to one, cannot be read as the settings.
+	// directory there, a named pipe or a link to one, is not read as the
+	// settings.
 	settings := conf.SettingsFile()
 	settingsState := state(settings)
-	if info, err := os.Stat(settings); err == nil && info.IsDir() {
-		settingsState = "a directory, which cannot be read as the settings"
+	if kind, ok := cf.NotAFile(settings); ok {
+		settingsState = kind + ", which cannot be read as the settings"
 	}
 	fmt.Fprintf(w, "settings file:    %s (%s)\n", settings, settingsState)
 	fmt.Fprintf(w, "library:          %s (%s)\n", library, libraryState)
-	fmt.Fprintf(w, "last opened book: %s (%s)\n", last, state(last))
+	lastState := state(last)
+	if kind, ok := cf.NotAFile(last); ok {
+		lastState = kind + ", which cannot be read as the last opened book"
+	}
+	fmt.Fprintf(w, "last opened book: %s (%s)\n", last, lastState)
 	fmt.Fprintf(w, "portable:         %s\n", portable)
 }
 

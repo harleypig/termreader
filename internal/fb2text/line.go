@@ -232,6 +232,33 @@ const (
 	CaptionBlock
 )
 
+// String returns the name of the kind of block.
+func (b Block) String() string {
+	switch b {
+	case PlainBlock:
+		return "plain"
+	case VerseBlock:
+		return "verse"
+	case SubtitleBlock:
+		return "subtitle"
+	case CiteBlock:
+		return "cite"
+	case AuthorBlock:
+		return "author"
+	case TableBlock:
+		return "table"
+	case QuoteBlock:
+		return "quote"
+	case ListBlock:
+		return "list"
+	case PreBlock:
+		return "pre"
+	case CaptionBlock:
+		return "caption"
+	}
+	return fmt.Sprintf("block %d", uint8(b))
+}
+
 // Place is a place in the lines of a book: the line, as an index of the
 // lines a parser returns, and the character of its Text, counted in runes
 // from 0, as Row counts them.
@@ -418,7 +445,7 @@ func (l Line) String() string {
 // tests compare lines by it; a test that compares whole lines prints them
 // with %#v to show what differs. It is meant to be read, not compiled.
 //
-//	paragraph |a b| [0:1 "a"] marks [{Span:{Start:0 End:1} Kind:emphasised Look:0 Name:}] block 1
+//	paragraph |a b| [0:1 "a"] marks [{Span:{Start:0 End:1} Kind:emphasised Look:0 Name:}] block verse
 func (l Line) GoString() string {
 	var out strings.Builder
 	out.WriteString(l.String())
@@ -429,7 +456,7 @@ func (l Line) GoString() string {
 		fmt.Fprintf(&out, " links %+v", l.Links)
 	}
 	if l.Block != PlainBlock {
-		fmt.Fprintf(&out, " block %d", l.Block)
+		fmt.Fprintf(&out, " block %v", l.Block)
 	}
 	if l.List != 0 || l.Item != 0 {
 		fmt.Fprintf(&out, " list %d item %d", l.List, l.Item)

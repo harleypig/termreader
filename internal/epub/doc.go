@@ -263,8 +263,9 @@
 //
 // # Not supported
 //
-// Showing pictures, style sheets (other than display:none in a style
-// attribute), fonts, tables as tables, ruby annotations as such, footnotes
-// as pop-ups, the table of contents as navigation, fixed-layout books, and
-// books with DRM.
+// Showing pictures; of what style sheets ask for, more than a box's border,
+// the looks of stretches of text and where a paragraph stands (not colours
+// or sizes, and display:none only in a style attribute); fonts, tables as
+// tables, ruby annotations as such, footnotes as pop-ups, the table of
+// contents as navigation, fixed-layout books, and books with DRM.
 package epub

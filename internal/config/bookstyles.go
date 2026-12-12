@@ -122,7 +122,7 @@ func parseBookStyles(value string) (BookStyles, string) {
 		case slices.Contains(bookStylesUnbuilt, p):
 			return BookStyles{}, fmt.Sprintf("%s is not built yet; the parts that are built are %s", p, nameList(bookStyleParts))
 		case !slices.Contains(bookStyleParts, p):
-			return BookStyles{}, fmt.Sprintf("%q is not on or off nor one of %s", p, nameList(bookStyleParts))
+			return BookStyles{}, fmt.Sprintf("%q is not on or off nor one of %s", shortened(p), nameList(bookStyleParts))
 		}
 		taken[p] = true
 	}
@@ -143,9 +143,9 @@ func readBookStyles(report func(string, ...any), value string, old BookStyles, f
 	}
 	stays := ""
 	if fromFile {
-		stays = fmt.Sprintf(". It stays %q", bookStylesText(old))
+		stays = fmt.Sprintf(". It stays %q", shortened(bookStylesText(old)))
 	}
-	report("readerBookStyles = %q: %s%s", value, problem, stays)
+	report("readerBookStyles = %q: %s%s", shortened(value), problem, stays)
 	return old, false
 }
 
@@ -158,7 +158,7 @@ func (c *Config) setBookStyles(report func(string, ...any), value string, fromFi
 	}
 	if fromFile && c.boxesInFile && b.Boxes() != c.BookStyles.Boxes() {
 		report("readerBookStyles = %q disagrees with readerBoxes above about boxes: the later line counts, so boxes are %s",
-			value, onOff(b.Boxes()))
+			shortened(value), onOff(b.Boxes()))
 	}
 	c.BookStyles, c.NoBoxes = b, b.noBoxes
 	c.bookStylesInFile = c.bookStylesInFile || fromFile
@@ -297,7 +297,7 @@ func (c *Config) setBoxes(report func(string, ...any), name, value string, fromF
 	}
 	if fromFile && c.bookStylesInFile && on != c.BookStyles.Boxes() {
 		report("%s = %q disagrees with readerBookStyles above about boxes: the later line counts, so boxes are %s",
-			name, value, onOff(on))
+			name, shortened(value), onOff(on))
 	}
 	if on != c.BookStyles.Boxes() {
 		c.BookStyles = c.BookStyles.withBoxes(on)
