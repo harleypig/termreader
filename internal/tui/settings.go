@@ -303,9 +303,32 @@ func (d display) configured(conf *cf.Config) display {
 }
 
 // settingsPressed returns the display after a key while the settings screen
-// is open. Every key that is not the screen's does nothing: q, c, F2 and the
-// keys of the search are the reader's.
+// is open, the selected row in sight (settingsInSight). Every key that is
+// not the screen's does nothing: q, c, F2 and the keys of the search are
+// the reader's.
 func (d display) settingsPressed(key tea.Key) display {
+	return d.settingsKeyed(key).settingsInSight()
+}
+
+// settingsInSight returns the display with the list of the settings screen
+// scrolled so that the selected row is among the rows it shows, where the
+// screen is still open. A notice makes the explanation under the list
+// longer and the list shorter, which can leave the selected row below the
+// rows shown (#160, seen at 46x17); a change of the selected setting's
+// explanation can too.
+func (d display) settingsInSight() display {
+	if !d.settingsOpen {
+		return d
+	}
+	rows := max(d.settingsListRows(), 1)
+	at, _ := d.settings.lineOf(d.settings.item)
+	top := min(max(d.settings.top, at-rows+1), at)
+	d.settings.top = max(min(top, len(d.settings.lines())-rows), 0)
+	return d
+}
+
+// settingsKeyed is settingsPressed but for the rows in sight.
+func (d display) settingsKeyed(key tea.Key) display {
 	d.settings.notice = pathNotice{}
 	switch {
 	case d.settings.leaving:
@@ -770,6 +793,11 @@ func (d display) settingsWheeled(button tea.MouseButton) display {
 // explanation take no clicks. With the question open a click on a button answers it, and
 // with the open list open the click is the list's (valuesClicked).
 func (d display) settingsClicked(x, y int) display {
+	return d.settingsClick(x, y).settingsInSight()
+}
+
+// settingsClick is settingsClicked but for the rows in sight.
+func (d display) settingsClick(x, y int) display {
 	d.settings.notice = pathNotice{}
 	if d.settings.leaving {
 		if answer, ok := d.leaveButtonAt(x, y); ok {

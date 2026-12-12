@@ -167,3 +167,36 @@ func TestSettingsPageAt27x17(t *testing.T) {
 		}
 	}
 }
+
+// A notice under the list makes the list shorter, and the selected row
+// stays among the rows it shows (#160): readerClickArea, near the end of
+// the list, given a number it does not take, at 46 columns and every
+// height from 17 to 30, so that at some of them the row is the last the
+// list shows when the notice comes.
+//
+// Goes red if the list keeps its first row while the notice takes rows
+// from its end, as it did at 46x17: the selected row scrolled out of
+// sight under the explanation.
+func TestSettingsNoticeKeepsTheSelectionInSight(t *testing.T) {
+	moved := 0
+	for rows := 17; rows <= 30; rows++ {
+		s := openBook(t, bookOptions{conf: settingsConf, cols: 46, rows: rows})
+		s.press("s")
+		s.selectSetting("readerClickArea", "")
+		_, before := s.display.settingsListArea()
+		s.press("9", "9", "9", "9", "Enter")
+		if s.display.settings.notice.text() == "" {
+			t.Fatal("no notice: the check reads nothing")
+		}
+		top, shown := s.display.settingsListArea()
+		if shown < before {
+			moved++
+		}
+		if y := s.itemRow(s.display.settings.item); y < top || y >= top+shown {
+			t.Errorf("at 46x%d the selected row is row %d of the screen, the list rows %d to %d:\n%s", rows, y, top, top+shown-1, strings.Join(s.screen(), "\n"))
+		}
+	}
+	if moved == 0 {
+		t.Fatal("the notice never made the list shorter: the check reads nothing")
+	}
+}
