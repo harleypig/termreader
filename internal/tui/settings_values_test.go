@@ -572,6 +572,52 @@ func TestValuesScrollBar(t *testing.T) {
 	}
 }
 
+// With a scroll bar the open list keeps a column for it (#160): at 27x17,
+// with a written readerEndMark that ends in a word longer than a row, every
+// row of entries ends in a space before the bar, and the selected one is in
+// reverse video up to that space and through it, never into the bar.
+//
+// Goes red if the bar is drawn in the last column of the entries, as it
+// was: the long word ran up to the bar with no gap, and the bar cut the
+// selected row's reverse video short of its end.
+func TestValuesScrollBarHasAColumnOfItsOwn(t *testing.T) {
+	long := strings.Repeat("the end of it all ", 12) + "Supercalifragilisticexpialidocious"
+	s := openValues(t, "readerEndMark = "+long+"\n", app.MinTerminalWidth, app.MinTerminalHeight, "readerEndMark", "")
+	for _, what := range []string{"the written value selected", "off selected"} {
+		if what == "off selected" {
+			for range 30 {
+				s.press("Down")
+			}
+		}
+		box := s.display.valuesLayout()
+		if box.rows >= len(box.lines) {
+			t.Fatalf("%s: the list shows %d rows of %d with no bar, and the check reads nothing", what, box.rows, len(box.lines))
+		}
+		screen := drawnScreenNow(s.display)
+		gap, barColumn := box.x+box.width-3, box.x+box.width-2
+		for row := range box.rows {
+			y := box.y + 1 + row
+			if c := screen.at(gap, y); c.text != " " {
+				t.Errorf("%s: row %d has %q right before the bar, want a space", what, y, c.text)
+			}
+			if !strings.ContainsAny(screen.at(barColumn, y).text, scrollUp+scrollDown+scrollTrack+scrollMark) {
+				t.Errorf("%s: row %d has no bar in its column", what, y)
+			}
+			// the written value's rows are one entry, selected together
+			selected := box.lines[box.top+row][0] == s.display.settings.values.at
+			for x := box.x + 1; x <= gap; x++ {
+				if got := screen.at(x, y).look == lookSelected; got != selected {
+					t.Errorf("%s: cell %d of row %d in reverse video %v, want %v", what, x, y, got, selected)
+					break
+				}
+			}
+			if screen.at(barColumn, y).look == lookSelected {
+				t.Errorf("%s: the bar in row %d is in reverse video", what, y)
+			}
+		}
+	}
+}
+
 // Taking a value from the open list of a setting written in a form the
 // screen cannot change is refused with its notice, and the list stays open
 // at the entry taken, by Enter and by a click, so that the place in it is
