@@ -21,7 +21,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-allow=$(awk '!/^#/ && NF { print $1 ":" }' scripts/ci/duplicate-helpers.allow)
+allow=$(awk '!/^[[:space:]]*#/ && NF { print $1 ":" }' scripts/ci/duplicate-helpers.allow)
 
 # Every helper name that more than one package defines, allowed or not.
 shared=$(
@@ -33,7 +33,10 @@ shared=$(
     sort
 )
 
-twice=$(grep -vwFf <(echo "$allow") <<<"$shared" || true)
+# An empty pattern matches every line, so an allow file with no rows must
+# give grep no pattern at all, not one empty one: that would drop every
+# duplicate.
+twice=$(grep -vwFf <(grep -v "^$" <<<"$allow" || true) <<<"$shared" || true)
 
 # Allow rows matching no shared name: each row ends in ":" as a shared line
 # does, so a whole-word fixed match on the row's own form finds it or not.
