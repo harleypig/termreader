@@ -643,10 +643,12 @@ func saveIntervalFrom(value string) time.Duration {
 
 // SaveAtOnce makes the save while reading due as soon as the reader has
 // moved, for a test of a display, which cannot steer the clock of the
-// session. restore puts the wait back. Not for two tests at once.
+// session. restore puts back the wait that was in force before. Not for
+// two tests at once.
 func SaveAtOnce() (restore func()) {
+	before := saveAfter
 	saveAfter = 0
-	return func() { saveAfter = saveInterval }
+	return func() { saveAfter = before }
 }
 
 // SaveWait tells whether the place in the book has to be saved while
