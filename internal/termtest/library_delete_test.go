@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/harleypig/termreader/internal/app"
 	"github.com/harleypig/termreader/internal/testsupport"
 )
 
@@ -356,10 +357,14 @@ func TestLibraryDeleteThatFails(t *testing.T) {
 // record of the open book, so the save while reading, whose timer runs from
 // the last move in the reader, is still due and falls due while the
 // question is open: the open book moves below the book that was asked
-// about. The test waits for the real timer of the program.
+// about. The test waits for the timer of the program, which the test hook
+// app.SaveIntervalEnv shortens to saveWait (#160): waiting out the real 30
+// seconds made this the slowest terminal test. saveWait is long enough for
+// the question to open first, which the test checks.
 func TestLibraryDeleteAfterTheRowsMoved(t *testing.T) {
+	const saveWait = 5 * time.Second
 	lib := newLibrary(t, libraryStandardBooks()...)
-	s := lib.Start("found.fb2", Options{})
+	s := lib.Start("found.fb2", Options{Env: []string{app.SaveIntervalEnv + "=" + saveWait.String()}})
 	s.WaitTitle(libraryFoundationTitle)
 	for range 21 {
 		s.Press("Up")
@@ -373,12 +378,15 @@ func TestLibraryDeleteAfterTheRowsMoved(t *testing.T) {
 	s.Press("Right", "Right", "F4", "F4")
 	s.WaitLibraryTitles("Villette, Foundation, Anna Karenina, War and Peace, Bleak House")
 	libraryAskRemove(s, 3, "Anna Karenina")
+	if lib.Records()["found.fb2"].LineLast == 10 || time.Since(moved) >= saveWait {
+		t.Fatalf("the save fell due %v after the move, before the question was open: saveWait %v is too short for this machine", time.Since(moved), saveWait)
+	}
 
-	// the save is due 30 seconds after the move; a few more for a slow
-	// machine
-	for deadline := moved.Add(45 * time.Second); lib.Records()["found.fb2"].LineLast != 10; time.Sleep(200 * time.Millisecond) {
+	// the save is due saveWait after the move; more for a slow machine
+	limit := saveWait + 15*time.Second
+	for deadline := moved.Add(limit); lib.Records()["found.fb2"].LineLast != 10; time.Sleep(200 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatalf("45s after the move the record of Foundation is %+v, want it at line 11", lib.Records()["found.fb2"])
+			t.Fatalf("%v after the move the record of Foundation is %+v, want it at line 11", limit, lib.Records()["found.fb2"])
 		}
 	}
 
