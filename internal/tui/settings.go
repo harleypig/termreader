@@ -534,11 +534,7 @@ func steppedNumber(s cf.Setting, n, step int) int {
 func (d display) settingSet(name, value string) display {
 	v := d.settings
 	v.changes = slices.DeleteFunc(slices.Clone(v.changes), func(c cf.Change) bool { return c.Name == name })
-	for _, s := range v.baseList {
-		if s.Name == name && s.Value != value {
-			v.changes = append(v.changes, cf.Change{Name: name, Value: value})
-		}
-	}
+	v.changes = v.needed(append(v.changes, cf.Change{Name: name, Value: value}))
 
 	conf, err := v.base.WithChanges(v.changes, false)
 	if err != nil {
@@ -554,6 +550,43 @@ func (d display) settingSet(name, value string) display {
 	}
 	d.settings = v
 	return d.configured(v.tried(conf))
+}
+
+// needed returns changes without those that change nothing: the values
+// the program runs with are the same without them. Of readerBookStyles and
+// readerBoxes one changes the other, so a value is no change only where
+// the other leaves it so (#190): readerBoxes put back to the value it was
+// opened with, after readerBookStyles turned the boxes off, is one; a
+// change of readerBoxes that a later one of readerBookStyles undid is none.
+func (v settingsView) needed(changes []cf.Change) []cf.Change {
+	all := valuesWith(v.base, changes)
+	if all == nil {
+		// refused: settingSet says why, with every change as it was given
+		return changes
+	}
+	for i := 0; i < len(changes); {
+		without := slices.Delete(slices.Clone(changes), i, i+1)
+		if slices.Equal(valuesWith(v.base, without), all) {
+			changes = without
+			continue
+		}
+		i++
+	}
+	return changes
+}
+
+// valuesWith returns the values of the settings base runs with after
+// changes, in the order of its list; nil where it cannot take them.
+func valuesWith(base *cf.Config, changes []cf.Change) []string {
+	conf, err := base.WithChanges(changes, false)
+	if err != nil {
+		return nil
+	}
+	var values []string
+	for _, s := range conf.Settings() {
+		values = append(values, s.Value)
+	}
+	return values
 }
 
 // tried returns the configuration the running program is given while the
