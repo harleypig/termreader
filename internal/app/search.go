@@ -27,8 +27,9 @@ import (
 // its letter case is ignored as that package does it, a character for a
 // character, so there ß does not match SS, and the pattern and the book are
 // matched as they are written, as normalising a pattern would change what
-// some patterns mean (a class such as [é]). A match must have at least one character: one of no
-// characters, which a pattern such as x* finds everywhere, is none.
+// some patterns mean (a class such as [é]). A match must have at least one
+// character: one of no characters, which a pattern such as x* finds
+// everywhere, is none.
 
 // SearchOutcome is what a search found.
 type SearchOutcome int
