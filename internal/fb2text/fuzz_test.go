@@ -38,26 +38,13 @@ func fuzzZip(tb testing.TB, content []byte) []byte {
 	return testsupport.Zip(tb, "book.fb2", string(content))
 }
 
-// fuzzBooks returns the content of the books in testdata, the seeds every
-// target here starts from.
+// fuzzBooks returns the books of the golden files (golden_books_test.go),
+// the seeds every target here starts from.
 func fuzzBooks(f *testing.F) [][]byte {
 	f.Helper()
-	names, err := filepath.Glob(filepath.Join("testdata", "*.fb2"))
-	if err != nil {
-		f.Fatal(err)
-	}
-	// A glob that matches nothing would leave the targets with only their
-	// small seeds, and nothing would say so.
-	if len(names) == 0 {
-		f.Fatal("no books in testdata")
-	}
 	var books [][]byte
-	for _, name := range names {
-		content, err := os.ReadFile(name)
-		if err != nil {
-			f.Fatal(err)
-		}
-		books = append(books, content)
+	for _, name := range goldenBookNames() {
+		books = append(books, goldenBooks[name]())
 	}
 	return books
 }
