@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/harleypig/termreader/internal/common"
@@ -154,16 +155,16 @@ func TestShortenedByColumns(t *testing.T) {
 // again while the file is refused as in use, as the save's read is (#160):
 // Windows can refuse to open the file while another process replaces it.
 // The refusal is made here, so the test means the same on every system:
-// the errors of renameInUse are made to hold the one refused with.
+// the errors of readInUse are made to hold the one refused with.
 //
 // Goes red if either read gives up at the first refusal: the start then
 // reports "cannot read the settings", or the screen takes justify for the
 // default.
 func TestSettingsReadsRefusedWhileInUse(t *testing.T) {
 	inUse := errors.New("in use by another process")
-	savedInUse, savedOpen := renameInUse, openFile
-	t.Cleanup(func() { renameInUse, openFile = savedInUse, savedOpen })
-	renameInUse = []error{inUse}
+	savedInUse, savedOpen := readInUse, openFile
+	t.Cleanup(func() { readInUse, openFile = savedInUse, savedOpen })
+	readInUse = []error{inUse}
 
 	calls := 0
 	refuseTwice := func(path string) (*os.File, error) {
@@ -190,6 +191,51 @@ func TestSettingsReadsRefusedWhileInUse(t *testing.T) {
 	}
 	if calls != 3 {
 		t.Errorf("%d opens by the screen, want 3", calls)
+	}
+}
+
+// A read of the settings refused with access denied is not tried again
+// (#160): Windows refuses a rename onto a file another process holds open
+// with access denied, so the save's rename waits on it; but it is also
+// what a file the user may not read gives, every time, and the start and
+// each opening of the settings screen waited 2 s on it. The refusal is
+// made here with errno 5, ERROR_ACCESS_DENIED on Windows, and the rename's
+// list holds it as Windows's does, so the test means the same on every
+// system.
+//
+// Goes red if the start, the settings screen or a save's read is made
+// more than once while it is refused with access denied.
+func TestSettingsReadsAccessDeniedNotRetried(t *testing.T) {
+	accessDenied := syscall.Errno(5)
+	savedInUse, savedOpen, savedRead := renameInUse, openFile, readFile
+	t.Cleanup(func() { renameInUse, openFile, readFile = savedInUse, savedOpen, savedRead })
+	renameInUse = []error{accessDenied}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, "justify = 1\n")
+	opens, reads := 0, 0
+	openFile = func(path string) (*os.File, error) {
+		opens++
+		return nil, &fs.PathError{Op: "open", Path: path, Err: accessDenied}
+	}
+	readFile = func(path string) ([]byte, error) {
+		reads++
+		return nil, &fs.PathError{Op: "open", Path: path, Err: accessDenied}
+	}
+
+	conf := mustInitConfigIn(t, dir)
+	if !conf.SettingsUnread() || opens != 1 {
+		t.Errorf("start: unread %v after %d opens; want unread after 1", conf.SettingsUnread(), opens)
+	}
+
+	opens = 0
+	conf.Settings()
+	if opens != 1 {
+		t.Errorf("%d opens by the screen, want 1", opens)
+	}
+
+	if _, _, err := conf.SaveSettings([]Change{{"justify", "on"}}); !errors.Is(err, accessDenied) || reads != 1 {
+		t.Errorf("save: %v after %d reads; want access denied after 1", err, reads)
 	}
 }
 

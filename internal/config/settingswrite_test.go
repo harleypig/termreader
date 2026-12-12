@@ -698,9 +698,9 @@ func TestSaveSettingsReadRefusedWhileInUse(t *testing.T) {
 		return &calls
 	}
 	inUseIs := func(t *testing.T, errs ...error) {
-		saved := renameInUse
-		renameInUse = errs
-		t.Cleanup(func() { renameInUse = saved })
+		saved := readInUse
+		readInUse = errs
+		t.Cleanup(func() { readInUse = saved })
 	}
 	start := func(t *testing.T) (*Config, string) {
 		dir := t.TempDir()

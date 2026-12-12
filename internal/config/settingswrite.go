@@ -141,9 +141,10 @@ var renameFile = os.Rename
 // may not replace, which Windows refuses with the same error.
 var renameRetryFor = 2 * time.Second
 
-// renameWhenFree is renameFile, tried again while it is refused (whenFree).
+// renameWhenFree is renameFile, tried again while it is refused with one of
+// renameInUse (whenFree).
 func renameWhenFree(from, to string) error {
-	return whenFree(func() error { return renameFile(from, to) })
+	return whenFree(renameInUse, func() error { return renameFile(from, to) })
 }
 
 // maxSettingsFile is the most bytes of a settings file a save reads: it
@@ -180,13 +181,14 @@ func readSettingsFile(path string) ([]byte, error) {
 	return data, err
 }
 
-// readWhenFree is readFile, tried again while it is refused (whenFree):
-// Windows can refuse to open the file while another process replaces it,
-// as the go command found (cmd/internal/robustio, ReadFile). A file that
-// is not there is not waited for: it is made (SaveSettings).
+// readWhenFree is readFile, tried again while it is refused with one of
+// readInUse (whenFree): Windows can refuse to open the file while another
+// process replaces it, as the go command found (cmd/internal/robustio,
+// ReadFile). A file that is not there is not waited for: it is made
+// (SaveSettings).
 func readWhenFree(path string) ([]byte, error) {
 	var data []byte
-	err := whenFree(func() (err error) {
+	err := whenFree(readInUse, func() (err error) {
 		data, err = readFile(path)
 		return err
 	})
@@ -205,7 +207,7 @@ func openWhenFree(path string) (*os.File, error) {
 	}
 
 	var file *os.File
-	err := whenFree(func() (err error) {
+	err := whenFree(readInUse, func() (err error) {
 		file, err = openFile(path)
 		return err
 	})
@@ -213,14 +215,14 @@ func openWhenFree(path string) (*os.File, error) {
 }
 
 // whenFree calls op, and again for renameRetryFor, at growing intervals,
-// while it fails with one of renameInUse; the last error is returned.
-func whenFree(op func() error) error {
+// while it fails with one of inUse; the last error is returned.
+func whenFree(inUse []error, op func() error) error {
 	deadline := time.Now().Add(renameRetryFor)
 	wait := time.Millisecond
 	for {
 		err := op()
-		inUse := slices.ContainsFunc(renameInUse, func(e error) bool { return errors.Is(err, e) })
-		if err == nil || !inUse || time.Now().Add(wait).After(deadline) {
+		refused := slices.ContainsFunc(inUse, func(e error) bool { return errors.Is(err, e) })
+		if err == nil || !refused || time.Now().Add(wait).After(deadline) {
 			return err
 		}
 
