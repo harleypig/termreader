@@ -316,7 +316,7 @@ bind -n WheelDownPane if -F '#{&&:#{alternate_on},#{==:#{mouse_standard_flag}#{m
 In a terminal where the wheel does not scroll with `readerMouse=select`, leave the option out: the reader then takes the mouse, and the wheel scrolls in every terminal.
 
 # Troubleshooting
-* A line marked `***` where the text ends - the book is damaged, or larger than 256 MiB. Of an FB2 book the reader shows the text up to the damage; of an EPUB book it shows every part it can read, so the missing part may be anywhere. The line says why, and the same message is printed when the reader closes
+* A line marked `***` where the text ends - the book is damaged, or larger than 256 MiB. Of an FB2 book the reader shows the text up to the damage; of an EPUB book it shows every part it can read, so the missing part may be anywhere. The line says why, and the same message is printed when the reader closes; a document of an EPUB book it names is quoted to as much of its start as fits in 60 columns of the terminal, then `…`
 * Book does not open - the reader says 'it is a PDF document; termreader reads FB2 and EPUB books' (or a DjVu document, or a Kindle book). The file is not in a format the reader supports: it opens FB2 (plain, zipped or gzipped) and EPUB without DRM
 * The reader shows only 'Terminal too small' - the terminal window is smaller than 27 columns by 17 lines, which the reader and the library dialog need. Make the window larger and the reader goes on where it was
 * Messages like `termreader: .../termreader.conf:4: ...` after the reader closes - that line of the settings file is not used as written; the message says why and what the reader did instead

@@ -28,6 +28,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Settings screen: the selected setting stays on the screen when a notice under the list makes the list shorter; before, at 46x17, it could scroll out of sight
 - [*] Reader: a link to an element of an FB2 book that stands without text after a paragraph of nothing but non-breaking spaces leads to the beginning of the next paragraph; before, it led to a character inside it, the second for one such space
 - [*] An EPUB book keeps the non-breaking spaces at the end of a paragraph in its text, as an FB2 book does, so the two give the same text; the rows shown leave them out in both, so they take no column and never make a row of their own. A place saved in an EPUB book stays where it was
+- [*] Reader: the line where the text of a damaged EPUB book ends, and the message printed when the reader closes, quote the name of the missing or damaged document to as much of its start as fits in 60 columns, then `…`, as every message quotes a name; before, a long name was quoted whole and made the line longer than the screen
 
 ## 0.13.0 (2026-12-06)
 

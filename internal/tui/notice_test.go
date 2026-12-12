@@ -161,7 +161,7 @@ func TestReaderStartAnswerKeepsTheHeldPlace(t *testing.T) {
 	heart := string([]rune{0x2764, 0xFE0F})
 	for _, tt := range []struct{ name, unit string }{{"shorter", family}, {"longer", heart}} {
 		t.Run(tt.name, func(t *testing.T) {
-			start := damagedBookStarter(t, strings.Repeat(tt.unit, 60)+".xhtml", 80, 24)
+			start := damagedBookStarter(t, strings.Repeat(tt.unit, 60)+".xhtml", 70, 24)
 			s := start("useDb = 1\nreaderEndSpace = 50\n")
 			if !strings.Contains(s.display.book.notice, tt.unit) {
 				t.Fatalf("the notice does not name the missing document: %q", s.display.book.notice)
