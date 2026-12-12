@@ -45,17 +45,30 @@ jobs:
 
       # as in ci.yml: the race detector, and the tests in shuffled order (the
       # log of a failed package has its seed, for go test -shuffle=N). bash
-      # on every system, so that the scripts run on Windows too. Here also
-      # the tests that read a book as large as the limit, some 80 s under
-      # -race, which ci.yml leaves out.
+      # on every system, so that the scripts run on Windows too.
       - name: Test
+        shell: bash
+        run: |
+          status=0
+          go test -race -shuffle=on -json ./... > test.json || status=$?
+          scripts/ci/test-output.sh test.json
+          exit "$status"
+
+      # The tests that read a book as large as the limit, which ci.yml leaves
+      # out, without the race detector: they read and allocate on one
+      # goroutine, and take some 6 s so, against some 85 s under -race
+      # (#160). They are skipped in the step above, and the table of skipped
+      # tests lists them from it. A test of the limit in another package
+      # adds that package here.
+      - name: Test the large books
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           TERMREADER_TEST_LARGE_BOOKS: "1"
         run: |
           status=0
-          go test -race -shuffle=on -json ./... > test.json || status=$?
-          scripts/ci/test-output.sh test.json
+          go test -count=1 -json ./internal/fb2text > large.json || status=$?
+          scripts/ci/test-output.sh large.json
           exit "$status"
 
       # a test that is skipped everywhere looks the same as one that passes
@@ -72,4 +85,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.os }}
-          path: test.json
+          path: |
+            test.json
+            large.json
