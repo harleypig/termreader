@@ -992,7 +992,14 @@ func (c *converter) flush() {
 				c.openLinks[i].at = -1
 			}
 		}
-		// white space after the last word is not written
+		// White space after the last word is not written, but for the
+		// non-breaking spaces: they are something the book says, and the
+		// FB2 reader keeps them too, so that the two give the same text
+		// (#160, #195). No part of the line reaches them; the rows shown
+		// leave them out.
+		for ; c.nbsp > 0; c.nbsp-- {
+			c.cur.WriteRune(noBreakSpace)
+		}
 		if len(c.pictures) > 0 {
 			n := utf8.RuneCountInString(c.cur.String())
 			for i := range c.pictures {

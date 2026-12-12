@@ -27,6 +27,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Settings screen: under the list the explanation takes at most half the rows, so at 27x17 a page of the list is seven rows; before, it was two rows for most settings
 - [*] Settings screen: the selected setting stays on the screen when a notice under the list makes the list shorter; before, at 46x17, it could scroll out of sight
 - [*] Reader: a link to an element of an FB2 book that stands without text after a paragraph of nothing but non-breaking spaces leads to the beginning of the next paragraph; before, it led to a character inside it, the second for one such space
+- [*] An EPUB book keeps the non-breaking spaces at the end of a paragraph in its text, as an FB2 book does, so the two give the same text; the rows shown leave them out in both, so they take no column and never make a row of their own. A place saved in an EPUB book stays where it was
 
 ## 0.13.0 (2026-12-06)
 
