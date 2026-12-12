@@ -65,6 +65,81 @@ type cssSheet struct {
 	any                []int
 	// passed counts the selectors of kinds the form does not read yet
 	passed int
+	// undo are the rules inside at-rules the form does not read whose
+	// declarations say display or visibility, and so could show a block the
+	// rules read hide; undoAny is true where such a declaration is in a
+	// rule whose selector the form does not read, which could match any
+	// element (see Style.Unsure)
+	undo    []cssRule
+	undoAny bool
+}
+
+// maxUndoDepth is how deep at-rules the form does not read are looked into
+// for rules that could show a block; deeper, any block could be shown.
+const maxUndoDepth = 16
+
+// showing tells whether declarations say display or visibility.
+func showing(decls []decl) bool {
+	for _, d := range decls {
+		if d.key == "display" || d.key == "visibility" {
+			return true
+		}
+	}
+	return false
+}
+
+// unreadAt tells whether the rules of an at-rule the form does not read
+// could apply to the text on a screen: not those of a @media for other
+// media, nor at-rules that hold no rules for elements.
+func unreadAt(at, cond string) bool {
+	switch at {
+	case "@media":
+		return mediaOK(cond)
+	case "@font-face", "@page", "@keyframes", "@-webkit-keyframes", "@counter-style",
+		"@font-feature-values", "@property", "@namespace":
+		return false
+	}
+	return true
+}
+
+// readUndo looks into the body of an at-rule the form does not read, at
+// depth, for the rules that could show a block (cssSheet.undo).
+func (sheet *cssSheet) readUndo(text string, depth int) {
+	if depth > maxUndoDepth {
+		sheet.undoAny = true
+		return
+	}
+	for len(text) > 0 {
+		open := strings.IndexAny(text, "{;")
+		if open < 0 {
+			break
+		}
+		prelude := strings.TrimSpace(text[:open])
+		if text[open] == ';' {
+			text = text[open+1:]
+			continue
+		}
+		body, rest := block(text[open+1:])
+		text = rest
+		if strings.HasPrefix(prelude, "@") {
+			if at, cond, _ := strings.Cut(strings.ToLower(prelude), " "); unreadAt(at, cond) {
+				sheet.readUndo(body, depth+1)
+			}
+			continue
+		}
+		decls := parseDecls(body)
+		if !showing(decls) {
+			continue
+		}
+		for _, sel := range strings.Split(prelude, ",") {
+			parts, ok := descendantSelector(strings.TrimSpace(sel))
+			if !ok {
+				sheet.undoAny = true
+				continue
+			}
+			sheet.undo = append(sheet.undo, cssRule{sel: parts, decls: decls, text: strings.TrimSpace(sel)})
+		}
+	}
 }
 
 // maxImportDepth is how deep @import is followed: a stylesheet imported by
@@ -104,6 +179,8 @@ func (sheet *cssSheet) read(text string, top bool) {
 				sheet.read(body, false)
 			case at == "@supports" && supportsKnown(cond):
 				sheet.read(body, false)
+			case at != "@media" && unreadAt(at, cond):
+				sheet.readUndo(body, 1)
 			}
 			continue
 		}
@@ -116,6 +193,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 			if !ok {
 				if sel != "" {
 					sheet.passed++
+					sheet.undoAny = sheet.undoAny || showing(decls)
 				}
 				continue
 			}

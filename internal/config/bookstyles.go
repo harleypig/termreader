@@ -20,9 +20,9 @@ import (
 //     (the looks of stretches of text: slant, weight, lines, fixed-width
 //     face, small capitals and changed letters) and layout (where a
 //     paragraph stands: centred or set right, set in from the sides, its
-//     first row's indent, and rows of space above and below it). hidden
-//     is the part still to be built, and is refused with a message that
-//     says so, so that a list never names a part that does nothing.
+//     first row's indent, rows of space above and below it, a line at one
+//     side, page breaks and lines kept as written) and hidden (a block the
+//     book leaves out or makes invisible is not shown).
 //
 // readerBoxes is another name for the boxes part: on or off, it takes or
 // leaves the boxes and keeps the rest of readerBookStyles as it is. Of the
@@ -33,23 +33,24 @@ import (
 // bookStyleParts are the parts of a book's styles the reader takes, in the
 // order the setting writes them; bookStylesUnbuilt those still to be built.
 var (
-	bookStyleParts    = []string{"boxes", "looks", "layout"}
-	bookStylesUnbuilt = []string{"hidden"}
+	bookStyleParts    = []string{"boxes", "looks", "layout", "hidden"}
+	bookStylesUnbuilt []string
 )
 
 // bookStylesChoices are the values the settings screen steps through: on,
-// off, each part alone, then each two of them as bookStylesText writes
-// them, so that every set of parts can be stepped to.
+// off, each part alone, then every part but one as bookStylesText writes
+// them. A list of two parts is not among them, so that the list fits a
+// small terminal; it is taken from the file as written.
 var bookStylesChoices = append(append([]string{"on", "off"}, bookStyleParts...),
-	"boxes looks", "boxes layout", "looks layout")
+	"looks layout hidden", "boxes layout hidden", "boxes looks hidden", "boxes looks layout")
 
 // BookStyles is the value of readerBookStyles. The zero value is the
 // default: on, every part that is built taken.
 type BookStyles struct {
 	// text is the value as it was written, where it is a list the screen
 	// cannot step to; "" otherwise.
-	text                       string
-	noBoxes, noLooks, noLayout bool
+	text                                 string
+	noBoxes, noLooks, noLayout, noHidden bool
 }
 
 // Boxes tells whether an author's note is shown in a frame.
@@ -70,10 +71,16 @@ func (b BookStyles) Layout() bool {
 	return !b.noLayout
 }
 
+// Hidden tells whether a block the book's styles leave out or make
+// invisible is left out.
+func (b BookStyles) Hidden() bool {
+	return !b.noHidden
+}
+
 // taken returns the parts b takes, in the order of bookStyleParts.
 func (b BookStyles) taken() []string {
 	var out []string
-	for i, on := range []bool{!b.noBoxes, !b.noLooks, !b.noLayout} {
+	for i, on := range []bool{!b.noBoxes, !b.noLooks, !b.noLayout, !b.noHidden} {
 		if on {
 			out = append(out, bookStyleParts[i])
 		}
@@ -109,7 +116,7 @@ func bookStylesText(b BookStyles) string {
 // wrong with it, or "".
 func parseBookStyles(value string) (BookStyles, string) {
 	if on, ok := parseBool(value); ok {
-		return BookStyles{noBoxes: !on, noLooks: !on, noLayout: !on}, ""
+		return BookStyles{noBoxes: !on, noLooks: !on, noLayout: !on, noHidden: !on}, ""
 	}
 
 	parts := strings.FieldsFunc(strings.ToLower(value), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
@@ -126,7 +133,7 @@ func parseBookStyles(value string) (BookStyles, string) {
 		}
 		taken[p] = true
 	}
-	b := BookStyles{noBoxes: !taken["boxes"], noLooks: !taken["looks"], noLayout: !taken["layout"]}
+	b := BookStyles{noBoxes: !taken["boxes"], noLooks: !taken["looks"], noLayout: !taken["layout"], noHidden: !taken["hidden"]}
 	if text := bookStylesText(b); !strings.EqualFold(strings.TrimSpace(value), text) {
 		b.text = strings.TrimSpace(value)
 	}
@@ -281,7 +288,7 @@ func bookStylesWithBoxes(value string, b BookStyles, boxes bool) string {
 		kept.WriteString(word)
 	}
 	if kept.Len() == 0 {
-		return bookStylesText(BookStyles{noBoxes: true, noLooks: true, noLayout: true})
+		return bookStylesText(BookStyles{noBoxes: true, noLooks: true, noLayout: true, noHidden: true})
 	}
 	return kept.String()
 }

@@ -779,13 +779,16 @@ var xmlEncoding = regexp.MustCompile(`^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([^"'
 
 // saysStyle tells whether a document, as decode gives it, may say something
 // of its styles: a stylesheet linked, a <style> element and a style
-// attribute each write the word style, in some letter case. Without it the
-// form of the document is the base alone, the looks of its tags. A link
-// whose rel spells the word with character references is not found, and
-// its stylesheet is not read: the document keeps the looks of its tags.
+// attribute each write the word style, in some letter case, and a link,
+// whose rel may spell the word with character references, writes <link.
+// Without either the form of the document is the base alone, the looks of
+// its tags.
 func saysStyle(data []byte) bool {
 	for i := 0; i+len("style") <= len(data); i++ {
-		if data[i]|0x20 == 's' && bytes.EqualFold(data[i:i+len("style")], []byte("style")) {
+		switch {
+		case data[i]|0x20 == 's' && bytes.EqualFold(data[i:i+len("style")], []byte("style")):
+			return true
+		case data[i] == '<' && bytes.EqualFold(data[i:i+len("<link")], []byte("<link")):
 			return true
 		}
 	}

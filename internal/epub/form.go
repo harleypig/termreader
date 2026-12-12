@@ -83,6 +83,9 @@ type formBook struct {
 	spent, deep bool
 	// manyStretches is true once a line has held maxLineStretches
 	manyStretches bool
+	// unsureIn is the document a hidden block was last found unsure in
+	// (Style.Unsure), so that it is noted once a document
+	unsureIn string
 	// doc and dir are the document being read and its directory
 	doc, dir string
 	// looks holds each distinct look an element or a line has had, once,
@@ -185,6 +188,7 @@ type formLine struct {
 	style     *fb2text.Style
 	origins   []string
 	stretches []fb2text.StyleSpan
+	breaks    []int
 	text      bool
 }
 
@@ -289,7 +293,16 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 		parentStyle = parent.style
 	}
 	own := c.cascade(f, attrs, parentStyle)
-	f.style = fb.look(inheritStyle(own, parentStyle))
+	st := inheritStyle(own, parentStyle)
+	if hiddenStyle(st) && !st.Unsure && c.couldShow(f) {
+		st.Unsure = true
+		if fb.unsureIn != fb.doc {
+			fb.unsureIn = fb.doc
+			fb.table.PassOver(fb.doc, "a block its styles hide is shown: a rule the reader does not read "+
+				"(inside an at-rule, or of a selector not read yet) could show it")
+		}
+	}
+	f.style = fb.look(st)
 	// remembered only while matching had its way, so that the look is the
 	// one it would have been without the memo
 	if cacheable && !fb.spent && len(c.formMemo) < maxFormMemo {
@@ -380,7 +393,34 @@ func inheritStyle(own fb2text.Style, parent *fb2text.Style) fb2text.Style {
 	if parent.Display == "none" {
 		out.Display = "none"
 	}
+	out.Unsure = parent.Unsure && hiddenStyle(out)
 	return out
+}
+
+// hiddenStyle tells whether a look leaves its text out or makes it
+// invisible.
+func hiddenStyle(s fb2text.Style) bool {
+	return s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse"
+}
+
+// couldShow tells whether a rule the form does not read could show the
+// element f, whose look hides it: one inside an at-rule not read that
+// matches it, or one of a selector not read that says display or
+// visibility (cssSheet.undo). Past the bound of the work it could.
+func (c *converter) couldShow(f *elemForm) bool {
+	anc := c.stack[:len(c.stack)-1]
+	for _, sheet := range c.formSheets {
+		if sheet.undoAny {
+			return true
+		}
+		for i := range sheet.undo {
+			ok, within := c.formMatches(&sheet.undo[i], f, anc)
+			if ok || !within {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // baseLook is the look the base gives an element: that of its mark
@@ -398,7 +438,8 @@ func baseLook(name string, classes *classSet) (fb2text.Style, string) {
 	if s != (fb2text.Style{}) {
 		origin = "base: " + name
 	}
-	// in any letter case, as the boxes find them
+	// in any letter case, as the boxes find them: a tool's classes, not a
+	// stylesheet's
 	for _, note := range noteClasses {
 		if slices.ContainsFunc(classes.list, func(c string) bool { return strings.EqualFold(c, note) }) {
 			for k := range 4 {
@@ -659,6 +700,20 @@ func (c *converter) formLineBegin() {
 	c.putDepth = 0
 }
 
+// keepsLines tells whether the text right in the innermost element open
+// keeps its lines as written (white-space pre and the like).
+func (c *converter) keepsLines() bool {
+	n := len(c.stack)
+	if n == 0 || c.stack[n-1].form == nil {
+		return false
+	}
+	switch c.stack[n-1].form.style.WhiteSpace {
+	case "pre", "pre-wrap", "pre-line", "break-spaces":
+		return true
+	}
+	return false
+}
+
 // formChar notes the look of the character put writes next, at the
 // current end of the line: a stretch begins or ends where it changes.
 func (c *converter) formChar() {
@@ -735,7 +790,7 @@ func (c *converter) formFinish() {
 	for i := range c.forms {
 		if i < len(c.lineForm) && c.lineForm[i].text {
 			f := &c.lineForm[i]
-			c.forms[i] = fb2text.LineLook{Style: c.form.table.Intern(*f.style, f.origins...), Styles: f.stretches}
+			c.forms[i] = fb2text.LineLook{Style: c.form.table.Intern(*f.style, f.origins...), Styles: f.stretches, Breaks: f.breaks}
 		}
 	}
 	c.lineForm = nil
@@ -758,27 +813,42 @@ func emLength(l fb2text.Length) (float64, bool) {
 	return 0, false
 }
 
-// addLength adds two lengths: one not said or 0 adds nothing; of two units
-// a length in the same unit, else in em where both have a measure in em,
-// else the first stands.
+// addLength adds two lengths: one not said or 0 adds nothing; of two in
+// the same unit a length in that unit; else, where both have a measure in
+// em, its em in em and its percentages in Length.Percent, or in percent
+// where neither has a part in em; else the first stands.
 func addLength(a, b fb2text.Length) fb2text.Length {
 	switch {
-	case !b.Said || b.Said && b.Num == 0 && b.Unit == "":
+	case !b.Said || b.Said && b.Num == 0 && b.Unit == "" && b.Percent == 0:
 		if !a.Said {
 			return b
 		}
 		return a
-	case !a.Said || a.Num == 0 && a.Unit == "":
+	case !a.Said || a.Num == 0 && a.Unit == "" && a.Percent == 0:
 		return b
 	case a.Unit == b.Unit:
-		return fb2text.Length{Num: a.Num + b.Num, Unit: a.Unit, Said: true}
+		return fb2text.Length{Num: a.Num + b.Num, Unit: a.Unit, Said: true, Percent: a.Percent + b.Percent}
 	}
-	x, okA := emLength(a)
-	y, okB := emLength(b)
-	if okA && okB {
-		return fb2text.Length{Num: x + y, Unit: "em", Said: true}
+	x, px, okA := emPercent(a)
+	y, py, okB := emPercent(b)
+	switch {
+	case !okA || !okB:
+		return a
+	case x == 0 && y == 0:
+		return fb2text.Length{Num: px + py, Unit: "%", Said: true}
 	}
-	return a
+	return fb2text.Length{Num: x + y, Unit: "em", Said: true, Percent: px + py}
+}
+
+// emPercent returns a length as its part in em and its part in percent; ok
+// is false for one that has neither measure (a keyword, the viewport's
+// units).
+func emPercent(l fb2text.Length) (em, percent float64, ok bool) {
+	if l.Unit == "%" {
+		return 0, l.Num + l.Percent, true
+	}
+	em, ok = emLength(l)
+	return em, l.Percent, ok
 }
 
 // maxLength returns the larger of two lengths, as margins that meet give
