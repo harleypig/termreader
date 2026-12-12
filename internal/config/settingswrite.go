@@ -160,8 +160,13 @@ var errSettingsTooLarge = fmt.Errorf("the file is larger than %d MiB, the most a
 var readFile = readSettingsFile
 
 // readSettingsFile returns the content of the file path, or
-// errSettingsTooLarge for one of more than maxSettingsFile bytes.
+// errSettingsTooLarge for one of more than maxSettingsFile bytes. What is
+// not a file is refused unread (NotAFile).
 func readSettingsFile(path string) ([]byte, error) {
+	if err := refuseNotAFile(path); err != nil {
+		return nil, err
+	}
+
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -193,8 +198,12 @@ var openFile = os.Open
 
 // openWhenFree is openFile, tried again while it is refused (whenFree), as
 // readWhenFree is: for the read of the settings at start and the settings
-// screen's.
+// screen's. What is not a file is refused unopened (NotAFile).
 func openWhenFree(path string) (*os.File, error) {
+	if err := refuseNotAFile(path); err != nil {
+		return nil, err
+	}
+
 	var file *os.File
 	err := whenFree(func() (err error) {
 		file, err = openFile(path)

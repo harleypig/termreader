@@ -475,6 +475,41 @@ func LinkLoop(path string) bool {
 	return end == linkLoop
 }
 
+// NotAFile reports whether path is there, itself or where its links lead,
+// as something that is not a file - a directory, a named pipe, a socket or
+// a device - and says what it is: "a named pipe". Such a thing is never
+// read as a file of the reader: a named pipe or a device can wait for ever
+// or never end. Anything else that is not a regular file is read as one,
+// as Windows marks some ordinary files so.
+func NotAFile(path string) (kind string, ok bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", false
+	}
+
+	mode := info.Mode()
+	switch {
+	case mode.IsDir():
+		return "a directory", true
+	case mode&fs.ModeNamedPipe != 0:
+		return "a named pipe", true
+	case mode&fs.ModeSocket != 0:
+		return "a socket", true
+	case mode&fs.ModeDevice != 0:
+		return "a device", true
+	}
+	return "", false
+}
+
+// refuseNotAFile returns an error that says what path is where NotAFile
+// tells that it is no file, and nil otherwise.
+func refuseNotAFile(path string) error {
+	if kind, ok := NotAFile(path); ok {
+		return errors.New("it is " + kind + ", not a file")
+	}
+	return nil
+}
+
 // LinkLoopText says of a loop of links what it is, in the words both -paths
 // and -write-config use.
 const LinkLoopText = "a loop of links, which leads to no file"

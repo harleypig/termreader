@@ -142,7 +142,7 @@ last opened book: /home/me/.local/share/termreader/last (exists)
 portable:         no
 ```
 
-* Neither starts the reader; neither can be given with the other, with `-add` or with a book (exit code 2). With the library switched off, `-paths` says so on the line of the library; where a directory stands in the settings file's place, it says "a directory, which cannot be read as the settings"
+* Neither starts the reader; neither can be given with the other, with `-add` or with a book (exit code 2). With the library switched off, `-paths` says so on the line of the library; where a directory, a named pipe, a socket or a device stands in the settings file's place, it says what it is, as in "a directory, which cannot be read as the settings", and the reader does not read it
 
 ## What a book asks its text to look like
 

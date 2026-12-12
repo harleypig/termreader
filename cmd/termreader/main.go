@@ -395,11 +395,12 @@ func showPaths(w io.Writer, conf *cf.Config) {
 	}
 
 	// The library is a directory; the settings file must be a file, and a
-	// directory there, or a link to one, cannot be read as the settings.
+	// directory there, a named pipe or a link to one, is not read as the
+	// settings.
 	settings := conf.SettingsFile()
 	settingsState := state(settings)
-	if info, err := os.Stat(settings); err == nil && info.IsDir() {
-		settingsState = "a directory, which cannot be read as the settings"
+	if kind, ok := cf.NotAFile(settings); ok {
+		settingsState = kind + ", which cannot be read as the settings"
 	}
 	fmt.Fprintf(w, "settings file:    %s (%s)\n", settings, settingsState)
 	fmt.Fprintf(w, "library:          %s (%s)\n", library, libraryState)
