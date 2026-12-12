@@ -27,7 +27,7 @@ const cascadeOpening = "styles: 2 passed over, first: OEBPS/cascade.css: 2 selec
 func openPassedOver(t *testing.T, cols, rows int, conf string, tell bool, records []common.BookRecord, others []bookOptions) *shown {
 	t.Helper()
 	o := bookOptions{cols: cols, rows: rows, conf: conf, file: "book.epub",
-		fb2: testsupport.BuildKind(t, "epub-style-cascade").Data, records: records, others: others}
+		data: testsupport.BuildKind(t, "epub-style-cascade").Data, records: records, others: others}
 	s := &shown{t: t}
 	var book *app.Book
 	s.conf, s.session, book = newSession(t, o)
@@ -94,7 +94,7 @@ func TestPassedOverNoticeAtTheStart(t *testing.T) {
 func TestPassedOverNoticeFromTheLibrary(t *testing.T) {
 	records := []common.BookRecord{{FilePath: "cascade.epub", FirstName: "Ann", LastName: "Cascade", Title: "Cascading",
 		Added: "2021-05-05T10:00:00Z"}}
-	others := []bookOptions{{file: "cascade.epub", fb2: testsupport.BuildKind(t, "epub-style-cascade").Data}}
+	others := []bookOptions{{file: "cascade.epub", data: testsupport.BuildKind(t, "epub-style-cascade").Data}}
 	for _, conf := range []string{"", "readerBookStyles = off\n"} {
 		s := openPassedOver(t, 80, 24, conf, true, records, others)
 		s.press("Down")

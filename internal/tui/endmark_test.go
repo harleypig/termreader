@@ -81,7 +81,7 @@ func TestEndMarkChangesNothingButItsRow(t *testing.T) {
 		name string
 		o    bookOptions
 	}{
-		{"short", bookOptions{paragraphs: short}},
+		{"short", bookOptions{book: paragraphsBook(short...)}},
 		{"long", bookOptions{}},
 		{"long on two pages", bookOptions{cols: wideCols, rows: wideRows}},
 	} {
@@ -130,7 +130,7 @@ func TestEndMarkShowsItsText(t *testing.T) {
 			name string
 			o    bookOptions
 		}{
-			{"short", bookOptions{paragraphs: []string{"One."}}},
+			{"short", bookOptions{book: paragraphsBook("One.")}},
 			{"long", bookOptions{}},
 			{"two pages", bookOptions{cols: wideCols, rows: wideRows}},
 		} {
@@ -167,7 +167,7 @@ func TestEndMarkShowsItsText(t *testing.T) {
 // frame and without spaces at its end.
 func markRow(t *testing.T, cols int, value string) (*shown, string) {
 	t.Helper()
-	s := openBook(t, bookOptions{cols: cols, rows: 24, paragraphs: []string{"One."}, conf: "readerEndMark = " + value + "\n"})
+	s := openBook(t, bookOptions{cols: cols, rows: 24, book: paragraphsBook("One."), conf: "readerEndMark = " + value + "\n"})
 	return s, s.text()[1+endMarkerGap]
 }
 
@@ -238,7 +238,7 @@ func TestEndMarkControlCharacters(t *testing.T) {
 //
 // Goes red if the line is put into the lines of the book.
 func TestEndMarkNotSearchedNorCopied(t *testing.T) {
-	s := openBook(t, bookOptions{paragraphs: []string{"One.", "Two."}, conf: "readerEndMark = zebra crossing\n"})
+	s := openBook(t, bookOptions{book: paragraphsBook("One.", "Two."), conf: "readerEndMark = zebra crossing\n"})
 	if !strings.Contains(strings.Join(s.text(), "\n"), "zebra crossing") {
 		t.Fatal("the line is not on the screen")
 	}

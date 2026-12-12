@@ -121,8 +121,8 @@ func TestSettingsRoundTripLeavesTheReaderAsItWas(t *testing.T) {
 	}{
 		{"the middle", bookOptions{conf: settingsConf}, func(s *shown) { s.press("PageDown", "PageDown", "Down") }},
 		{"the end", bookOptions{conf: settingsConf}, func(s *shown) { s.press("End") }},
-		{"a short book", bookOptions{conf: settingsConf, paragraphs: []string{"One.", "Two.", "Three."}}, func(*shown) {}},
-		{"a damaged book", bookOptions{conf: settingsConf, cut: true, paragraphs: []string{"One.", "Two."}},
+		{"a short book", bookOptions{conf: settingsConf, book: paragraphsBook("One.", "Two.", "Three.")}, func(*shown) {}},
+		{"a damaged book", bookOptions{conf: settingsConf, cut: true, book: paragraphsBook("One.", "Two.")},
 			func(s *shown) { s.press("PageDown") }},
 		{"search marks", bookOptions{conf: settingsConf}, func(s *shown) {
 			s.press("/")

@@ -39,7 +39,7 @@ func TestClickBands(t *testing.T) {
 		t.Run(fmt.Sprintf("%dx%d at %d", tt.cols, tt.rows, tt.percent), func(t *testing.T) {
 			// long enough for two pages of the tallest terminal and one more
 			s := openBook(t, bookOptions{cols: tt.cols, rows: tt.rows, conf: fmt.Sprintf("readerClickArea = %d\n", tt.percent),
-				paragraphs: boxParagraphs("Paragraph", 400)})
+				book: paragraphsBook(boxParagraphs("Paragraph", 400)...)})
 			s.press("PageDown", "PageDown")
 			start := s.display
 			page := start.page()
@@ -100,7 +100,7 @@ func TestClickBandsEveryHeight(t *testing.T) {
 
 	for percent, heights := range bands {
 		s := openBook(t, bookOptions{conf: fmt.Sprintf("readerClickArea = %d\n", percent),
-			paragraphs: boxParagraphs("Paragraph", 400)})
+			book: paragraphsBook(boxParagraphs("Paragraph", 400)...)})
 		s.press("PageDown", "PageDown", "PageDown")
 		for rows := 3; rows <= 30; rows++ {
 			s.resize(80, rows)

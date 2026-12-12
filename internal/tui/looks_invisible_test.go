@@ -22,7 +22,7 @@ func TestLooksAfterInvisibleCharacters(t *testing.T) {
 	soft, zero, bom := string(rune(0xAD)), string(rune(0x200B)), string(rune(0xFEFF))
 	body := "<p>soft" + soft + "hy" + zero + "pa" + bom + "rt <span style=\"text-decoration: underline\">phen</span>" +
 		" and <span style=\"text-decoration: line-through\">gone</span> end.</p>\n"
-	o := bookOptions{cols: 80, rows: 24, file: "book.epub", fb2: looksEPUB(t, "", body)}
+	o := bookOptions{cols: 80, rows: 24, file: "book.epub", data: looksEPUB(t, "", body)}
 	s := &shown{t: t}
 	conf, session, book := newSession(t, o)
 	s.conf, s.session, s.path = conf, session, book.FileName
