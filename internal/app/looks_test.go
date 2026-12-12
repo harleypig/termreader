@@ -41,9 +41,15 @@ func shownBook(t *testing.T, conf cf.Config, book *Book, width int) ([]fbutils.R
 // Falsifier: a base look that differs from the look its tag had (Code
 // read as no face, say), marks of the form on an FB2 book, the form's
 // marks shown with the part off, or a form that changes a line's text.
+//
+// The layout part is left out of on here: where a paragraph stands is
+// pinned apart (TestLayoutPins).
 func TestLooksPins(t *testing.T) {
 	var on, off cf.Config
 	if err := off.SetOption("readerBookStyles = off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := on.SetOption("readerBookStyles = boxes looks"); err != nil {
 		t.Fatal(err)
 	}
 	for _, kind := range testsupport.Kinds {
