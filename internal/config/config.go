@@ -1227,6 +1227,13 @@ func (conf *Config) SettingsUnread() bool {
 	return conf.settingsUnread
 }
 
+// CheckOption returns the error SetOption returns for opt, without a
+// settings file: for a run that reads none, which still refuses what the
+// reader would refuse.
+func CheckOption(opt string) error {
+	return defaultConfig().SetOption(opt)
+}
+
 // SetOption reads opt as a line of the configuration file, "name = value",
 // and sets the option it names over what the file says.
 // An option the file sets wrongly is a warning, but one given this way is an

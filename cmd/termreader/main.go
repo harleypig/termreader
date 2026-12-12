@@ -194,6 +194,14 @@ func runTo(args []string, stdout, stderr io.Writer, startUI func(*cf.Config, *ap
 			fmt.Fprint(stderr, "termreader: -styles takes one book, and nothing else\n\n", usageText)
 			return exitUsage
 		}
+		// no settings are read, but an -o the reader would refuse is
+		// refused here too
+		for _, opt := range options {
+			if err := cf.CheckOption(opt); err != nil {
+				fmt.Fprintf(stderr, "termreader: -o %s: %v\n\n%s", opt, err, usageText)
+				return exitUsage
+			}
+		}
 		if err := app.WriteStyles(stdout, flags.Arg(0)); err != nil {
 			return reportError(stderr, err)
 		}
