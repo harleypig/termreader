@@ -130,7 +130,7 @@ termreader -paths
 ```
 
 * `-write-config` writes termreader.conf where this start of the reader reads it: `-config-dir`, the environment variable and the other places of *Files used and created by the application* apply. The file is the example of the version that wrote it: every option is commented out and explained, so it changes nothing until you edit it. The directory is made if it is not there
-* It never changes a file that is there: if termreader.conf, or termfb2.conf of an earlier version, is in that directory, it names the file, leaves it as it is and ends with exit code 1. A termreader.conf that is a symbolic link to a file that is not there is left as it is too, and called "a link to …, which does not exist", here and by `-paths`; so is a loop of symbolic links, called "a loop of links, which leads to no file". A directory that cannot be made or written to gets a message with the path, and exit code 1
+* It never changes a file that is there: if termreader.conf, or termfb2.conf of an earlier version, is in that directory, it names the file, leaves it as it is and ends with exit code 1. A termreader.conf that is a symbolic link to a file that is not there is left as it is too, and called "a link to …, which does not exist", here and by `-paths`; so is a loop of symbolic links, called "a loop of links, which leads to no file", and a directory, a named pipe, a socket or a device in the file's place, called by what it is, as in "is a directory". A directory that cannot be made or written to gets a message with the path, and exit code 1
 * It does not write the file beside the executable, which would make the reader portable, unless that directory is asked for with `-config-dir` or the environment variable
 * It prints the path of the file it wrote alone on a line of standard output, so you can open it at once: `vi "$(termreader -write-config)"`
 * `-paths` prints, on standard output, the settings file, the library and the file of the last opened book that this start would use, whether each exists, and whether the reader is portable. It writes nothing. For example:
@@ -142,7 +142,7 @@ last opened book: /home/me/.local/share/termreader/last (exists)
 portable:         no
 ```
 
-* Neither starts the reader; neither can be given with the other, with `-add` or with a book (exit code 2). With the library switched off, `-paths` says so on the line of the library; where a directory, a named pipe, a socket or a device stands in the settings file's place, it says what it is, as in "a directory, which cannot be read as the settings", and the reader does not read it
+* Neither starts the reader; neither can be given with the other, with `-add` or with a book (exit code 2). With the library switched off, `-paths` says so on the line of the library; where a directory, a named pipe, a socket or a device stands in the settings file's place, it says what it is, as in "a directory, which cannot be read as the settings", and the reader does not read it; of such a thing in the place of the file of the last opened book it says "a directory, which cannot be read as the last opened book"
 
 ## What a book asks its text to look like
 

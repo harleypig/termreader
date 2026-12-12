@@ -179,10 +179,19 @@ func TestRunPathsDirectoryAndLoop(t *testing.T) {
 
 	t.Run("a directory", func(t *testing.T) {
 		confDir := t.TempDir()
-		if err := os.Mkdir(filepath.Join(confDir, "termreader.conf"), 0o755); err != nil {
+		path := filepath.Join(confDir, "termreader.conf")
+		if err := os.Mkdir(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
 		paths(t, confDir, directory)
+
+		// #160: -write-config said "is there already"
+		code, stdout, stderr, _ := runToBuffers(t, "-config-dir", confDir, "-write-config")
+		want := "termreader: the settings file " + path + " is a directory; it is left as it is\n"
+		if code != exitError || stdout != "" || !strings.HasSuffix(stderr, want) {
+			t.Errorf("-write-config: exit code %d, standard output %q, standard error %q; want %d, nothing, %q last",
+				code, stdout, stderr, exitError, want)
+		}
 	})
 
 	t.Run("a link to a directory", func(t *testing.T) {
@@ -208,6 +217,47 @@ func TestRunPathsDirectoryAndLoop(t *testing.T) {
 				code, stdout, stderr, exitError, want)
 		}
 	})
+}
+
+// A last-book file that is a directory is not called "exists" by -paths
+// (#160): the start cannot read the last opened book from it.
+//
+// Goes red if -paths says "exists" for it, or no longer says "exists" for
+// a last-book file that is a file.
+func TestRunPathsLastFileDirectory(t *testing.T) {
+	confDir := t.TempDir()
+	last := filepath.Join(confDir, "last")
+	lastLine := func() string {
+		t.Helper()
+		code, stdout, stderr, _ := runToBuffers(t, "-config-dir", confDir, "-paths")
+		if code != 0 || stderr != "" {
+			t.Fatalf("-paths: exit code %d, standard error %q", code, stderr)
+		}
+		for _, line := range strings.Split(stdout, "\n") {
+			if strings.HasPrefix(line, "last opened book: ") {
+				return line
+			}
+		}
+		t.Fatalf("no line of the last opened book in %q", stdout)
+		return ""
+	}
+
+	if err := os.Mkdir(last, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lastLine(), "last opened book: "+last+" (a directory, which cannot be read as the last opened book)"; got != want {
+		t.Errorf("a directory: %q, want %q", got, want)
+	}
+
+	if err := os.Remove(last); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(last, []byte("book.fb2\n1\n2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := lastLine(), "last opened book: "+last+" (exists)"; got != want {
+		t.Errorf("a file: %q, want %q", got, want)
+	}
 }
 
 // pathsText is what -paths prints for a run whose settings are in settings

@@ -437,6 +437,9 @@ type SettingsFileExistsError struct {
 	Target string
 	// Loop tells that Path is a loop of symbolic links (see LinkLoop).
 	Loop bool
+	// Kind says what Path is where it is no file, as "a directory" (see
+	// NotAFile); empty otherwise.
+	Kind string
 }
 
 // Error names the file and says that it is not changed.
@@ -446,6 +449,8 @@ func (e *SettingsFileExistsError) Error() string {
 		return "the settings file " + e.Path + " is " + LinkNowhereText(e.Target) + "; it is left as it is"
 	case e.Loop:
 		return "the settings file " + e.Path + " is " + LinkLoopText + "; it is left as it is"
+	case e.Kind != "":
+		return "the settings file " + e.Path + " is " + e.Kind + "; it is left as it is"
 	}
 	return "the settings file " + e.Path + " is there already; it is left as it is"
 }
@@ -601,7 +606,8 @@ func (conf *Config) WriteSettingsFile() (string, error) {
 		// A link that leads nowhere is refused too, as O_EXCL refuses it:
 		// writing through it would make a file wherever it points.
 		target, _ := LinkNowhere(path)
-		return path, &SettingsFileExistsError{Path: path, Target: target, Loop: LinkLoop(path)}
+		kind, _ := NotAFile(path)
+		return path, &SettingsFileExistsError{Path: path, Target: target, Loop: LinkLoop(path), Kind: kind}
 	}
 
 	if err != nil {

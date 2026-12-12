@@ -404,7 +404,11 @@ func showPaths(w io.Writer, conf *cf.Config) {
 	}
 	fmt.Fprintf(w, "settings file:    %s (%s)\n", settings, settingsState)
 	fmt.Fprintf(w, "library:          %s (%s)\n", library, libraryState)
-	fmt.Fprintf(w, "last opened book: %s (%s)\n", last, state(last))
+	lastState := state(last)
+	if kind, ok := cf.NotAFile(last); ok {
+		lastState = kind + ", which cannot be read as the last opened book"
+	}
+	fmt.Fprintf(w, "last opened book: %s (%s)\n", last, lastState)
 	fmt.Fprintf(w, "portable:         %s\n", portable)
 }
 

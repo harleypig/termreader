@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-// A named pipe in the settings file's place (#160): -paths says what it is
-// and ends, where the start's read of the settings waited on the pipe for
-// a writer that never comes.
+// A named pipe in the settings file's place (#160): -paths and
+// -write-config say what it is and end, where the start's read of the
+// settings waited on the pipe for a writer that never comes.
 //
-// Goes red, by its time limit, if the run opens the pipe, or if -paths
-// does not name it.
+// Goes red, by its time limit, if the run opens the pipe, or if -paths or
+// -write-config does not name it.
 func TestRunPathsNamedPipe(t *testing.T) {
 	confDir := t.TempDir()
 	path := filepath.Join(confDir, "termreader.conf")
@@ -50,5 +50,20 @@ func TestRunPathsNamedPipe(t *testing.T) {
 	if got.code != 0 || !strings.HasPrefix(got.stdout, want) || got.stderr != "" {
 		t.Errorf("-paths: exit code %d, standard output %q, standard error %q; want 0, %q first, nothing",
 			got.code, got.stdout, got.stderr, want)
+	}
+
+	go func() {
+		code, stdout, stderr, _ := runToBuffers(t, "-config-dir", confDir, "-write-config")
+		done <- result{code, stdout, stderr}
+	}()
+	select {
+	case got = <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("-write-config is waiting on the named pipe")
+	}
+	want = "termreader: the settings file " + path + " is a named pipe; it is left as it is\n"
+	if got.code != exitError || got.stdout != "" || !strings.HasSuffix(got.stderr, want) {
+		t.Errorf("-write-config: exit code %d, standard output %q, standard error %q; want %d, nothing, %q last",
+			got.code, got.stdout, got.stderr, exitError, want)
 	}
 }
