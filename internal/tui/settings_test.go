@@ -611,7 +611,7 @@ func TestSettingsLeaveAnswers(t *testing.T) {
 		s := leavingAt(t)
 		s.press("Enter")
 		got, _ := s.settingsFile()
-		if want := strings.Replace(settingsConf, "justify = 0", "justify = 1", 1); got != want {
+		if want := strings.Replace(settingsConf+unspacedLines, "justify = 0", "justify = 1", 1); got != want {
 			t.Errorf("file\n%q, want\n%q", got, want)
 		}
 		if hint := s.screen()[s.display.height-1]; !strings.Contains(hint, "settings saved to") || !s.session.Config().Justify {
@@ -625,7 +625,7 @@ func TestSettingsLeaveAnswers(t *testing.T) {
 	t.Run("this run", func(t *testing.T) {
 		s := leavingAt(t)
 		s.press("Right", "Enter")
-		if got, _ := s.settingsFile(); got != settingsConf {
+		if got, _ := s.settingsFile(); got != settingsConf+unspacedLines {
 			t.Errorf("the file changed: %q", got)
 		}
 		if !s.session.Config().Justify {
@@ -645,7 +645,7 @@ func TestSettingsLeaveAnswers(t *testing.T) {
 		s.press("Right", "Right")
 		s.selectSetting("justify", "")
 		s.press("Right", "Escape", "Left", "Enter")
-		if got, _ := s.settingsFile(); got != settingsConf {
+		if got, _ := s.settingsFile(); got != settingsConf+unspacedLines {
 			t.Errorf("the file changed: %q", got)
 		}
 		if after := s.screen(); !slices.Equal(after, before) {
@@ -719,7 +719,7 @@ func TestSettingsSearchKindAndTheKeptSearch(t *testing.T) {
 // path, or the change is lost with the failure.
 func TestSettingsSaveMakesTheFileOrFails(t *testing.T) {
 	t.Run("made", func(t *testing.T) {
-		s := openBook(t, bookOptions{})
+		s := openBook(t, bookOptions{noConf: true})
 		s.press("s")
 		s.selectSetting("justify", "")
 		s.press("Right", "Escape", "Enter")
@@ -851,8 +851,8 @@ func TestSettingsResizeAndTooSmall(t *testing.T) {
 		t.Errorf("row %d (line %d), top %d of %d rows, want row %d in sight", s.display.settings.item, line, s.display.settings.top, rows, item)
 	}
 	// the column of the names is cut to half the width inside the empty
-	// columns there: 11 cells, a name in 10 of them
-	if !strings.Contains(strings.Join(s.screen(), "\n"), "readerSear text") {
+	// columns there: 11 cells, a name in 10 of them, cut in its middle
+	if !strings.Contains(strings.Join(s.screen(), "\n"), "rea…Search text") {
 		t.Errorf("the selected row is not on the screen:\n%s", strings.Join(s.screen(), "\n"))
 	}
 }

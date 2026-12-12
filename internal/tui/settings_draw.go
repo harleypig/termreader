@@ -64,7 +64,7 @@ const (
 	settingsLabelWidth = 21
 	settingsValueWidth = 14
 	// settingsListMin is the fewest rows the list keeps when the help is
-	// long.
+	// long, where half the rows inside the frame are fewer.
 	settingsListMin = 3
 	// settingsExplainMin is the fewest columns of explanation that are worth
 	// putting beside the list rather than under it (#231).
@@ -186,7 +186,8 @@ func (d display) settingsHint() (keys, label string, at int) {
 
 // drawSettingsHint draws the bottom line of the settings screen
 // (settingsHint), or of its preview: how to come back, in the look of the
-// label, so that nobody takes the preview for the reader.
+// label, so that nobody takes the preview for the reader. Over the open
+// list and the question on leaving drawKeyHint draws their own keys.
 func (d display) drawSettingsHint(screen *canvas) {
 	room := d.width - 2
 	if d.settings.previewing {
@@ -197,12 +198,6 @@ func (d display) drawSettingsHint(screen *canvas) {
 		screen.text(1, d.height-1, room, shownTitle(line, room, screen.count), lookSelected)
 		return
 	}
-	// the open list has keys of its own, and p shows no preview there
-	if d.settings.values.open {
-		screen.text(1, d.height-1, room, app.KeyHint(app.ViewSettingValues), lookTerminal)
-		return
-	}
-
 	// the keys and the label are one line: spaces between them, not the
 	// frame
 	keys, label, at := d.settingsHint()
@@ -223,6 +218,12 @@ func (d display) drawSettingsHint(screen *canvas) {
 func (d display) settingsHelp(width int) []string {
 	s, _ := d.settings.selected()
 	var text []string
+	if note := d.settingNote(s); note != "" {
+		if _, whole := d.shownNote(note); !whole && noteUntold(s, note) {
+			// the row has no room for it: said here, for the selected row
+			text = append(text, strings.ToUpper(note[:1])+note[1:]+".")
+		}
+	}
 	if says, ok := d.settings.fileSays[s.Name]; ok && !d.settings.changed(s.Name) {
 		text = append(text, "The settings file now says "+says+"; this reader keeps "+s.Value+" until its next start.")
 	}
@@ -317,7 +318,10 @@ func (d display) settingsListWidth() int {
 
 // settingsListArea returns the first row of the list on the screen and the
 // number of its rows: every row inside the frame where the explanation
-// stands beside the list, and those the explanation under it leaves.
+// stands beside the list, and those the explanation under it leaves. The
+// list keeps half the rows at least, so that a page of it is more than a
+// row or two at 27x17 (#160); a longer explanation is cut there, and ends
+// in the three dots.
 func (d display) settingsListArea() (top, rows int) {
 	y, height := d.settingsWindow()
 	inner := height - 2
@@ -325,7 +329,8 @@ func (d display) settingsListArea() (top, rows int) {
 		return y + 1, inner
 	}
 	_, width := d.buffered()
-	help := min(len(d.settingsHelp(width)), max(inner-min(len(d.settings.lines()), settingsListMin), 0))
+	keep := min(len(d.settings.lines()), max(settingsListMin, (inner+1)/2))
+	help := min(len(d.settingsHelp(width)), max(inner-keep, 0))
 	return y + 1, inner - help
 }
 
@@ -347,16 +352,18 @@ func (d display) settingsListRows() int {
 // otherwise (settingsView.fileSays), empty for nothing.
 func settingSource(s cf.Setting, changed bool, fileValue string) string {
 	switch {
-	// A line at the top in another order than the screen's is plain to the
-	// reader, but the screen leaves it alone as it does a pattern.
-	case !settingEditable(s):
-		return notChangeableWhere(s)
 	case changed && s.NextStart:
 		return noteChangedNextStart
 	case changed:
 		return noteChanged
+	// before the form the screen cannot change: a text of one's own the
+	// file has changed to another is a change all the same (#160)
 	case fileValue != "":
 		return noteFileSays + fileValue
+	// A line at the top in another order than the screen's is plain to the
+	// reader, but the screen leaves it alone as it does a pattern.
+	case !settingEditable(s):
+		return notChangeableWhere(s)
 	}
 
 	switch s.Source {
@@ -419,6 +426,102 @@ func (d display) settingRow(i int, item settingItem) (label, value, note string)
 	return label, plain(value), plain(note)
 }
 
+// shownName returns the name of a setting in width cells, cut in the
+// middle where it is longer (#160): the names begin alike (readerBoxes,
+// readerBookStyles), so the end is what tells two rows apart, and it is
+// kept. Of the words of a name, which begin with a capital, the first gives
+// way first; then the rest of the name loses its middle and keeps its last
+// word; and where not even that fits, its end is kept whole.
+//
+//	readerBoxes in 10      read…Boxes
+//	readerClickArea in 10  …ClickArea
+//	readerBookStyles in 10 Boo…Styles
+func shownName(name string, width int) string {
+	// the names are ASCII, so a byte is a cell; the mark is one cell
+	switch {
+	case len(name) <= width:
+		return name
+	case width <= 1:
+		return name[len(name)-max(width, 0):]
+	}
+
+	if i := strings.IndexFunc(name, isCapital); i > 0 {
+		rest := name[i:]
+		last := rest[strings.LastIndexFunc(rest, isCapital):]
+		switch {
+		case len(rest)+2 <= width:
+			return name[:width-1-len(rest)] + cutMark + rest
+		case len(rest)+1 <= width:
+			return cutMark + rest
+		case len(last)+2 <= width:
+			return rest[:width-1-len(last)] + cutMark + last
+		}
+	}
+	return cutMark + name[len(name)-(width-1):]
+}
+
+// isCapital tells whether r begins a word of a setting's name.
+func isCapital(r rune) bool {
+	return r >= 'A' && r <= 'Z'
+}
+
+// settingsColumns returns the widths of the columns of the list: the
+// names, the values, and the notes of where a value comes from, which have
+// what is left.
+func (d display) settingsColumns() (label, value, note int) {
+	list := d.settingsListWidth()
+	label = min(settingsLabelWidth, list/2)
+	value = min(settingsValueWidth, max(list-label, 0))
+	return label, value, list - label - value
+}
+
+// settingNote returns the note of where the value of s comes from, as its
+// row says it whole (settingSource).
+func (d display) settingNote(s cf.Setting) string {
+	return settingSource(s, d.settings.changed(s.Name), d.settings.fileSays[s.Name])
+}
+
+// noteUntold tells whether the explanation of s says nothing of its note
+// by itself: it does say what the file says now, where a value the screen
+// cannot change was set, and what was given with -o (settingsHelp).
+func noteUntold(s cf.Setting, note string) bool {
+	return !strings.HasPrefix(note, noteFileSays) && settingEditable(s) && note != noteCommandLine
+}
+
+// shownNote returns a note as the column of the notes shows it, and whether
+// that is the whole note (#160): all of it where it fits, what the file
+// says in the short form "file: red" where that fits, and otherwise its
+// first words that fit, the cut marked; where not even its first word
+// fits, nothing, rather than a stray letter of it. A note not shown whole
+// is said in the explanation of its row instead (settingsHelp).
+func (d display) shownNote(note string) (string, bool) {
+	_, _, width := d.settingsColumns()
+	if cellsOf(note, d.cells) <= width {
+		return note, true
+	}
+	if says, ok := strings.CutPrefix(note, noteFileSays); ok {
+		if short := noteFileSaysShort + says; cellsOf(short, d.cells) <= width {
+			return short, true
+		}
+	}
+
+	shown := ""
+	words := strings.Fields(note)
+	for n := 1; n < len(words); n++ {
+		head := strings.TrimRight(strings.Join(words[:n], " "), ",;:")
+		if cellsOf(head, d.cells)+len([]rune(cutMark)) > width {
+			break
+		}
+		shown = head + cutMark
+	}
+	return shown, false
+}
+
+// changedMark marks the row of a setting changed here where its note is
+// not shown (shownNote): in the last column of the list, so that what was
+// changed is seen at the narrowest terminal too.
+const changedMark = "*"
+
 // settingsTitle is the title of the window: the name of the screen and
 // nothing else (#231). No count is in it, neither the book's nor one of
 // the rows of the list.
@@ -438,8 +541,7 @@ func (d display) drawSettings(screen *canvas) {
 	screen.window(0, y, d.width, height, settingsTitle, frameLines, false)
 
 	list := d.settingsListWidth()
-	labelWidth := min(settingsLabelWidth, list/2)
-	valueWidth := min(settingsValueWidth, max(list-labelWidth, 0))
+	labelWidth, valueWidth, noteWidth := d.settingsColumns()
 	top, rows := d.settingsListArea()
 	items, lines := d.settings.layout()
 	for row := range rows {
@@ -459,13 +561,13 @@ func (d display) drawSettings(screen *canvas) {
 			screen.fill(x, top+row, list, 1, look)
 		}
 		label, value, note := d.settingRow(i, items[i])
-		noteWidth := list - labelWidth - valueWidth
-		if says, ok := strings.CutPrefix(note, noteFileSays); ok && cellsOf(note, d.cells) > noteWidth {
-			note = noteFileSaysShort + says
-		}
-		screen.text(x, top+row, labelWidth-1, label, look)
+		shown, _ := d.shownNote(note)
+		screen.text(x, top+row, labelWidth-1, shownName(label, labelWidth-1), look)
 		screen.text(x+labelWidth, top+row, valueWidth-1, value, look)
-		screen.text(x+labelWidth+valueWidth, top+row, noteWidth, note, look)
+		screen.text(x+labelWidth+valueWidth, top+row, noteWidth, shown, look)
+		if shown == "" && (note == noteChanged || note == noteChangedNextStart) {
+			screen.text(x+list-1, top+row, 1, changedMark, look)
+		}
 	}
 
 	if d.settingsBeside() {

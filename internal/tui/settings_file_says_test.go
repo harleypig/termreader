@@ -257,3 +257,44 @@ func TestSettingsFileSaysInANarrowTerminal(t *testing.T) {
 		t.Errorf("the row says what the file says from %d columns, want 48 at most", shortFrom)
 	}
 }
+
+// A text of one's own that the file has changed to another text of one's
+// own is told on the row as any other change of the file (#160): the screen
+// cannot change such a value, and the row said only "set in the file",
+// which was true of both texts, so only the explanation told the change.
+//
+// Goes red if settingSource asks whether the screen can change the value
+// before whether the file says another: seen as "The first end set in the
+// file" with the file saying "Another end".
+func TestSettingsOwnTextChangedInTheFile(t *testing.T) {
+	s := openBook(t, bookOptions{conf: "readerEndMark = The first end\n", cols: 100, rows: 40})
+	if err := os.WriteFile(s.conf.SettingsFile(), []byte("readerEndMark = Another end\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.press("s")
+	row := strings.Join(strings.Fields(strings.Trim(s.settingLine("readerEndMark"), frameVertical)), " ")
+	if want := "readerEndMark The first end the file now says Another end"; row != want {
+		t.Errorf("row %q, want %q", row, want)
+	}
+}
+
+// The settings the tests pin, readerParagraphSpace and readerMargin at 0,
+// are written into the settings file by the helpers that open a book
+// (unspaced), so the screen says what is true of them: from the file, with
+// a file of the test's own and with none (#160).
+//
+// Goes red if a helper sets them in memory only, as unspaced did: the
+// screen then took the file to say the default, and both rows said "the
+// file now says 1".
+func TestSettingsPinnedSpacingIsFromTheFile(t *testing.T) {
+	for _, conf := range []string{settingsConf, ""} {
+		s := openBook(t, bookOptions{conf: conf, cols: 100, rows: 40})
+		s.press("s")
+		for _, name := range []string{"readerParagraphSpace", "readerMargin"} {
+			row := strings.Join(strings.Fields(strings.Trim(s.settingLine(name), frameVertical)), " ")
+			if want := name + " 0 from the file"; row != want {
+				t.Errorf("with the file %q the row is %q, want %q", conf, row, want)
+			}
+		}
+	}
+}
