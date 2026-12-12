@@ -14,7 +14,7 @@ import (
 // two: the title after the corner, the lines of the book, and after five
 // empty rows the mark of its end in the middle of its row.
 func TestScreenOfAShortBook(t *testing.T) {
-	s := openBook(t, bookOptions{cols: 30, rows: 17, first: "Ann", last: "Bee", title: "C", paragraphs: []string{"One.", "Two."}})
+	s := openBook(t, bookOptions{cols: 30, rows: 17, book: bookBy("Ann", "Bee", "C", "One.", "Two.")})
 
 	want := []string{
 		"╔[100%] [1/2] A.Bee - C══════╗",
@@ -58,7 +58,7 @@ func TestScreenOfAShortBook(t *testing.T) {
 // cells left over, the one more is at its right.
 func TestEndMarkerIsCentred(t *testing.T) {
 	for _, cols := range []int{27, 30, 31, 80, 81} {
-		s := openBook(t, bookOptions{cols: cols, rows: 24, paragraphs: []string{"One."}})
+		s := openBook(t, bookOptions{cols: cols, rows: 24, book: paragraphsBook("One.")})
 		s.press("PageDown")
 
 		row := strings.TrimSuffix(strings.TrimPrefix(s.screen()[1+1+endMarkerGap], frameVertical), frameVertical)
@@ -249,7 +249,7 @@ func TestWideCharactersKeepTheFrame(t *testing.T) {
 	paragraphs := append(append([]string{"First plain line."}, wideParagraphs...), long, "Last plain line.")
 
 	for _, size := range []struct{ cols, rows int }{{80, 24}, {40, 30}, {27, 40}} {
-		s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, first: "伟", last: "张", title: "宽字符 \U0001F600", paragraphs: paragraphs})
+		s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, book: bookBy("伟", "张", "宽字符 \U0001F600", paragraphs...)})
 
 		for name, report := range map[string]string{
 			"cells counted character by character": "",
@@ -293,7 +293,7 @@ func TestReaderCountsCellsAsTheTerminalDoes(t *testing.T) {
 		"\x1b[?2027;3$y": ansi.GraphemeWidth, // permanently set
 		"\x1b[?2026;2$y": ansi.WcWidth,       // the answer to another question
 	} {
-		s := openBook(t, bookOptions{paragraphs: []string{"One."}})
+		s := openBook(t, bookOptions{book: paragraphsBook("One.")})
 		s.send(typed(t, report)...)
 		if s.display.cells != want {
 			t.Errorf("after the answer %q cells are counted as %v, want %v", report, s.display.cells, want)
@@ -311,12 +311,11 @@ func TestReaderCountsCellsAsTheTerminalDoes(t *testing.T) {
 func TestBookTextCannotControlTheTerminal(t *testing.T) {
 	const tag = "A <c:red>tag<b:blue> and <t:green> stay."
 	s := openBook(t, bookOptions{
-		first: "J\u009b31mane", last: "D\u0085oe", title: "Bad\u009b2JBook <c:red>",
-		paragraphs: []string{
+		book: bookBy("J\u009b31mane", "D\u0085oe", "Bad\u009b2JBook <c:red>",
 			"Red \u009b31mtext\u009b0m and a tab\there.",
 			"A title \u009d0;owned\u009c for the window.",
 			tag,
-		},
+		),
 	})
 
 	content := s.display.View().Content

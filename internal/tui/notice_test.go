@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,28 +20,47 @@ import (
 // empty row below its last line, the notice between "***" marks, wrapped to
 // the width of the text, and the marker of the end below it.
 
-const cutNotice = "The book is damaged and its text ends here: XML syntax error on line 7: unexpected EOF"
+// cutLine is the number of the line the file of a cut book of the test ends
+// in (bookOptions.cut), which the error of the parser names. It is counted
+// here from the file, and not taken from how the book was built.
+func cutLine(t *testing.T, s *shown) int {
+	t.Helper()
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Count(data, []byte("\n")) + 1
+}
+
+// cutNotice is the notice of a cut book of the test.
+func cutNotice(t *testing.T, s *shown) string {
+	t.Helper()
+	return fmt.Sprintf("The book is damaged and its text ends here: XML syntax error on line %d: unexpected EOF", cutLine(t, s))
+}
 
 func TestReaderShowsTheNoticeOfADamagedBook(t *testing.T) {
 	tests := []struct {
 		name       string
 		cols, rows int
-		notice     []string
+		// notice is the notice as it is wrapped, with %d for the number
+		// of the line the file ends in (cutLine).
+		notice []string
 	}{
 		{"wide", 80, 24, []string{
-			"*** The book is damaged and its text ends here: XML syntax error on line 7:",
+			"*** The book is damaged and its text ends here: XML syntax error on line %d:",
 			"unexpected EOF ***",
 		}},
 		{"narrowest", app.MinTerminalWidth, app.MinTerminalHeight, []string{
 			"*** The book is damaged",
 			"and its text ends here:",
 			"XML syntax error on line",
-			"7: unexpected EOF ***",
+			"%d: unexpected EOF ***",
 		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := openBook(t, bookOptions{cols: tt.cols, rows: tt.rows, cut: true, paragraphs: []string{"One.", "Two."}})
+			s := openBook(t, bookOptions{cols: tt.cols, rows: tt.rows, cut: true, book: paragraphsBook("One.", "Two.")})
+			line := cutLine(t, s)
 			// the book fits with its notice and its marker: Page Down
 			// leaves it at its first line (issue #227)
 			s.press("PageDown")
@@ -54,7 +74,12 @@ func TestReaderShowsTheNoticeOfADamagedBook(t *testing.T) {
 				want = append(want, strings.TrimRight(line, " "))
 			}
 			want = append(want, "")
-			want = append(want, tt.notice...)
+			for _, row := range tt.notice {
+				if strings.Contains(row, "%d") {
+					row = fmt.Sprintf(row, line)
+				}
+				want = append(want, row)
+			}
 			want = append(want, make([]string, endMarkerGap)...)
 			want[len(want)-1] = strings.Repeat(" ", (tt.cols-2-len(endMarker))/2) + endMarker
 			rows := s.text()
@@ -73,13 +98,13 @@ func TestReaderShowsTheNoticeOfADamagedBook(t *testing.T) {
 // The notice follows the width of the terminal, and the book keeps its
 // lines (issue #13): the place in it stays.
 func TestReaderNoticeFollowsTheWidth(t *testing.T) {
-	s := openBook(t, bookOptions{cut: true, paragraphs: []string{"One.", "Two."}})
+	s := openBook(t, bookOptions{cut: true, book: paragraphsBook("One.", "Two.")})
 	s.press("PageDown")
 	s.resize(40, 24)
 
 	// the book fits: Page Down left it at its first line (issue #227)
 	rows := s.text()
-	if got := strings.Join(rows[3:6], " "); got != "*** "+cutNotice+" ***" {
+	if got := strings.Join(rows[3:6], " "); got != "*** "+cutNotice(t, s)+" ***" {
 		t.Errorf("the notice at 40 columns is %q", got)
 	}
 	if strings.TrimSpace(rows[0]) != "One." || s.session.LastFileInfo().Length != len(s.lines) {
@@ -95,7 +120,7 @@ func TestReaderEndShowsTheNotice(t *testing.T) {
 	for i := range paragraphs {
 		paragraphs[i] = fmt.Sprintf("Paragraph %d.", i+1)
 	}
-	s := openBook(t, bookOptions{cut: true, paragraphs: paragraphs})
+	s := openBook(t, bookOptions{cut: true, book: paragraphsBook(paragraphs...)})
 	s.press("End")
 
 	rows := s.text()
@@ -109,7 +134,7 @@ func TestReaderEndShowsTheNotice(t *testing.T) {
 
 // A book that was read to its end has no notice.
 func TestReaderWholeBookHasNoNotice(t *testing.T) {
-	s := openBook(t, bookOptions{paragraphs: []string{"One.", "Two."}})
+	s := openBook(t, bookOptions{book: paragraphsBook("One.", "Two.")})
 	s.press("PageDown")
 	if strings.Contains(strings.Join(s.text(), "\n"), noticeMark) {
 		t.Errorf("a whole book shows a notice:\n%s", strings.Join(s.text(), "\n"))

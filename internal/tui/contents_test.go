@@ -23,7 +23,7 @@ func sectionsBook(t *testing.T, o bookOptions, sections ...testsupport.Section) 
 		Title: "Sections", Authors: []testsupport.Author{{First: "Jane", Last: "Doe"}}, Language: "en",
 		Sections: sections,
 	}
-	o.fb2 = testsupport.FB2(t, b)
+	o.data = testsupport.FB2(t, b)
 	return o
 }
 

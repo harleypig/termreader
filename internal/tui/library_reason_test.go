@@ -23,7 +23,7 @@ func TestLibraryEnterOnABookWithALongReason(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%d columns", tt.cols), func(t *testing.T) {
 			s := openLibrary(t, bookOptions{
-				first: "Anna", last: "Scribe", title: "Tale", paragraphs: []string{"One."},
+				book: bookBy("Anna", "Scribe", "Tale", "One."),
 				cols: tt.cols, rows: 24,
 				records: []common.BookRecord{{FilePath: "paper.pdf", FirstName: "Wilma", LastName: "Writer", Title: "Paper"}},
 			})

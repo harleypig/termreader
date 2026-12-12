@@ -190,7 +190,7 @@ func TestQuestionFollowsTheLayout(t *testing.T) {
 func TestQuestionWithALongTitle(t *testing.T) {
 	ask := func(title string) *shown {
 		o := bookOptions{
-			cols: 40, rows: 20, paragraphs: []string{"One."},
+			cols: 40, rows: 20, book: paragraphsBook("One."),
 			records: []common.BookRecord{{FilePath: "gone.fb2", FirstName: "Laurence", LastName: "Sterne", Title: title}},
 		}
 		s := openLibrary(t, o)

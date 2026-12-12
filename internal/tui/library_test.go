@@ -401,7 +401,7 @@ func TestLibrarySequenceNumber(t *testing.T) {
 			Sequence: sequence, SequenceNumber: number, LineTotal: 2}
 	}
 	s := openLibrary(t, bookOptions{
-		first: "Anna", last: "Scribe", title: "Alone", paragraphs: []string{"One."},
+		book: bookBy("Anna", "Scribe", "Alone", "One."),
 		records: []common.BookRecord{
 			record("book.fb2", "Alone", "", ""),
 			record("ring10.fb2", "Ring Ten", "Ring", "10"),
@@ -437,7 +437,7 @@ func TestLibrarySequenceNumberIsSeen(t *testing.T) {
 			Sequence: sequence, SequenceNumber: number, LineTotal: 2}
 	}
 	s := openLibrary(t, bookOptions{
-		first: "Anna", last: "Scribe", title: "Alone", paragraphs: []string{"One."},
+		book: bookBy("Anna", "Scribe", "Alone", "One."),
 		records: []common.BookRecord{
 			record("book.fb2", "Alone", "", ""),
 			record("found.fb2", "Foundation and Empire", "Foundation", "2"),
@@ -1075,7 +1075,7 @@ func TestLibraryEscapeAndAKeyInOnePiece(t *testing.T) {
 // whole.
 func TestLibraryTextIsShownAsItIs(t *testing.T) {
 	o := bookOptions{
-		first: "伟", last: "张", title: "宽字符 <c:red>tag", paragraphs: []string{"One."},
+		book: bookBy("伟", "张", "宽字符 <c:red>tag", "One."),
 		records: []common.BookRecord{
 			{FilePath: "gone.fb2", FirstName: "A\u009b31mnn", LastName: "Wide 宽字符宽字符宽字符", Title: "Emoji \U0001F600 and \U0001F468\u200d\U0001F469\u200d\U0001F467 e\u0301",
 				Sequence: "<t:green>S", Genre: "<b:blue>"},
