@@ -35,8 +35,11 @@ import (
 //   - small capitals: smallcaps, drawn in capitals letter for letter.
 //   - changed letters (uppercase, lowercase, capitalize): drawn so, with no
 //     look of their own.
+//   - a colour, a colour behind the text or a face that sets the text apart
+//     from the book's ordinary text: voice1, voice2 or voice3, a spare
+//     look of the reader's own (voices.go).
 //
-// Colour, face, size and the rest are not shown. Capitals are drawn, never
+// Colour, face, size and the rest are not shown as the book asks. Capitals are drawn, never
 // written into the text: a letter whose capital is another width or more
 // than one letter is drawn as it is, so search, copying and the place in
 // the book see the book's own letters.
@@ -68,10 +71,14 @@ type formLook struct {
 	letters Letters
 }
 
-// lookOfStyle returns what a look of the form is shown as. Only the
-// properties of a stretch (fbutils.Style.Run) are read.
-func lookOfStyle(s fbutils.Style) formLook {
+// lookOfStyle returns what a look of the form is shown as, voice its voice
+// from 1, or 0 for none (voices.go). Only the properties of a stretch
+// (fbutils.Style.Run) are read.
+func lookOfStyle(s fbutils.Style, voice int) formLook {
 	var l formLook
+	if voice > 0 {
+		l.kinds = l.kinds.with(voiceKind(voice))
+	}
 	if s.Slant == "italic" || s.Slant == "oblique" {
 		l.kinds = l.kinds.with(cf.StyleItalic)
 	}
@@ -122,11 +129,16 @@ func fixedFace(faces string) bool {
 	return first != "" && slices.Contains(fixedFaces, first)
 }
 
-// formLooks returns what each look of the table is shown as, by its number.
-func formLooks(table *fbutils.Styles) []formLook {
+// formLooks returns what each look of the table is shown as, by its number,
+// with the voices of the book.
+func formLooks(table *fbutils.Styles, voices bookVoices) []formLook {
 	looks := make([]formLook, len(table.Table))
 	for n, s := range table.Table {
-		looks[n] = lookOfStyle(s)
+		voice := 0
+		if n < len(voices.looks) {
+			voice = voices.looks[n]
+		}
+		looks[n] = lookOfStyle(s, voice)
 	}
 	return looks
 }
@@ -136,7 +148,9 @@ func formLooks(table *fbutils.Styles) []formLook {
 // of their tags. Of the form itself only what was passed over is kept: the
 // table and the form of each line are not needed once the marks are made.
 func (b *Book) setForm(form *fbutils.Styles) {
-	b.shownAs = formLooks(form)
+	voices := formVoices(b.parsed, form)
+	b.voicesNote = voices.note()
+	b.shownAs = formLooks(form, voices)
 	b.looked = lookedMarks(b.parsed, form, b.shownAs)
 	b.placed = placements(b.parsed, form)
 	b.hidden = hiddenLines(b.parsed, form)
@@ -334,12 +348,22 @@ func (s *Session) ReadsForm() bool {
 
 // passedOverNotice is what the bottom line says as the current book opens
 // where TellPassedOver was asked for; "" where it was not, or nothing was
-// passed over.
+// passed over. With the looks part of readerBookStyles and readerStyles
+// on, a book whose voices share the last spare look says so after what its
+// form passed over.
 func (s *Session) passedOverNotice() string {
 	if !s.tellPassedOver {
 		return ""
 	}
-	return PassedOverNotice(s.book.form)
+	form := s.book.form
+	if s.book.voicesNote != "" && s.conf.BookStyles.Looks() && s.conf.Styles.On() {
+		var over []fbutils.PassedOver
+		if form != nil {
+			over = form.PassedOver
+		}
+		form = &fbutils.Styles{PassedOver: append(slices.Clip(over), fbutils.PassedOver{What: "voices", Why: s.book.voicesNote})}
+	}
+	return PassedOverNotice(form)
 }
 
 // PassedOverNotice says what of a book's styles was passed over: the first

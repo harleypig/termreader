@@ -41,7 +41,7 @@ func formEverywhere(t *testing.T, path string, book *Book) *Book {
 		bare[i].Marks = nil
 	}
 	long := *book
-	long.parsed, long.shownAs = bare, formLooks(form)
+	long.parsed, long.shownAs = bare, formLooks(form, formVoices(bare, form))
 	long.looked = formMarks(bare, form, long.shownAs)
 	return &long
 }

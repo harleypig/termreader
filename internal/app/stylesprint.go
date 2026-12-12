@@ -91,6 +91,12 @@ func WriteStyles(w io.Writer, fileName string) error {
 		}
 	}
 
+	voices := namedVoices(lines)
+	if format == "EPUB" {
+		voices = formVoices(lines, table)
+	}
+	writeVoices(w, voices)
+
 	fmt.Fprint(w, "\nLines:\n")
 	for i := 0; i < len(table.Lines) && i < len(lines); i++ {
 		f := table.Lines[i]
