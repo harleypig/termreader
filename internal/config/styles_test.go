@@ -105,9 +105,13 @@ func TestStylesProblems(t *testing.T) {
 		{"bold : red + blue", `"bold:red+blue": two colours, red and blue`},
 		// a kind:look and a bare word after it stay two parts
 		{"italic:underline cyan", `"cyan" is no kind:look`},
-		// a kind with no look before the next kind:look, joined to it
-		// (#160): the missing look is named, not "bold:yellow" as one
-		{"italic: bold:yellow", `"italic:bold:yellow": the look of italic is missing before bold:yellow`},
+		// a kind where a look was expected (#160): "italic: bold:yellow"
+		// and "italic:bold: yellow" join alike, and bold is a kind and a
+		// look, so the message says what was found, not what is missing
+		{"italic: bold:yellow", `"italic:bold:yellow": a kind, bold, stands where the look of italic was expected; write one look after each kind, as in italic:bold bold:yellow`},
+		{"italic:bold: yellow", `"italic:bold:yellow": a kind, bold, stands where the look of italic was expected`},
+		{"bold:italic:red;", `"bold:italic:red;": a kind, italic, stands where the look of bold was expected`},
+		{"bold:smallcaps:red", `"bold:smallcaps:red": a kind, smallcaps, stands where the look of bold was expected`},
 		{"italic:red:yellow", `"italic:red:yellow": "red:yellow" is none of`},
 	} {
 		if _, problem := parseStyles(tt.value); !strings.HasPrefix(problem, tt.problem) {

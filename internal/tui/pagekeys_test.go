@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // A page key never leaves a row of space at the top of the reader (#220).
@@ -182,15 +183,15 @@ func TestPageDownThenUp(t *testing.T) {
 		long[i] = fmt.Sprintf("Paragraph %02d %s", i+1, strings.Repeat("is long enough to take three rows. ", 6))
 	}
 	for _, tt := range []struct {
-		name       string
-		paragraphs []string
-		exact      bool
+		name  string
+		book  testsupport.Book
+		exact bool
 	}{
-		{"one-row paragraphs", nil, true},
-		{"long paragraphs", long, false},
+		{"one-row paragraphs", longSample(), true},
+		{"long paragraphs", paragraphsBook(long...), false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := openBook(t, bookOptions{paragraphs: tt.paragraphs, conf: "readerPages = one\nreaderParagraphSpace = 1\nreaderMargin = 0\n"})
+			s := openBook(t, bookOptions{book: tt.book, conf: "readerPages = one\nreaderParagraphSpace = 1\nreaderMargin = 0\n"})
 			page := s.display.page()
 			for range 8 {
 				from := s.display.book.top
@@ -227,7 +228,7 @@ func TestPageUpDownSettles(t *testing.T) {
 	for i := range paragraphs {
 		paragraphs[i] = fmt.Sprintf("Paragraph %02d %s", i+1, strings.Repeat("goes on for a while. ", i%3*2))
 	}
-	s := openBook(t, bookOptions{cols: 27, rows: 17, paragraphs: paragraphs,
+	s := openBook(t, bookOptions{cols: 27, rows: 17, book: paragraphsBook(paragraphs...),
 		conf: "readerParagraphSpace = 2\nreaderTopLine = <%{pages}>\n"})
 	counter := func() int {
 		var at, of int

@@ -71,7 +71,7 @@ func readEndMark(report func(string, ...any), value string, old EndMark, fromFil
 	if value == "" {
 		stays := ""
 		if fromFile {
-			stays = fmt.Sprintf(". It stays %q", old.String())
+			stays = fmt.Sprintf(". It stays %q", shortened(old.String()))
 		}
 		report("readerEndMark = %q is empty; use on, off or the text to show%s", value, stays)
 		return old

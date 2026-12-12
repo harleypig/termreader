@@ -60,7 +60,7 @@ func openLooksBook(t *testing.T, conf string) *shown {
 // it (app.Session.ReadsForm).
 func openLooksBookForm(t *testing.T, conf string, form bool) *shown {
 	t.Helper()
-	o := bookOptions{cols: 80, rows: 24, conf: conf, file: "book.epub", fb2: looksEPUB(t, looksCSS, looksHTML)}
+	o := bookOptions{cols: 80, rows: 24, conf: conf, file: "book.epub", data: looksEPUB(t, looksCSS, looksHTML)}
 	s := &shown{t: t}
 	var book *app.Book
 	s.conf, s.session, book = newSession(t, o)

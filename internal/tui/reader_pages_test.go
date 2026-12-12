@@ -212,7 +212,7 @@ func TestTwoPagesClick(t *testing.T) {
 // last row.
 func TestTwoPagesEndOnTheLeftPage(t *testing.T) {
 	// the last line in row 10 of the left page
-	s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, paragraphs: shortParagraphs(11)})
+	s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, book: paragraphsBook(shortParagraphs(11)...)})
 	s.wantPages(0)
 
 	left, right := s.pageText(0), s.pageText(1)
@@ -230,7 +230,7 @@ func TestTwoPagesEndOnTheLeftPage(t *testing.T) {
 	}
 
 	// near the bottom of the left page the marker moves up to its last row
-	s = openBook(t, bookOptions{cols: wideCols, rows: wideRows, paragraphs: shortParagraphs(19)})
+	s = openBook(t, bookOptions{cols: wideCols, rows: wideRows, book: paragraphsBook(shortParagraphs(19)...)})
 	left, right = s.pageText(0), s.pageText(1)
 	if !strings.Contains(left[wideRowsOfText-1], endMarker) || strings.Join(right, "") != "" {
 		t.Errorf("the last line in row 18: left page ends with %q, right page %q; want the marker and nothing", left[wideRowsOfText-1], strings.Join(right, ""))
@@ -252,7 +252,7 @@ func TestTwoPagesResize(t *testing.T) {
 	for range 40 {
 		paragraphs = append(paragraphs, paragraph)
 	}
-	s := openBook(t, bookOptions{cols: 120, rows: wideRows, paragraphs: paragraphs})
+	s := openBook(t, bookOptions{cols: 120, rows: wideRows, book: paragraphsBook(paragraphs...)})
 	s.press("Down", "Down", "Down", "Down", "Down")
 	before := s.text()[0]
 

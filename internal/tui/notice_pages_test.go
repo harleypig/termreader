@@ -89,7 +89,7 @@ func TestTwoPagesNoticeOfADamagedBook(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := openBook(t, bookOptions{
 				cols: noticeCols, rows: noticeRows, conf: tt.conf,
-				cut: true, paragraphs: paragraphsOf(tt.paragraphs),
+				cut: true, book: paragraphsBook(paragraphsOf(tt.paragraphs)...),
 			})
 			if s.display.book.pages != 2 || s.display.book.pageWidth != tt.pageWidth {
 				t.Fatalf("%d pages of %d, want 2 of %d", s.display.book.pages, s.display.book.pageWidth, tt.pageWidth)

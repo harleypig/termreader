@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -282,12 +283,12 @@ func findRow(name string) (settingRow, bool) {
 func checkValue(change Change) (settingRow, string, error) {
 	row, ok := findRow(change.Name)
 	if !ok {
-		return row, "", fmt.Errorf("%q is not a setting of the list", change.Name)
+		return row, "", fmt.Errorf("%q is not a setting of the list", shortened(change.Name))
 	}
 
 	value, ok := row.plain(change.Value)
 	if !ok || !row.readerTakes(value) {
-		return row, "", fmt.Errorf("%s = %q is not a value the list can set", row.name, change.Value)
+		return row, "", fmt.Errorf("%s = %q is not a value the list can set", row.name, shortened(change.Value))
 	}
 	return row, value, nil
 }
@@ -382,6 +383,14 @@ func (conf *Config) WithChanges(changes []Change, saved bool) (*Config, error) {
 	for name, source := range conf.overrides {
 		changed.overrides[name] = source
 	}
+	// Saved, a change is set in the file: Settings goes by this record once
+	// the file cannot be read.
+	if saved {
+		changed.fileSet = maps.Clone(conf.fileSet)
+		if changed.fileSet == nil {
+			changed.fileSet = map[string]bool{}
+		}
+	}
 
 	for _, change := range changes {
 		row, value, err := checkValue(change)
@@ -395,7 +404,9 @@ func (conf *Config) WithChanges(changes []Change, saved bool) (*Config, error) {
 		other, before := changed.linkedValue(row.name)
 		changed.setOption(row.name+"="+value, func(string, ...any) {}, false)
 		delete(changed.overrides, strings.ToLower(row.name))
-		if !saved {
+		if saved {
+			changed.fileSet[row.name] = true
+		} else {
 			changed.overrides[strings.ToLower(row.name)] = SourceThisRun
 		}
 

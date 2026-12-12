@@ -207,9 +207,9 @@ func readStyles(report func(string, ...any), value string, old Styles, fromFile 
 
 	stays := ""
 	if fromFile {
-		stays = fmt.Sprintf(". It stays %q", stylesText(old))
+		stays = fmt.Sprintf(". It stays %q", shortened(stylesText(old)))
 	}
-	report("readerStyles = %q: %s%s", value, problem, stays)
+	report("readerStyles = %q: %s%s", shortened(value), problem, stays)
 	return old
 }
 
@@ -232,22 +232,24 @@ func parseStyles(value string) (Styles, string) {
 	for _, part := range strings.FieldsFunc(joined, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
 		name, words, ok := strings.Cut(part, ":")
 		if !ok {
-			return Styles{}, fmt.Sprintf("%q is no kind:look, as in italic:underline", part)
+			return Styles{}, fmt.Sprintf("%q is no kind:look, as in italic:underline", shortened(part))
 		}
 		kind, ok := styleKindNamed(name)
 		if !ok {
-			return Styles{}, fmt.Sprintf("%q is none of %s", name, nameList(styleNames[:]))
+			return Styles{}, fmt.Sprintf("%q is none of %s", shortened(name), nameList(styleNames[:]))
 		}
-		// "italic: bold:yellow" is joined into this part; the look of the
-		// first kind is what is missing, not a look called "bold:yellow".
+		// "italic: bold:yellow" and "italic:bold: yellow" are both joined
+		// into this part, and bold is a kind and a look: what was meant is
+		// not known, so the message says what was found.
 		if next, _, found := strings.Cut(words, ":"); found {
 			if _, isKind := styleKindNamed(next); isKind {
-				return Styles{}, fmt.Sprintf("%q: the look of %s is missing before %s", part, name, words)
+				return Styles{}, fmt.Sprintf("%q: a kind, %s, stands where the look of %s was expected; "+
+					"write one look after each kind, as in italic:bold bold:yellow", shortened(part), next, name)
 			}
 		}
 		look, problem := parseLook(words)
 		if problem != "" {
-			return Styles{}, fmt.Sprintf("%q: %s", part, problem)
+			return Styles{}, fmt.Sprintf("%q: %s", shortened(part), problem)
 		}
 		styles.looks[kind], styles.given[kind] = look, true
 	}
@@ -298,7 +300,7 @@ func parseLook(value string) (Look, string) {
 		default:
 			name, ok := colourNames[w]
 			if !ok {
-				return Look{}, fmt.Sprintf("%q is none of %s, nor a colour: %s", word, nameList(lookWords), nameList(colourChoices))
+				return Look{}, fmt.Sprintf("%q is none of %s, nor a colour: %s", shortened(word), nameList(lookWords), nameList(colourChoices))
 			}
 			if colour != "" {
 				return Look{}, fmt.Sprintf("two colours, %s and %s", colour, w)

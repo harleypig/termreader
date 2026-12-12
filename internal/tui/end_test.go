@@ -102,7 +102,7 @@ func TestBookThatFitsTheWindowIsCompletedByAKey(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := openBook(t, bookOptions{conf: "useDb=1\n", paragraphs: short})
+			s := openBook(t, bookOptions{conf: "useDb=1\n", book: paragraphsBook(short...)})
 			if got := s.title(); !strings.HasPrefix(got, "[100%] [1/2] ") {
 				t.Errorf("title of a book that fits = %q, want 100%% at line 1", got)
 			}
