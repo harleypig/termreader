@@ -91,7 +91,7 @@ func openBoxBook(t *testing.T, o bookOptions, bodies ...string) *shown {
 	if o.cols == 0 {
 		o.cols, o.rows = 80, 24
 	}
-	o.file, o.fb2 = "book.epub", boxEPUB(t, bodies...)
+	o.file, o.data = "book.epub", boxEPUB(t, bodies...)
 
 	s := &shown{t: t}
 	var book *app.Book

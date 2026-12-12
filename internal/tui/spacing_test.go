@@ -83,7 +83,7 @@ func TestParagraphSpaceOnTheScreen(t *testing.T) {
 	paragraphs := boxParagraphs("Paragraph", 5)
 	for _, space := range []int{0, 1, 2} {
 		t.Run(fmt.Sprint(space), func(t *testing.T) {
-			s := openBook(t, bookOptions{conf: fmt.Sprintf("readerParagraphSpace = %d\nreaderMargin = 0\n", space), paragraphs: paragraphs})
+			s := openBook(t, bookOptions{conf: fmt.Sprintf("readerParagraphSpace = %d\nreaderMargin = 0\n", space), book: paragraphsBook(paragraphs...)})
 			var got []string
 			for _, row := range s.text() {
 				if strings.Contains(row, "Paragraph") || len(got) > 0 && len(got) < 5+4*space {

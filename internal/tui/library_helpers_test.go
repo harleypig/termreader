@@ -38,7 +38,7 @@ func standardLibrary() bookOptions {
 		return out
 	}
 	return bookOptions{
-		first: "Isaac", last: "Asimov", title: "Foundation", paragraphs: paragraphs("Foundation"),
+		book: bookBy("Isaac", "Asimov", "Foundation", paragraphs("Foundation")...),
 		records: []common.BookRecord{
 			{FilePath: "peace.fb2", FirstName: "Leo", LastName: "Tolstoy", Title: "War and Peace", Sequence: "Epics", Genre: "history",
 				Language: "be", LineLast: 6, Added: "2021-05-05T10:00:00Z"},
@@ -52,7 +52,7 @@ func standardLibrary() bookOptions {
 				Language: "ru", LineLast: 16, Added: "2024-01-01T10:00:00Z", Completed: "2019-09-09T10:00:00Z"},
 		},
 		others: []bookOptions{
-			{file: "bleak.fb2", first: "Charles", last: "Dickens", title: "Bleak House", paragraphs: paragraphs("Bleak House")},
+			{file: "bleak.fb2", book: bookBy("Charles", "Dickens", "Bleak House", paragraphs("Bleak House")...)},
 		},
 	}
 }
@@ -75,7 +75,7 @@ const (
 // "Tale 01", "Tale 02", ..., which is also the order of the list; the book
 // of the test is the first.
 func manyBooks(n int) bookOptions {
-	o := bookOptions{first: "Anna", last: "Scribe", title: tale(1), paragraphs: []string{"One."}}
+	o := bookOptions{book: bookBy("Anna", "Scribe", tale(1), "One.")}
 	for i := 1; i <= n; i++ {
 		file := fmt.Sprintf("tale-%02d.fb2", i)
 		if i == 1 {

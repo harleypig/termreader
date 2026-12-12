@@ -203,7 +203,7 @@ func TestEndSpaceRowsByHand(t *testing.T) {
 func TestEndSpaceShortBookDoesNotScroll(t *testing.T) {
 	for _, percent := range endSpaces {
 		for _, size := range endSizes {
-			s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, paragraphs: []string{"One.", "Two."},
+			s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, book: paragraphsBook("One.", "Two."),
 				conf: endConf(size.conf, percent)})
 			for _, key := range []string{"End", "PageDown", "Down", "C-d"} {
 				s.press(key)

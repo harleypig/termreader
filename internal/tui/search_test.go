@@ -176,7 +176,7 @@ func wordBook(t *testing.T, cols int) *shown {
 		}
 		paragraphs = append(paragraphs, strings.Join(words, " "))
 	}
-	return openBook(t, bookOptions{cols: cols, rows: 24, conf: "justify = 1\n", paragraphs: paragraphs})
+	return openBook(t, bookOptions{cols: cols, rows: 24, conf: "justify = 1\n", book: paragraphsBook(paragraphs...)})
 }
 
 // brokenPhrase returns the last word of the row of the book at line and the
@@ -256,7 +256,7 @@ func TestSearchPhraseOverTwoRows(t *testing.T) {
 // would not match), or not at all.
 func TestSearchLetterCase(t *testing.T) {
 	paragraphs := []string{"A first line.", "Die Straße ist lang.", "DIE STRASSE IST BREIT.", "Москва и МОСКВА.", "Ουδείς ΟΥΔΕΊΣ."}
-	s := openBook(t, bookOptions{paragraphs: paragraphs})
+	s := openBook(t, bookOptions{book: paragraphsBook(paragraphs...)})
 	// the book fits the screen, so it does not scroll (#227): the match's
 	// line is the row it is marked in
 	for _, tt := range []struct {
@@ -716,14 +716,12 @@ func TestSearchInASecondBook(t *testing.T) {
 	for _, conf := range []string{"", "readerSearch = regexp\n"} {
 		t.Run(strings.TrimSpace(conf), func(t *testing.T) {
 			o := bookOptions{
-				conf: conf, first: "Isaac", last: "Asimov", title: "Foundation",
-				paragraphs: numbered("Foundation", 60, "needle", 40),
+				conf: conf, book: bookBy("Isaac", "Asimov", "Foundation", numbered("Foundation", 60, "needle", 40)...),
 				records: []common.BookRecord{
 					{FilePath: "book.fb2", FirstName: "Isaac", LastName: "Asimov", Title: "Foundation", Genre: "sf"},
 					{FilePath: "bleak.fb2", FirstName: "Charles", LastName: "Dickens", Title: "Bleak House", Genre: "prose"},
 				},
-				others: []bookOptions{{file: "bleak.fb2", first: "Charles", last: "Dickens", title: "Bleak House",
-					paragraphs: numbered("Bleak", 60, "xx needle", 7, 25)}},
+				others: []bookOptions{{file: "bleak.fb2", book: bookBy("Charles", "Dickens", "Bleak House", numbered("Bleak", 60, "xx needle", 7, 25)...)}},
 			}
 			s := openBook(t, o)
 			s.press("/")
@@ -788,7 +786,7 @@ func TestSearchInASecondBook(t *testing.T) {
 func TestSearchAfterLongerFoldedCharacters(t *testing.T) {
 	filler := strings.Repeat("ßİﬃ word ", 12)
 	paragraphs := []string{"A first line.", filler + "target here " + filler + "second target end."}
-	s := openBook(t, bookOptions{paragraphs: paragraphs})
+	s := openBook(t, bookOptions{book: paragraphsBook(paragraphs...)})
 	// rowOf returns the row of the screen that shows the line with text
 	rowOf := func(text string) int {
 		t.Helper()
@@ -834,7 +832,7 @@ func TestSearchAfterLongerFoldedCharacters(t *testing.T) {
 // one shift left by one cell for each), or marks one cell of a wide one.
 func TestSearchMarksWideCharacters(t *testing.T) {
 	paragraphs := []string{"A first line.", "漢字 target 漢字 word", "שלום target עולם"}
-	s := openBook(t, bookOptions{paragraphs: paragraphs})
+	s := openBook(t, bookOptions{book: paragraphsBook(paragraphs...)})
 	for _, tt := range []struct{ find, marked string }{
 		{"字 t", "字 t"},
 		{"target 漢", "target 漢"},

@@ -676,7 +676,7 @@ func TestSettingsSearchKindAndTheKeptSearch(t *testing.T) {
 		{"save", []string{"Enter"}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			s := openBook(t, bookOptions{conf: settingsConf, paragraphs: paragraphs})
+			s := openBook(t, bookOptions{conf: settingsConf, book: paragraphsBook(paragraphs...)})
 			s.press("/")
 			s.enter("02 (of")
 			s.press("Home")
