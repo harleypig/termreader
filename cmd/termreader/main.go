@@ -62,8 +62,9 @@ its name. Without an argument the last opened book is opened again.
         the lines that have a look. A run of lines of one look is one
         entry ("lines 7-8: block ..."); a line with stretches of another
         look is written in full, each stretch with its look. The reader
-        shows the looks of stretches (readerBookStyles); the rest is not
-        shown yet.
+        shows the looks of stretches, and a paragraph's alignment, side
+        space, first-row indent and space above and below
+        (readerBookStyles); the rest is not shown yet.
   -version
         print which version of termreader this is, and end. The help
         (F1) shows the same line last.

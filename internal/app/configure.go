@@ -50,9 +50,11 @@ func (s *Session) Config() *cf.Config {
 //     nothing is saved.
 //   - readerBookStyles: its boxes part as readerBoxes; where its looks
 //     part changes, the book is formatted again in the same way, with the
-//     marks of its styles or of its tags (looks.go). An EPUB book opened
-//     with the looks part off is read again for its styles when the part
-//     is turned on; the text is the same, so the place holds.
+//     marks of its styles or of its tags (looks.go), and so where its
+//     layout part changes, with each paragraph where its styles ask or
+//     where the reader puts it (place.go). An EPUB book opened with both
+//     parts off is read again for its styles when either is turned on;
+//     the text is the same, so the place holds.
 //   - readerTopLine: the title is made from the session's configuration
 //     whenever it is asked for, so the new one is in Book at once.
 //   - readerSearch: the last search is made again for the new kind, or
@@ -90,10 +92,11 @@ func (s *Session) Configure(conf *cf.Config, width int) Configured {
 
 	pageWidth := s.layout(width)
 	looks := conf.BookStyles.Looks() != old.BookStyles.Looks()
-	if looks && conf.BookStyles.Looks() {
+	laid := conf.BookStyles.Layout() != old.BookStyles.Layout()
+	if looks && conf.BookStyles.Looks() || laid && conf.BookStyles.Layout() {
 		s.readForm()
 	}
-	if s.length > 0 && (pageWidth != s.width || conf.Justify != old.Justify || conf.NoBoxes != old.NoBoxes || looks ||
+	if s.length > 0 && (pageWidth != s.width || conf.Justify != old.Justify || conf.NoBoxes != old.NoBoxes || looks || laid ||
 		conf.ParagraphSpace != old.ParagraphSpace || conf.Margin != old.Margin || conf.Links != old.Links) {
 		if lines, err := s.formatRows(&s.book, pageWidth); err == nil && len(lines) > 0 {
 			s.lines, s.width = lines, pageWidth
