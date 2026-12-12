@@ -26,6 +26,9 @@ var layoutKinds = map[string]bool{
 // certain, and so show fewer lines with the hidden part on.
 var hiddenKinds = map[string]bool{
 	"epub-style-example": true, "epub-hidden": true, "epub-hidden-crafted": false,
+	// its visibility: hidden block; the display: none that a read @supports
+	// undoes and the off-page position stay shown
+	"epub-sheet-hiding": true,
 }
 
 // lineTexts returns, for each line of the book, the characters of it the
