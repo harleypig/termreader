@@ -27,66 +27,60 @@ const (
 	epubLines      = 2*(2+epubParagraphs) - 1
 )
 
-// epubFiles returns the files of a small EPUB 2 book, name and content in
-// turn: a cover page without text, two chapters, and notes outside the
-// reading order.
-func epubFiles() []string {
-	chapter := func(title string) string {
-		var sb strings.Builder
-		sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Not shown</title></head>
-<body>
-<h1>` + title + `</h1>
-`)
+// terminalBook is the book of these tests: an author with a first and a
+// last name, a series and a genre, and two chapters of epubParagraphs
+// paragraphs, one word of each emphasised.
+func terminalBook() testsupport.Book {
+	chapter := func(title string) testsupport.Section {
+		s := testsupport.Section{Title: title}
 		for i := 1; i <= epubParagraphs; i++ {
-			fmt.Fprintf(&sb, "<p>%s, <em>paragraph</em> %d.</p>\n", title, i)
+			s.Paragraphs = append(s.Paragraphs, fmt.Sprintf("%s, %s %d.", title, testsupport.Em("paragraph"), i))
 		}
-		sb.WriteString("</body></html>\n")
-		return sb.String()
+		return s
 	}
-
-	return []string{
-		"mimetype", "application/epub+zip",
-		"META-INF/container.xml", `<?xml version="1.0"?>
-<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
-</container>`,
-		"OEBPS/content.opf", `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
-    <dc:identifier id="id">urn:uuid:00000000-0000-4000-8000-000000000084</dc:identifier>
-    <dc:title>The Terminal EPUB</dc:title>
-    <dc:creator opf:role="aut" opf:file-as="Doe, Jane">Jane Doe</dc:creator>
-    <dc:language>en</dc:language>
-    <dc:subject>Samples</dc:subject>
-    <meta name="calibre:series" content="Terminal Tests"/>
-  </metadata>
-  <manifest>
-    <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>
-    <item id="ch1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
-    <item id="ch2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/>
-    <item id="notes" href="text/notes.xhtml" media-type="application/xhtml+xml"/>
-  </manifest>
-  <spine>
-    <itemref idref="cover"/>
-    <itemref idref="ch1"/>
-    <itemref idref="ch2"/>
-    <itemref idref="notes" linear="no"/>
-  </spine>
-</package>`,
-		"OEBPS/cover.xhtml", `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Cover</title></head>
-<body><div><img src="cover.jpg" alt="Not shown"/></div></body></html>`,
-		"OEBPS/text/ch1.xhtml", chapter("Chapter One"),
-		"OEBPS/text/ch2.xhtml", chapter("Chapter Two"),
-		"OEBPS/text/notes.xhtml", `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Not in the reading order.</p></body></html>`,
+	return testsupport.Book{
+		Title:    "The Terminal EPUB",
+		Authors:  []testsupport.Author{{First: "Jane", Last: "Doe"}},
+		Language: "en",
+		Genre:    "Samples",
+		Sequence: "Terminal Tests",
+		Sections: []testsupport.Section{chapter("Chapter One"), chapter("Chapter Two")},
 	}
 }
 
-// epubWrite writes a zip archive with the given files, name and content in
-// turn, into the directory and returns its path.
-func epubWrite(t *testing.T, dir, name string, files ...string) string {
+// terminalEPUB returns the files of b as an EPUB 2 book with what a bought
+// book has around its text: a cover page with a picture and no text first
+// in the reading order, a document per section in text/, each with the
+// title "Not shown" in its head, and notes outside the reading order
+// (linear="no").
+func terminalEPUB(b testsupport.Book) []testsupport.File {
+	var manifest, spine strings.Builder
+	item := func(id, href, linear string) {
+		fmt.Fprintf(&manifest, `    <item id="%s" href="%s" media-type="application/xhtml+xml"/>`+"\n", id, href)
+		fmt.Fprintf(&spine, `    <itemref idref="%s"%s/>`+"\n", id, linear)
+	}
+
+	item("cover", "cover.xhtml", "")
+	docs := []testsupport.File{testsupport.Text("cover.xhtml", `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Cover</title></head>
+<body><div><img src="cover.jpg" alt="Not shown"/></div></body></html>`)}
+	for i, s := range b.Sections {
+		name := fmt.Sprintf("text/ch%d.xhtml", i+1)
+		item(fmt.Sprintf("ch%d", i+1), name, "")
+		docs = append(docs, testsupport.Text(name, testsupport.XHTML("Not shown", testsupport.SectionXHTML(s))))
+	}
+	item("notes", "text/notes.xhtml", ` linear="no"`)
+	docs = append(docs, testsupport.Text("text/notes.xhtml",
+		`<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Not in the reading order.</p></body></html>`))
+
+	opf := testsupport.PackageFile(testsupport.OPFMetadata(b), manifest.String(), "", spine.String())
+	return testsupport.OEBPSFiles(opf, docs...)
+}
+
+// epubWrite writes a zip archive of files into the directory and returns
+// its path.
+func epubWrite(t *testing.T, dir, name string, files []testsupport.File) string {
 	t.Helper()
-	return testsupport.WriteFile(t, filepath.Join(dir, name), testsupport.Zip(t, files...))
+	return testsupport.WriteFile(t, filepath.Join(dir, name), testsupport.ZipFiles(t, files))
 }
 
 // epubRecord is what a record of the library says about a book.
@@ -116,7 +110,7 @@ func epubOnlyRecord(t *testing.T, s *Session) epubRecord {
 func TestEPUBOpenPageAndQuit(t *testing.T) {
 	dir := t.TempDir()
 	// The name says nothing about the format; this one says the wrong thing.
-	book := epubWrite(t, dir, "terminal.zip", epubFiles()...)
+	book := epubWrite(t, dir, "terminal.zip", terminalEPUB(terminalBook()))
 	s := Start(t, Options{Dir: dir}, book)
 
 	// The title line: percent read, line of total, author and title.
@@ -212,7 +206,7 @@ func TestEPUBOpenPageAndQuit(t *testing.T) {
 // opens it.
 func TestEPUBInTheLibrary(t *testing.T) {
 	dir := t.TempDir()
-	epub := epubWrite(t, dir, "terminal.epub", epubFiles()...)
+	epub := epubWrite(t, dir, "terminal.epub", terminalEPUB(terminalBook()))
 
 	// The EPUB is opened once, so that the library has it.
 	first := Start(t, Options{Dir: dir}, epub)
@@ -280,34 +274,36 @@ func TestEPUBAndOtherFormatsThatCannotBeRead(t *testing.T) {
 		{
 			name: "EPUB with DRM",
 			make: func(t *testing.T, dir string) string {
-				return epubWrite(t, dir, "bought.epub", append(epubFiles(), "META-INF/encryption.xml", encryption)...)
+				return epubWrite(t, dir, "bought.epub", append(terminalEPUB(terminalBook()), testsupport.Text("META-INF/encryption.xml", encryption)))
 			},
 			reason: "the EPUB is protected with DRM and cannot be read",
 		},
 		{
 			name: "EPUB without a package file",
 			make: func(t *testing.T, dir string) string {
-				return epubWrite(t, dir, "hollow.epub", epubFiles()[:4]...)
+				// the mimetype and META-INF/container.xml, which names
+				// the package file that is not there
+				return epubWrite(t, dir, "hollow.epub", terminalEPUB(terminalBook())[:2])
 			},
 			reason: "the EPUB has no package file",
 		},
 		{
 			name: "EPUB without text",
 			make: func(t *testing.T, dir string) string {
-				files := epubFiles()
-				for i := 0; i < len(files); i += 2 {
-					if strings.HasSuffix(files[i], ".xhtml") {
-						files[i+1] = `<html><body><img src="page.png"/></body></html>`
+				files := terminalEPUB(terminalBook())
+				for i, f := range files {
+					if strings.HasSuffix(f.Name, ".xhtml") {
+						files[i] = testsupport.Text(f.Name, `<html><body><img src="page.png"/></body></html>`)
 					}
 				}
-				return epubWrite(t, dir, "pictures.epub", files...)
+				return epubWrite(t, dir, "pictures.epub", files)
 			},
 			reason: "no EPUB text found",
 		},
 		{
 			name: "archive that is neither",
 			make: func(t *testing.T, dir string) string {
-				return epubWrite(t, dir, "papers.zip", "readme.txt", "Nothing to read.\n")
+				return epubWrite(t, dir, "papers.zip", []testsupport.File{testsupport.Text("readme.txt", "Nothing to read.\n")})
 			},
 			reason: "the archive holds no .fb2 file and is not an EPUB book",
 		},

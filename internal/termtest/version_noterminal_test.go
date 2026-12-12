@@ -31,7 +31,7 @@ func TestVersionWithoutATerminalAndInTheHelp(t *testing.T) {
 	}
 
 	line := strings.TrimSuffix(stdout, "\n")
-	r := openReader(t, "reader-long.fb2", readerOptions{Cols: 100, Rows: 30})
+	r := openReader(t, longBook(), readerOptions{Cols: 100, Rows: 30})
 	r.Press("F1", "End")
 	r.waitFor("the help to end with "+line, func(screen []string) bool {
 		for i := len(screen) - 2; i > 0; i-- {
