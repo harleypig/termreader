@@ -201,7 +201,8 @@ func TestSettingsKeepsAnEmptyColumnAtEachSide(t *testing.T) {
 				}
 			}
 			row := s.screen()[s.itemRow(s.display.settings.item)]
-			if want := frameVertical + " " + name[:min(len(name), 10)]; !strings.HasPrefix(row, want) {
+			labels := min(settingsLabelWidth, s.display.settingsListWidth()/2) - 1
+			if want := frameVertical + " " + shownName(name, labels); !strings.HasPrefix(row, want) {
 				t.Errorf("at %dx%d the selected row is %q, want it to begin %q", cols, rows, row, want)
 			}
 		}

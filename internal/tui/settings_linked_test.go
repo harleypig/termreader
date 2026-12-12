@@ -24,8 +24,8 @@ func TestSettingsSaveBookStylesKeepsBoxesInAgreement(t *testing.T) {
 		s.press("s")
 		s.selectSetting("readerBookStyles", "")
 		s.press("Right", "Escape", "Enter")
-		if got, _ := s.settingsFile(); got != c.after {
-			t.Errorf("file after the save\n%q, want\n%q", got, c.after)
+		if got, _ := s.settingsFile(); got != c.after+unspacedLines {
+			t.Errorf("file after the save\n%q, want\n%q", got, c.after+unspacedLines)
 		}
 
 		again, err := cf.InitConfigIn(s.conf.SettingsDir())
@@ -57,7 +57,7 @@ func TestSettingsLinkedRowSaysItFollows(t *testing.T) {
 		{"readerBookStyles", "readerBoxes"},
 		{"readerBoxes", "readerBookStyles"},
 	} {
-		s := openBook(t, bookOptions{})
+		s := openBook(t, bookOptions{noConf: true})
 		s.press("s")
 		s.selectSetting(c.changed, "")
 		s.press("Right", "Escape", "Right", "Enter")
@@ -74,5 +74,48 @@ func TestSettingsLinkedRowSaysItFollows(t *testing.T) {
 		if screen := strings.Join(s.screen(), " "); strings.Contains(screen, "The settings file now says") {
 			t.Errorf("the screen says what a file that is not there says:\n%s", strings.Join(s.screen(), "\n"))
 		}
+	}
+}
+
+// readerBoxes changed after readerBookStyles in the same visit (#190): with
+// readerBookStyles turned off the boxes are off, and Right on readerBoxes
+// turns them on again, the value they were opened with. The change is kept
+// and the program runs with the boxes on; and a change of readerBoxes that
+// a later change of readerBookStyles undoes is dropped, the row following
+// readerBookStyles again.
+//
+// Goes red if a value of readerBoxes equal to the one it was opened with
+// counts as no change though readerBookStyles has changed it since: Right
+// then leaves the row on off, as it did.
+func TestSettingsBoxesAfterBookStylesInOneVisit(t *testing.T) {
+	s := openBook(t, bookOptions{})
+	s.press("s")
+	s.selectSetting("readerBookStyles", "")
+	s.press("Right")
+	s.selectSetting("readerBoxes", "")
+	s.press("Right")
+	row := func(name string) string {
+		return strings.Join(strings.Fields(strings.Trim(s.settingLine(name), frameVertical)), " ")
+	}
+	if got := row("readerBoxes"); got != "readerBoxes on changed here" {
+		t.Errorf("after readerBookStyles off and Right on readerBoxes the row is %q", got)
+	}
+	if s.session.Config().NoBoxes {
+		t.Error("the program runs without the boxes")
+	}
+
+	// readerBoxes on made readerBookStyles the boxes alone; round to off
+	s.selectSetting("readerBookStyles", "")
+	for range 20 {
+		if s.setting("readerBookStyles").Value == "off" {
+			break
+		}
+		s.press("Right")
+	}
+	if got := row("readerBoxes"); got != "readerBoxes off follows readerBookStyles" {
+		t.Errorf("after readerBookStyles changed again the row is %q", got)
+	}
+	if !s.session.Config().NoBoxes {
+		t.Error("the program runs with the boxes")
 	}
 }

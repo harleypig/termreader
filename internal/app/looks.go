@@ -139,6 +139,7 @@ func (b *Book) setForm(form *fbutils.Styles) {
 	b.shownAs = formLooks(form)
 	b.looked = lookedMarks(b.parsed, form, b.shownAs)
 	b.placed = placements(b.parsed, form)
+	b.hidden = hiddenLines(b.parsed, form)
 	b.form = &fbutils.Styles{PassedOver: form.PassedOver}
 }
 
@@ -325,10 +326,10 @@ func (s *Session) TellPassedOver() {
 }
 
 // ReadsForm tells whether an EPUB book is to be read with the normal form
-// of its styles (ReadBookLooks): for the looks or the layout part of
-// readerBookStyles, or for TellPassedOver.
+// of its styles (ReadBookLooks): for the looks, the layout or the hidden
+// part of readerBookStyles, or for TellPassedOver.
 func (s *Session) ReadsForm() bool {
-	return s.conf.BookStyles.Looks() || s.conf.BookStyles.Layout() || s.tellPassedOver
+	return s.conf.BookStyles.Looks() || s.conf.BookStyles.Layout() || s.conf.BookStyles.Hidden() || s.tellPassedOver
 }
 
 // passedOverNotice is what the bottom line says as the current book opens

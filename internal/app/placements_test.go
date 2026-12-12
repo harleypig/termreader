@@ -19,22 +19,40 @@ var layoutKinds = map[string]bool{
 	"epub-style-example": true, "epub-style-cascade": true,
 	"epub-layout-align": true, "epub-layout-sides": true, "epub-layout-indent": true,
 	"epub-layout-space": true, "epub-layout-crafted": true,
+	"epub-layout-rule": true, "epub-layout-kept": true, "epub-layout-break": true, "epub-layout-mixed": true,
+}
+
+// hiddenKinds are the test books whose styles leave a block out for
+// certain, and so show fewer lines with the hidden part on.
+var hiddenKinds = map[string]bool{
+	"epub-style-example": true, "epub-hidden": true, "epub-hidden-crafted": false,
+	// its visibility: hidden block; the display: none that a read @supports
+	// undoes and the off-page position stay shown
+	"epub-sheet-hiding": true,
 }
 
 // lineTexts returns, for each line of the book, the characters of it the
-// rows show, spaces left out, in the order shown, and fails where they are
-// not the line's own: a row that drops, repeats or moves text.
-func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.Row) []string {
+// rows show, spaces and the rules of fbutils.Placement left out, in the
+// order shown, and fails where they are not the line's own: a row that
+// drops, repeats or moves text. A line hidden shows nothing.
+func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.Row, hidden []bool) []string {
 	t.Helper()
 	out := make([]strings.Builder, len(parsed))
 	for _, r := range rows {
 		if !r.Frame.IsRule() {
-			out[r.Line].WriteString(strings.ReplaceAll(r.Text, " ", ""))
+			out[r.Line].WriteString(strings.NewReplacer(" ", "", fbutils.RuleChar, "").Replace(r.Text))
 		}
 	}
 	texts := make([]string, len(parsed))
 	for i := range out {
 		texts[i] = out[i].String()
+		if i < len(hidden) && hidden[i] {
+			if texts[i] != "" {
+				t.Fatalf("%s: hidden line %d shows %q", what, i, texts[i])
+			}
+			texts[i] = strings.ReplaceAll(parsed[i].Text, " ", "")
+			continue
+		}
 		if want := strings.ReplaceAll(parsed[i].Text, " ", ""); texts[i] != want {
 			t.Fatalf("%s: line %d shows %q, want %q", what, i, texts[i], want)
 		}
@@ -43,8 +61,9 @@ func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.
 }
 
 // checkPlacesFound fails where a character of a line is not found by RowOf
-// in a row of that line that begins at or before it.
-func checkPlacesFound(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.Row) {
+// in a row of that line that begins at or before it; one of a hidden line,
+// in a row of a line before it.
+func checkPlacesFound(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.Row, hidden []bool) {
 	t.Helper()
 	for i, l := range parsed {
 		for c, r := range []rune(l.Text) {
@@ -52,6 +71,12 @@ func checkPlacesFound(t *testing.T, what string, parsed []fbutils.Line, rows []f
 				continue
 			}
 			k := fbutils.RowOf(rows, i, c)
+			if i < len(hidden) && hidden[i] {
+				if rows[k].Line >= i && k > 0 {
+					t.Fatalf("%s: character %d of hidden line %d is found at row %d %+v", what, c, i, k, rows[k])
+				}
+				continue
+			}
 			if row := rows[k]; row.Line != i || row.Offset > c || row.Frame.IsRule() {
 				t.Fatalf("%s: character %d of line %d is found at row %d %+v", what, c, i, k, row)
 			}
@@ -92,10 +117,14 @@ func TestLayoutPins(t *testing.T) {
 		if layoutKinds[kind.Name] == (book.placed == nil) {
 			t.Errorf("%s: placements %v, want %v", kind.Name, book.placed != nil, layoutKinds[kind.Name])
 		}
+		if hiddenKinds[kind.Name] == (book.hidden == nil) {
+			t.Errorf("%s: hidden lines %v, want %v", kind.Name, book.hidden != nil, hiddenKinds[kind.Name])
+		}
+		changed := layoutKinds[kind.Name] || hiddenKinds[kind.Name]
 		// every width from the least to 200 is the formatter's test
 		// (TestPlacedRowsKeepText); here a spread of them
 		widths := []int{fbutils.MinWidth, 60}
-		if layoutKinds[kind.Name] {
+		if layoutKinds[kind.Name] || hiddenKinds[kind.Name] {
 			widths = []int{fbutils.MinWidth, 21, 25, 27, 33, 40, 47, 60, 80, 121, 160, 200}
 		}
 		for _, width := range widths {
@@ -104,17 +133,17 @@ func TestLayoutPins(t *testing.T) {
 				what := fmt.Sprintf("%s at %d, justify %v", kind.Name, width, justify)
 				rowsOn, _ := shownBook(t, on, book, width)
 				rowsOff, _ := shownBook(t, off, book, width)
-				if !layoutKinds[kind.Name] && !reflect.DeepEqual(rowsOn, rowsOff) {
-					t.Fatalf("%s: the rows differ with the layout part on", what)
+				if !changed && !reflect.DeepEqual(rowsOn, rowsOff) {
+					t.Fatalf("%s: the rows differ with the layout and hidden parts on", what)
 				}
-				if layoutKinds[kind.Name] && width == 60 && reflect.DeepEqual(rowsOn, rowsOff) {
+				if changed && width == 60 && reflect.DeepEqual(rowsOn, rowsOff) {
 					t.Errorf("%s: its styles change no row", what)
 				}
-				if a, b := lineTexts(t, what+" on", book.parsed, rowsOn), lineTexts(t, what+" off", book.parsed, rowsOff); !reflect.DeepEqual(a, b) {
+				if a, b := lineTexts(t, what+" on", book.parsed, rowsOn, book.hidden), lineTexts(t, what+" off", book.parsed, rowsOff, nil); !reflect.DeepEqual(a, b) {
 					t.Fatalf("%s: the lines show other text on and off", what)
 				}
-				checkPlacesFound(t, what+" on", book.parsed, rowsOn)
-				checkPlacesFound(t, what+" off", book.parsed, rowsOff)
+				checkPlacesFound(t, what+" on", book.parsed, rowsOn, book.hidden)
+				checkPlacesFound(t, what+" off", book.parsed, rowsOff, nil)
 			}
 		}
 	}
@@ -158,7 +187,7 @@ func TestPlacementOf(t *testing.T) {
 		{"space in percent or a keyword", fbutils.Style{Margin: [4]fbutils.Length{l(10, "%"), none, {Unit: "auto", Said: true}, none}}, fbutils.Placement{}, [2]int{}, [2]int{}},
 	} {
 		p, left, right := placementOf(c.style)
-		if p != c.p || [2]int{left.cells, left.percent} != c.left || [2]int{right.cells, right.percent} != c.right {
+		if !reflect.DeepEqual(p, c.p) || [2]int{left.cells, left.percent} != c.left || [2]int{right.cells, right.percent} != c.right {
 			t.Errorf("%s: %+v, left %+v, right %+v; want %+v, %v, %v", c.name, p, left, right, c.p, c.left, c.right)
 		}
 	}

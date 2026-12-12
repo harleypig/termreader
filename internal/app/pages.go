@@ -64,7 +64,8 @@ func (s *Session) layout(width int) int {
 // with marks of the book's tags or, where the looks part of
 // readerBookStyles is on and the book was read with them, of its styles
 // (looks.go), each paragraph where the book's styles ask it to stand where
-// the layout part is on (place.go), with the space between paragraphs and
+// the layout part is on (place.go), without the lines it leaves out where
+// the hidden part is on, with the space between paragraphs and
 // the margin in a box,
 // and with the addresses of its links where readerLinks is on (links.go).
 func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
@@ -76,6 +77,9 @@ func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	}
 	if s.conf.BookStyles.Layout() && book.placed != nil {
 		layout.Place = book.placeOf
+	}
+	if s.conf.BookStyles.Hidden() && book.hidden != nil {
+		layout.Hide = book.hiddenOf
 	}
 	if s.conf.Links {
 		layout.Links = book.linksShown

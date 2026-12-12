@@ -289,9 +289,11 @@ func TestBoxSameLines(t *testing.T) {
 			boxed++
 		}
 	}
-	// the check above reads boxes: five of the books have one, and the
-	// worked example of the normal form of styles (epub-style-example)
-	if boxed != 6 {
-		t.Errorf("%d books have a box, want 6", boxed)
+	// the check above reads boxes: five of the books have one, the
+	// worked example of the normal form of styles (epub-style-example),
+	// and the paragraph boxed among the borders of one side
+	// (epub-layout-rule)
+	if boxed != 7 {
+		t.Errorf("%d books have a box, want 7", boxed)
 	}
 }

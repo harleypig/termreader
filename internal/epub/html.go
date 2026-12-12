@@ -248,6 +248,12 @@ type converter struct {
 	stretchStart, stretchEnd int
 	lastForm                 *elemForm
 	stretchesFull            bool
+	// curBreaks are where the line being collected breaks as the book
+	// writes it, where its lines are kept (fb2text.LineLook.Breaks), and
+	// formBreak tells that the spaces waiting were a line break of such
+	// text
+	curBreaks []int
+	formBreak bool
 	// formMemo is the look of each chain of elements met, and formCtx the
 	// number of the last chain (form.go)
 	formMemo map[formKey]*elemForm
@@ -394,7 +400,8 @@ func tagOf(z *html.Tokenizer, asWritten bool) (string, map[string]string) {
 		switch k := string(key); k {
 		case "class", "epub:type", "hidden", "style", "start", "role":
 			set(k, strings.ToLower(string(val)))
-			if asWritten && (k == "class" || k == "style") {
+			// a class as written is how the boxes and the form match it
+			if k == "class" || asWritten && k == "style" {
 				set("form-"+k, string(val))
 			}
 		case "id", "name":
@@ -568,7 +575,8 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 	}
 	// in the head, which is skipped; an alternate stylesheet is not in force
 	// until the reader of a browser picks it
-	if name == "link" && c.boxes != nil && c.boxes.styles != nil && hasWord(attrs["rel"], "stylesheet") && !hasWord(attrs["rel"], "alternate") {
+	if name == "link" && c.boxes != nil && c.boxes.styles != nil && hasWord(attrs["rel"], "stylesheet") && !hasWord(attrs["rel"], "alternate") &&
+		mediaOK(attrs["media"]) {
 		if sheet := c.boxes.styles(attrs["href"]); sheet != nil {
 			// a stylesheet linked again counts once, at its last link,
 			// which is where the cascade has its rules end up
@@ -842,6 +850,9 @@ func (c *converter) text(s string) {
 		case isSpace(r):
 			if c.hasText {
 				c.spaces = 1
+				if (r == '\n' || r == '\r') && c.form != nil && c.keepsLines() {
+					c.formBreak = true
+				}
 			}
 		case r == noBreakSpace:
 			if c.hasText || c.pre > 0 {
@@ -895,6 +906,9 @@ func (c *converter) put(r rune) {
 	case c.cellSep:
 		c.cur.WriteString(" | ")
 	case c.spaces > 0:
+		if c.formBreak {
+			c.curBreaks = append(c.curBreaks, c.cur.Len())
+		}
 		for ; c.spaces > 0; c.spaces-- {
 			c.cur.WriteByte(' ')
 		}
@@ -903,7 +917,7 @@ func (c *converter) put(r rune) {
 			c.cur.WriteRune(noBreakSpace)
 		}
 	}
-	c.cellSep, c.spaces, c.nbsp = false, 0, 0
+	c.cellSep, c.spaces, c.nbsp, c.formBreak = false, 0, 0, false
 	if formSpaces {
 		c.stretchEnd = c.cur.Len()
 	}
@@ -1063,9 +1077,10 @@ func (c *converter) emit(line fb2text.Line) {
 	if c.form != nil {
 		l := formLine{}
 		if line.Text != "" {
-			l = formLine{style: c.form.look(c.curLine), origins: c.curLineOrigins, stretches: c.lineStretches, text: true}
+			l = formLine{style: c.form.look(c.curLine), origins: c.curLineOrigins, stretches: c.lineStretches,
+				breaks: c.curBreaks, text: true}
 		}
-		c.lineStretches = nil
+		c.lineStretches, c.curBreaks = nil, nil
 		c.lineForm = append(c.lineForm, l)
 	}
 	c.lines = append(c.lines, line)
