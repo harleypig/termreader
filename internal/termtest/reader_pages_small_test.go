@@ -25,7 +25,7 @@ import (
 func TestStartedTooSmallNearTheEndIsNotRead(t *testing.T) {
 	const line = 92
 	lib := newLibrary(t)
-	book := Book(t, lib.Dir, "reader-long.fb2")
+	book := longBookFile(t, lib.Dir)
 	// both layouts have one line a paragraph, so the line numbers above
 	// hold at both widths
 	for _, width := range []int{78, (200 - 2 - app.PageGap) / 2} {
