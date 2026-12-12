@@ -139,7 +139,7 @@ func TestSubtitleAndAuthorMarks(t *testing.T) {
 // The subtitle and the author of an FB2 book are drawn so from what the
 // parser hands on.
 func TestSubtitleAndAuthorOfAnFB2Book(t *testing.T) {
-	_, parsed, err := ParseBook("testdata/english.fb2", true)
+	_, parsed, err := ParseBook(goldenFB2(t, "english"), true)
 	if err != nil {
 		t.Fatal(err)
 	}

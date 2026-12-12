@@ -2,7 +2,6 @@ package fb2text
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -125,7 +124,7 @@ func TestPictureCarriesItsLink(t *testing.T) {
 // The pictures of a book from a file: those of the body, and not the cover
 // in the description, which is not the text of the book.
 func TestPicturesOfABook(t *testing.T) {
-	_, lines, err := ParseBook(filepath.Join("testdata", "inline.fb2"), true)
+	_, lines, err := ParseBook(goldenFB2(t, "inline"), true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1182,6 +1182,11 @@ type Layout struct {
 	// above counts as one row of it. Where a box begins or ends between the
 	// two lines, the rows are outside the box.
 	Place func(line int) (p Placement, ok bool)
+	// Hide, where not nil, tells for a line by its index that the book
+	// leaves it out (#190): the line has no rows and no space around it, and
+	// RowOf finds a place in it at the row before it. The line is not
+	// changed.
+	Hide func(line int) bool
 }
 
 // FormatLayout is FormatRows with the space between paragraphs and the
@@ -1233,6 +1238,9 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 	}
 
 	for ind, line := range parsed {
+		if layout.Hide != nil && layout.Hide(ind) {
+			continue
+		}
 		before, here = here, placeOf(ind)
 		book := 0
 		if ind > 0 && len(formatted) > 0 {

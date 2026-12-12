@@ -228,7 +228,7 @@ func parseStyleSheet(text string) *styleSheet {
 			continue
 		}
 		for _, sel := range strings.Split(prelude, ",") {
-			element, classes, ok := classSelector(strings.ToLower(strings.TrimSpace(sel)))
+			element, classes, ok := classSelector(strings.TrimSpace(sel))
 			if !ok {
 				continue
 			}
@@ -296,7 +296,7 @@ func block(text string) (body, rest string) {
 // classes; ok is false for any other selector.
 func classSelector(sel string) (element string, classes []string, ok bool) {
 	parts := strings.Split(sel, ".")
-	element = parts[0]
+	element = strings.ToLower(parts[0])
 	if element == "*" {
 		element = ""
 	}
@@ -304,7 +304,7 @@ func classSelector(sel string) (element string, classes []string, ok bool) {
 		return "", nil, false
 	}
 	for _, c := range parts[1:] {
-		if !isName(c, false) {
+		if !isName(strings.ToLower(c), false) {
 			return "", nil, false
 		}
 		classes = append(classes, c)
@@ -416,7 +416,8 @@ func (f *boxFinder) isBox(name string, attrs map[string]string, sheets []*styleS
 	if !boxTags[name] {
 		return false
 	}
-	classes := newClassSet(attrs["class"])
+	// a class as written, as CSS matches it
+	classes := newClassSet(attrs["form-class"])
 
 	work := f.work
 	if work == nil {
@@ -462,9 +463,11 @@ func (f *boxFinder) isBox(name string, attrs map[string]string, sheets []*styleS
 	if sides != [4]side{} {
 		return sides == [4]side{sideBorder, sideBorder, sideBorder, sideBorder}
 	}
+	// the classes of a tool, not of a stylesheet: in any letter case, as
+	// WebToEpub writes webToEpub-author-note
 	for _, c := range classes.list {
 		for _, note := range noteClasses {
-			if c == note {
+			if strings.EqualFold(c, note) {
 				return true
 			}
 		}

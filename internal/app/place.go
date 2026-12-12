@@ -20,6 +20,15 @@ import (
 //   - text-indent: the first row's indent, in place of the reader's own,
 //     negative for a hanging one. A percentage is not taken.
 //   - margin and padding above and below: rows of space, the two added.
+//   - a border at the left or the right alone (border-left, as a quotation
+//     often has): a line of characters at that side, fbutils.RuleChar.
+//     Borders on all four sides are a box, the boxes part's.
+//   - page-break-before and break-before, page-break-after and
+//     break-after, asking for a new page: at least a row of space above or
+//     below, never a new screen, so that a place never moves.
+//   - white-space pre, pre-wrap, pre-line and break-spaces: the rows
+//     broken where the book's lines break, and still at the width. Runs of
+//     spaces stay as the text has them, one.
 //
 // Across, an em is 2 cells; down, 1 row. A px is a sixteenth of an em, a
 // pt a twelfth, a pc an em, an in 6 em, a cm 6/2.54 em, a mm and a q a
@@ -86,10 +95,10 @@ func whole(n float64, lo, hi int) int {
 // width where it is a percentage.
 func across(l fbutils.Length) (cells, percent int) {
 	if l.Said && (l.Unit == "%" || l.Unit == "vw") {
-		return 0, whole(l.Num, -100, 100)
+		return 0, whole(l.Num+l.Percent, -100, 100)
 	}
 	em, _ := inEm(l)
-	return whole(em*emCells, math.MinInt16, math.MaxInt16), 0
+	return whole(em*emCells, math.MinInt16, math.MaxInt16), whole(l.Percent, -100, 100)
 }
 
 // down returns a length down in rows.
@@ -127,7 +136,85 @@ func placementOf(s fbutils.Style) (p fbutils.Placement, left, right side) {
 	}
 	p.Above = uint8(min(down(s.Margin[0])+down(s.Padding[0]), fbutils.MaxPlaceSpace))
 	p.Below = uint8(min(down(s.Margin[2])+down(s.Padding[2]), fbutils.MaxPlaceSpace))
+	if newPage(s.BreakBefore) {
+		p.Above = max(p.Above, 1)
+	}
+	if newPage(s.BreakAfter) {
+		p.Below = max(p.Below, 1)
+	}
+	if !(drawn(s.Border[0]) && drawn(s.Border[1]) && drawn(s.Border[2]) && drawn(s.Border[3])) {
+		p.RuleLeft, p.RuleRight = drawn(s.Border[3]), drawn(s.Border[1])
+	}
 	return p, sideOf(s.Margin[3], s.Padding[3]), sideOf(s.Margin[1], s.Padding[1])
+}
+
+// newPage tells whether a break-before or break-after asks for a new page.
+func newPage(word string) bool {
+	switch word {
+	case "page", "always", "left", "right", "recto", "verso":
+		return true
+	}
+	return false
+}
+
+// drawn tells whether a side's border is drawn: it has a style that draws,
+// and no width of 0.
+func drawn(b fbutils.Border) bool {
+	switch b.Style {
+	case "", "none", "hidden":
+		return false
+	}
+	return !(b.Width.Said && b.Width.Num == 0 && b.Width.Unit == "")
+}
+
+// keptLines tells whether a look keeps the book's lines as written.
+func keptLines(s fbutils.Style) bool {
+	switch s.WhiteSpace {
+	case "pre", "pre-wrap", "pre-line", "break-spaces":
+		return true
+	}
+	return false
+}
+
+// hiddenLines returns, by the index of each line of a book, whether the
+// form of its styles leaves it out: a line with text whose look is left
+// out (display: none) or invisible (visibility: hidden or collapse), where
+// no rule the reader does not read could show it (Style.Unsure). nil where
+// none is, and where every line with text would be: a book is never shown
+// empty.
+func hiddenLines(parsed []fbutils.Line, form *fbutils.Styles) []bool {
+	var out []bool
+	shown := false
+	for i := range parsed {
+		if parsed[i].Text == "" {
+			continue
+		}
+		hide := false
+		if i < len(form.Lines) && !form.Lines[i].Tags {
+			if n := form.Lines[i].Style; n > 0 && n < len(form.Table) {
+				s := &form.Table[n]
+				hide = !s.Unsure && (s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse")
+			}
+		}
+		if !hide {
+			shown = true
+			continue
+		}
+		if out == nil {
+			out = make([]bool, len(parsed))
+		}
+		out[i] = true
+	}
+	if !shown {
+		return nil
+	}
+	return out
+}
+
+// hiddenOf tells whether the book leaves the line out, for
+// fbutils.Layout.Hide.
+func (b *Book) hiddenOf(line int) bool {
+	return line < len(b.hidden) && b.hidden[line]
 }
 
 // placements returns where each line of a book stands, by its index, as
@@ -182,7 +269,10 @@ func placements(parsed []fbutils.Line, form *fbutils.Styles) []fbutils.Placement
 		p.Right = int16(min(lk.right.cells-page[1].cells, math.MaxInt16))
 		p.LeftPercent = uint8(min(lk.left.percent-page[0].percent, 100))
 		p.RightPercent = uint8(min(lk.right.percent-page[1].percent, 100))
-		if p == (fbutils.Placement{}) {
+		if keptLines(form.Table[n]) {
+			p.Breaks = form.Lines[i].Breaks
+		}
+		if p.IsZero() {
 			continue
 		}
 		if out == nil {
@@ -197,7 +287,7 @@ func placements(parsed []fbutils.Line, form *fbutils.Styles) []fbutils.Placement
 // fbutils.Layout.Place: ok is false for a line that stands where the
 // reader puts it.
 func (b *Book) placeOf(line int) (fbutils.Placement, bool) {
-	if line < len(b.placed) && b.placed[line] != (fbutils.Placement{}) {
+	if line < len(b.placed) && !b.placed[line].IsZero() {
 		return b.placed[line], true
 	}
 	return fbutils.Placement{}, false

@@ -133,13 +133,14 @@
 ## Take from a book's own styles what the terminal can show: looks, the
 ## look of stretches of text an EPUB book's stylesheet asks for (italic or
 ## upright, bold or not, underline, small capitals and the like); layout,
-## where its paragraphs stand; and boxes, an author's note in a frame. The
-## default, on, takes all three; off takes none, so text has the looks of
-## its tags alone (readerStyles) and the reader's own layout.
+## where its paragraphs stand; hidden, the blocks it leaves out; and boxes,
+## an author's note in a frame. The default, on, takes all four; off takes
+## none, so text has the looks of its tags alone (readerStyles), the
+## reader's own layout, and every block shown.
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks,
-## layout. Small capitals and text the styles put in capitals are drawn in
+## layout, hidden. Small capitals and text the styles put in capitals are drawn in
 ## capitals, text they put in small letters in small letters, and
 ## capitalised words with a capital at the start of each word, all letter
 ## for letter, so the text itself, and a place in it, never change.
@@ -155,10 +156,23 @@
 ##   margin-top, margin-bottom: empty rows above and below it, an em one
 ##     row, at most 3; where the reader puts readerParagraphSpace rows,
 ##     the larger of the two.
+##   border-left or border-right alone: a line of characters at that side
+##     (borders on all four sides are a box, the boxes part's).
+##   page-break-before, break-before and the -after ones: a row of space,
+##     never a new screen.
+##   white-space: pre, pre-wrap, pre-line: rows broken where the book's
+##     lines break, and still at the width.
 ## Space that every paragraph of the book has at a side is the page's, and
-## readerMargin stands in its place. The text never moves: a place in the
-## book, a search and a copy are the same with layout on or off. One more
-## part, hidden, is not built yet and is refused. readerBoxes is another
+## readerMargin stands in its place.
+##
+## What hidden takes: a block with display: none or visibility: hidden is
+## not shown, unless a rule the reader does not read (one inside an
+## at-rule such as @supports, or of a selector it does not read yet) could
+## show it; then it is shown.
+##
+## The text never moves: a place in the book, a search and a copy are the
+## same with layout and hidden on or off; a place in a hidden block opens
+## at the text before it. readerBoxes is another
 ## name for the boxes part; where the file sets both, the later line
 ## counts, and a later line that disagrees is reported.
 #readerBookStyles = looks
