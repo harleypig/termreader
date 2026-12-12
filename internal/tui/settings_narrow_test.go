@@ -72,3 +72,68 @@ func TestSettingsNamesDifferAt27Columns(t *testing.T) {
 		t.Fatalf("only %d names read from the screen: the check reads too little", len(seen))
 	}
 }
+
+// The note of a row is shown whole, or as its first whole words with the
+// cut marked, or not at all; never cut inside a word. Every width from the
+// smallest terminal to one where the notes fit, a note from the file
+// (textColor) and one of a change (justify).
+//
+// Goes red if a note is cut where the column ends, as it was: at 33
+// columns "from the file" showed as a stray "f".
+func TestSettingsNoteNeverCutInAWord(t *testing.T) {
+	read := 0
+	for cols := app.MinTerminalWidth; cols <= 70; cols++ {
+		s := openBook(t, bookOptions{conf: settingsConf, cols: cols, rows: 40})
+		s.press("s")
+		s.selectSetting("justify", "")
+		s.press("Right")
+		for name, note := range map[string]string{"textColor": noteFromFile, "justify": noteChanged} {
+			row := strings.Trim(s.settingLine(name), frameVertical)
+			_, value, _ := s.display.settingRow(s.itemOf(name, ""), s.display.settings.items()[s.itemOf(name, "")])
+			_, after, ok := strings.Cut(row, " "+value+" ")
+			if !ok {
+				t.Fatalf("at %d columns the row of %s does not show %q: %q", cols, name, value, row)
+			}
+			shown := strings.TrimSuffix(strings.TrimSpace(after), changedMark)
+			shown = strings.TrimSpace(shown)
+			read++
+			switch {
+			case shown == "", shown == note:
+			case strings.HasSuffix(shown, cutMark) && strings.HasPrefix(note+" ", strings.TrimSuffix(shown, cutMark)+" "):
+			default:
+				t.Errorf("at %d columns the note of %s is %q, want %q whole, its first words, or nothing", cols, name, shown, note)
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatal("no note read")
+	}
+}
+
+// At 27x17 a row whose note has no room is marked where it was changed
+// here, and the explanation of the selected row says the note (#160).
+//
+// Goes red if a change at the smallest terminal leaves nothing on the row
+// to show it, as it did: the note "changed here" had no column there and
+// was cut away whole.
+func TestSettingsChangeSeenAt27x17(t *testing.T) {
+	s := openBook(t, bookOptions{conf: settingsConf, cols: app.MinTerminalWidth, rows: app.MinTerminalHeight})
+	s.press("s")
+	s.selectSetting("backColor", "")
+	s.press("Right")
+	row := strings.TrimRight(strings.TrimSuffix(s.settingLine("backColor"), frameVertical), " ")
+	if !strings.HasSuffix(row, changedMark) {
+		t.Errorf("the changed row has no mark: %q", row)
+	}
+	if other := strings.TrimRight(strings.TrimSuffix(s.settingLine("useDb"), frameVertical), " "); strings.HasSuffix(other, changedMark) {
+		t.Errorf("a row not changed has the mark: %q", other)
+	}
+	if shown := strings.Join(s.explanationRows(), " "); !strings.HasPrefix(shown, "Changed here.") {
+		t.Errorf("the explanation does not begin with the note:\n%s", strings.Join(s.explanationRows(), "\n"))
+	}
+
+	s.selectSetting("textColor", "")
+	if shown := strings.Join(s.explanationRows(), " "); !strings.HasPrefix(shown, "From the file.") {
+		t.Errorf("the explanation of a row from the file does not begin with its note:\n%s", strings.Join(s.explanationRows(), "\n"))
+	}
+}

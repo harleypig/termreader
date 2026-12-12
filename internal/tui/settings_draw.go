@@ -218,6 +218,12 @@ func (d display) drawSettingsHint(screen *canvas) {
 func (d display) settingsHelp(width int) []string {
 	s, _ := d.settings.selected()
 	var text []string
+	if note := d.settingNote(s); note != "" {
+		if _, whole := d.shownNote(note); !whole && noteUntold(s, note) {
+			// the row has no room for it: said here, for the selected row
+			text = append(text, strings.ToUpper(note[:1])+note[1:]+".")
+		}
+	}
 	if says, ok := d.settings.fileSays[s.Name]; ok && !d.settings.changed(s.Name) {
 		text = append(text, "The settings file now says "+says+"; this reader keeps "+s.Value+" until its next start.")
 	}
@@ -416,10 +422,6 @@ func (d display) settingRow(i int, item settingItem) (label, value, note string)
 	return label, plain(value), plain(note)
 }
 
-// nameCut is the mark of the letters left out of a name too long for its
-// column (shownName).
-const nameCut = "…"
-
 // shownName returns the name of a setting in width cells, cut in the
 // middle where it is longer (#160): the names begin alike (readerBoxes,
 // readerBookStyles), so the end is what tells two rows apart, and it is
@@ -444,20 +446,77 @@ func shownName(name string, width int) string {
 		last := rest[strings.LastIndexFunc(rest, isCapital):]
 		switch {
 		case len(rest)+2 <= width:
-			return name[:width-1-len(rest)] + nameCut + rest
+			return name[:width-1-len(rest)] + cutMark + rest
 		case len(rest)+1 <= width:
-			return nameCut + rest
+			return cutMark + rest
 		case len(last)+2 <= width:
-			return rest[:width-1-len(last)] + nameCut + last
+			return rest[:width-1-len(last)] + cutMark + last
 		}
 	}
-	return nameCut + name[len(name)-(width-1):]
+	return cutMark + name[len(name)-(width-1):]
 }
 
 // isCapital tells whether r begins a word of a setting's name.
 func isCapital(r rune) bool {
 	return r >= 'A' && r <= 'Z'
 }
+
+// settingsColumns returns the widths of the columns of the list: the
+// names, the values, and the notes of where a value comes from, which have
+// what is left.
+func (d display) settingsColumns() (label, value, note int) {
+	list := d.settingsListWidth()
+	label = min(settingsLabelWidth, list/2)
+	value = min(settingsValueWidth, max(list-label, 0))
+	return label, value, list - label - value
+}
+
+// settingNote returns the note of where the value of s comes from, as its
+// row says it whole (settingSource).
+func (d display) settingNote(s cf.Setting) string {
+	return settingSource(s, d.settings.changed(s.Name), d.settings.fileSays[s.Name])
+}
+
+// noteUntold tells whether the explanation of s says nothing of its note
+// by itself: it does say what the file says now, where a value the screen
+// cannot change was set, and what was given with -o (settingsHelp).
+func noteUntold(s cf.Setting, note string) bool {
+	return !strings.HasPrefix(note, noteFileSays) && settingEditable(s) && note != noteCommandLine
+}
+
+// shownNote returns a note as the column of the notes shows it, and whether
+// that is the whole note (#160): all of it where it fits, what the file
+// says in the short form "file: red" where that fits, and otherwise its
+// first words that fit, the cut marked; where not even its first word
+// fits, nothing, rather than a stray letter of it. A note not shown whole
+// is said in the explanation of its row instead (settingsHelp).
+func (d display) shownNote(note string) (string, bool) {
+	_, _, width := d.settingsColumns()
+	if cellsOf(note, d.cells) <= width {
+		return note, true
+	}
+	if says, ok := strings.CutPrefix(note, noteFileSays); ok {
+		if short := noteFileSaysShort + says; cellsOf(short, d.cells) <= width {
+			return short, true
+		}
+	}
+
+	shown := ""
+	words := strings.Fields(note)
+	for n := 1; n < len(words); n++ {
+		head := strings.TrimRight(strings.Join(words[:n], " "), ",;:")
+		if cellsOf(head, d.cells)+len([]rune(cutMark)) > width {
+			break
+		}
+		shown = head + cutMark
+	}
+	return shown, false
+}
+
+// changedMark marks the row of a setting changed here where its note is
+// not shown (shownNote): in the last column of the list, so that what was
+// changed is seen at the narrowest terminal too.
+const changedMark = "*"
 
 // settingsTitle is the title of the window: the name of the screen and
 // nothing else (#231). No count is in it, neither the book's nor one of
@@ -478,8 +537,7 @@ func (d display) drawSettings(screen *canvas) {
 	screen.window(0, y, d.width, height, settingsTitle, frameLines, false)
 
 	list := d.settingsListWidth()
-	labelWidth := min(settingsLabelWidth, list/2)
-	valueWidth := min(settingsValueWidth, max(list-labelWidth, 0))
+	labelWidth, valueWidth, noteWidth := d.settingsColumns()
 	top, rows := d.settingsListArea()
 	items, lines := d.settings.layout()
 	for row := range rows {
@@ -499,13 +557,13 @@ func (d display) drawSettings(screen *canvas) {
 			screen.fill(x, top+row, list, 1, look)
 		}
 		label, value, note := d.settingRow(i, items[i])
-		noteWidth := list - labelWidth - valueWidth
-		if says, ok := strings.CutPrefix(note, noteFileSays); ok && cellsOf(note, d.cells) > noteWidth {
-			note = noteFileSaysShort + says
-		}
+		shown, _ := d.shownNote(note)
 		screen.text(x, top+row, labelWidth-1, shownName(label, labelWidth-1), look)
 		screen.text(x+labelWidth, top+row, valueWidth-1, value, look)
-		screen.text(x+labelWidth+valueWidth, top+row, noteWidth, note, look)
+		screen.text(x+labelWidth+valueWidth, top+row, noteWidth, shown, look)
+		if shown == "" && (note == noteChanged || note == noteChangedNextStart) {
+			screen.text(x+list-1, top+row, 1, changedMark, look)
+		}
 	}
 
 	if d.settingsBeside() {
