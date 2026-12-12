@@ -11,16 +11,17 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden files with the current output")
 
-// The golden files hold everything the package produces for a book: the
-// description, the parsed lines, and the formatted text for several widths
-// with and without justification. They make any change of the output visible.
+// The golden files hold everything the package produces for a book of
+// golden_books_test.go, built when the test runs: the description, the
+// parsed lines, and the formatted text for several widths with and without
+// justification. They make any change of the output visible.
 // No row of a rendering may be wider than its width, measured in cells.
 //
 // To accept a change on purpose: go test ./internal/fb2text -update
 func TestGolden(t *testing.T) {
-	for _, name := range []string{"english", "russian", "inline", "description"} {
+	for _, name := range goldenBookNames() {
 		t.Run(name, func(t *testing.T) {
-			got := goldenOutput(t, filepath.Join("testdata", name+".fb2"))
+			got := goldenOutput(t, goldenFB2(t, name))
 			goldenPath := filepath.Join("testdata", name+".golden")
 
 			if *update {
