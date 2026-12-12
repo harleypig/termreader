@@ -262,11 +262,11 @@ func damagedBookStarter(t *testing.T, missing string, cols, rows int) func(conf 
 		if err := os.WriteFile(filepath.Join(dir, "termreader.conf"), []byte(conf), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		unspaced(t, dir)
 		c, err := cf.InitConfigIn(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		unspaced(c)
 		session := app.NewSession(c)
 		book, err := app.ReadBook(session.ChooseBook(path))
 		if err != nil {

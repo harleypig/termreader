@@ -267,6 +267,18 @@ type valuesBox struct {
 	top, rows int
 	// written are the rows of the written value, the first rows of lines.
 	written []string
+	// bar tells that the last column inside the frame is the scroll bar's,
+	// and no entry's.
+	bar bool
+}
+
+// entriesWidth returns the width of the entries' rows: inside the frame,
+// and before the scroll bar where there is one.
+func (b valuesBox) entriesWidth() int {
+	if b.bar {
+		return b.width - 3
+	}
+	return b.width - 2
 }
 
 // place returns the row of lines and the column in it of entry e.
@@ -284,7 +296,7 @@ func (b valuesBox) place(e int) (row, col int) {
 // a row.
 func (b valuesBox) entryAt(x, y int) (int, bool) {
 	r := b.top + y - b.y - 1
-	if y <= b.y || r >= b.top+b.rows || x <= b.x || x >= b.x+b.width-1 {
+	if y <= b.y || r >= b.top+b.rows || x <= b.x || x > b.x+b.entriesWidth() {
 		return 0, false
 	}
 	line := b.lines[r]
@@ -313,8 +325,20 @@ func (d display) writtenText() string {
 // entry or the name of the setting and no wider than that room, and as high
 // as its rows or the rows inside the frame, scrolled to show the selected
 // entry. The grid has as many columns as the room holds of its widest name
-// and a space at each side, the rows filled as evenly as they can be.
+// and a space at each side, the rows filled as evenly as they can be. A
+// list with more rows than that has a scroll bar in a column of its own
+// inside the right frame, the window one column wider for it where the
+// room holds one more (#160).
 func (d display) valuesLayout() valuesBox {
+	b := d.valuesLaid(false)
+	if b.rows < len(b.lines) {
+		b = d.valuesLaid(true)
+	}
+	return b
+}
+
+// valuesLaid is valuesLayout with a column for the scroll bar or without.
+func (d display) valuesLaid(bar bool) valuesBox {
 	l := d.settings.values
 	room := max(d.width-2-2*frameGap-2, 1)
 
@@ -334,11 +358,16 @@ func (d display) valuesLayout() valuesBox {
 		inner = max(inner, cellsOf(d.writtenText(), d.cells)+2)
 	}
 	inner = min(max(inner, cellsOf(d.valuesTitle(), d.cells)), room)
+	entries := inner
+	if bar {
+		inner = min(inner+1, room)
+		entries = inner - 1
+	}
 	if !l.grid {
-		cell = inner
+		cell = entries
 	}
 
-	b := valuesBox{cell: cell}
+	b := valuesBox{cell: cell, bar: bar}
 	var lines [][]int
 	off := 0
 	if l.written != "" {
@@ -346,7 +375,7 @@ func (d display) valuesLayout() valuesBox {
 		// set kept whole: nothing of it is cut where the room is narrow
 		s, _ := d.settings.selected()
 		units := append(strings.Fields(plain(l.written)), "("+notChangeableWhere(s)+")")
-		b.written = wrapUnits(units, max(inner-2, 1), d.cells)
+		b.written = wrapUnits(units, max(entries-2, 1), d.cells)
 		for range b.written {
 			lines = append(lines, []int{0})
 		}
@@ -368,7 +397,7 @@ func (d display) valuesLayout() valuesBox {
 
 	b.width, b.height = inner+2, b.rows+2
 	b.x, b.y = (d.width-b.width)/2, (d.height-b.height)/2
-	b.left = b.x + 1 + max(inner-cols*cell, 0)/2
+	b.left = b.x + 1 + max(entries-cols*cell, 0)/2
 	return b
 }
 
@@ -394,7 +423,7 @@ func (d display) drawValues(screen *canvas) {
 	screen.fill(b.x, b.y, b.width, b.height, lookTerminal)
 	screen.window(b.x, b.y, b.width, b.height, d.valuesTitle(), frameOnTop, false)
 
-	inner := b.width - 2
+	inner := b.entriesWidth()
 	for row := range b.rows {
 		y := b.y + 1 + row
 		for c, e := range b.lines[b.top+row] {
@@ -427,9 +456,10 @@ func (d display) drawValues(screen *canvas) {
 		}
 	}
 
-	// a list with more rows than it shows has a scroll bar, in the empty
-	// column inside its right frame
-	if b.rows < len(b.lines) {
+	// a list with more rows than it shows has a scroll bar, in a column of
+	// its own inside its right frame: the rows, the selected one's reverse
+	// video and the space at its end, stop before it
+	if b.bar {
 		at, _ := b.place(l.at)
 		screen.scrollBar(b.x+b.width-2, b.y+1, b.rows, true, at, len(b.lines))
 	}
@@ -437,7 +467,7 @@ func (d display) drawValues(screen *canvas) {
 	// a refusal the list covers in the explanation is said in the list's
 	// bottom frame instead
 	if d.settings.notice.text() != "" && !d.noticeClear(b) {
-		screen.text(b.x+1, b.y+b.height-1, inner, d.settings.notice.line(inner, screen.count), lookTerminal)
+		screen.text(b.x+1, b.y+b.height-1, b.width-2, d.settings.notice.line(b.width-2, screen.count), lookTerminal)
 	}
 }
 

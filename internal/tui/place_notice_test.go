@@ -48,11 +48,11 @@ func guessedBook(t *testing.T, changed bool) *shown {
 	}
 
 	s := &shown{t: t}
+	unspaced(t, confDir)
 	conf, err := cf.InitConfigIn(confDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	unspaced(conf)
 	s.conf, s.session = conf, app.NewSession(conf)
 	b, err := app.ReadBook(s.session.ChooseBook(book))
 	if err != nil {

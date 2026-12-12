@@ -307,11 +307,11 @@ func TestEndSpaceKeepsTheLastLineOnTheScreen(t *testing.T) {
 	// line for one outside the book): the book opens at its first line. That
 	// is what a place saved past the last line did by hand before this cut
 	// (#160): Completed, and opened again at 0%.
+	unspaced(t, s.conf.Dir())
 	c, err := cf.InitConfigIn(s.conf.Dir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	unspaced(c)
 	session := app.NewSession(c)
 	book, err := app.ReadBook(session.ChooseBook(s.path))
 	if err != nil {
@@ -616,11 +616,11 @@ func reopen(t *testing.T, s *shown, cols, rows int, conf string) *shown {
 	if err := os.WriteFile(filepath.Join(s.conf.Dir(), "termreader.conf"), []byte(conf), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	unspaced(t, s.conf.Dir())
 	c, err := cf.InitConfigIn(s.conf.Dir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	unspaced(c)
 	session := app.NewSession(c)
 	book, err := app.ReadBook(session.ChooseBook(s.path))
 	if err != nil {
