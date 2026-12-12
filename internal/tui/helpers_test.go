@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,12 +30,9 @@ type bookOptions struct {
 	cols, rows int
 	// conf is the text of the configuration file; none is written if empty.
 	conf string
-	// first, last and title describe the book; Jane Doe's The Long Sample
-	// if empty.
-	first, last, title string
-	// paragraphs is the text of the book. Without any the book has
-	// longBookParagraphs paragraphs of one line each.
-	paragraphs []string
+	// book is the book, written as a UTF-8 FB2 file; longSample if it has
+	// no sections.
+	book testsupport.Book
 	// file is the name of the file of the book in the directory of the
 	// test; book.fb2 if empty.
 	file string
@@ -53,11 +49,11 @@ type bookOptions struct {
 	// not give it a book: it is there, and cannot be opened.
 	gone []string
 	// cut is set for a book whose file ends in the middle of a paragraph
-	// after the paragraphs: a damaged book (issue #117).
+	// after the paragraphs of book: a damaged book (issue #117).
 	cut bool
-	// fb2 is the whole file of the book, in the place of the one made of
-	// the fields above but file (issue #166: books with sections).
-	fb2 []byte
+	// data is the whole file of the book, in the place of the one made of
+	// book (an EPUB, or a book built some other way).
+	data []byte
 }
 
 // endMarker is what the reader shows below the last line of a book with
@@ -97,45 +93,63 @@ type shown struct {
 	waits []time.Duration
 }
 
-// writeBook writes a UTF-8 FB2 book and returns its path.
+// cutAt is where the file of a cut book ends: in the middle of the
+// paragraph after the last one of the book.
+const cutAt = "<p>The file ends in the mid"
+
+// writeBook writes the book of o into dir, called o.file, and returns its
+// path.
 func writeBook(t *testing.T, dir string, o bookOptions) string {
 	t.Helper()
-	if o.title == "" {
-		o.first, o.last, o.title = "Jane", "Doe", "The Long Sample"
-	}
-	if o.paragraphs == nil {
-		for i := 1; i <= longBookParagraphs; i++ {
-			o.paragraphs = append(o.paragraphs, fmt.Sprintf("Paragraph %03d of the long book.", i))
+	data := o.data
+	if data == nil {
+		b := o.book
+		if b.Sections == nil {
+			b = longSample()
+		}
+		if o.cut {
+			last := &b.Sections[len(b.Sections)-1]
+			last.Paragraphs = append(slices.Clip(last.Paragraphs), "The file ends in the middle.")
+		}
+		data = testsupport.FB2(t, b)
+		if o.cut {
+			data = testsupport.CutAfter(t, data, cutAt)
 		}
 	}
-
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	b.WriteString(`<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">` + "\n")
-	fmt.Fprintf(&b, "<description><title-info><genre>prose</genre><author><first-name>%s</first-name><last-name>%s</last-name></author><book-title>%s</book-title><lang>en</lang></title-info></description>\n",
-		html.EscapeString(o.first), html.EscapeString(o.last), html.EscapeString(o.title))
-	b.WriteString("<body><section>\n")
-	for _, p := range o.paragraphs {
-		fmt.Fprintf(&b, "<p>%s</p>\n", html.EscapeString(p))
-	}
-	if o.cut {
-		b.WriteString("<p>The file ends in the mid")
-	} else {
-		b.WriteString("</section></body></FictionBook>\n")
-	}
-
 	if o.file == "" {
 		o.file = "book.fb2"
 	}
-	data := []byte(b.String())
-	if o.fb2 != nil {
-		data = o.fb2
+	return testsupport.WriteFile(t, filepath.Join(dir, o.file), data)
+}
+
+// bookBy is a book by one author, of the paragraphs in one section with no
+// title, which begins the book: no empty line is shown for it. An author
+// with neither name is none: the book names no author.
+func bookBy(first, last, title string, paragraphs ...string) testsupport.Book {
+	var authors []testsupport.Author
+	if first != "" || last != "" {
+		authors = []testsupport.Author{{First: first, Last: last}}
 	}
-	path := filepath.Join(dir, o.file)
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatal(err)
+	return testsupport.Book{
+		Title: title, Authors: authors, Genre: "prose", Language: "en",
+		Sections: []testsupport.Section{{Paragraphs: paragraphs}},
 	}
-	return path
+}
+
+// paragraphsBook is Jane Doe's The Long Sample with these paragraphs: a
+// test that is about the text and not about the description.
+func paragraphsBook(paragraphs ...string) testsupport.Book {
+	return bookBy("Jane", "Doe", "The Long Sample", paragraphs...)
+}
+
+// longSample is the book of a test that gives none: Jane Doe's The Long
+// Sample, longBookParagraphs paragraphs "Paragraph NNN of the long book.".
+func longSample() testsupport.Book {
+	paragraphs := make([]string, longBookParagraphs)
+	for i := range paragraphs {
+		paragraphs[i] = fmt.Sprintf("Paragraph %03d of the long book.", i+1)
+	}
+	return paragraphsBook(paragraphs...)
 }
 
 // writeRecords writes the records of a library into the directory of the

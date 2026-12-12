@@ -17,18 +17,16 @@ import (
 // right end, as the default line is: the last part gives way first.
 func TestTopLineCutToTheWindow(t *testing.T) {
 	s := openBook(t, bookOptions{
-		cols: 30, rows: 17, first: "Ann", last: "Bee", title: "A Title Long Enough",
-		paragraphs: []string{"One.", "Two."},
-		conf:       "readerTopLine = %{title} | %{percent}%% | %{author}\n",
+		cols: 30, rows: 17, book: bookBy("Ann", "Bee", "A Title Long Enough", "One.", "Two."),
+		conf: "readerTopLine = %{title} | %{percent}%% | %{author}\n",
 	})
 	if got, want := s.screen()[0], "╔A Title Long Enough | 100...╗"; got != want {
 		t.Errorf("the top line is %q, want %q", got, want)
 	}
 
 	s = openBook(t, bookOptions{
-		cols: 30, rows: 17, first: "Ann", last: "Bee", title: "A Title Long Enough",
-		paragraphs: []string{"One.", "Two."},
-		conf:       "readerTopLine = pages percent author title\n",
+		cols: 30, rows: 17, book: bookBy("Ann", "Bee", "A Title Long Enough", "One.", "Two."),
+		conf: "readerTopLine = pages percent author title\n",
 	})
 	if got, want := s.screen()[0], "╔[1/1] [100%] A.Bee - A Ti...╗"; got != want {
 		t.Errorf("the top line is %q, want %q", got, want)
@@ -84,7 +82,7 @@ func bookOfLines(t *testing.T, lines, rows int, conf string) *shown {
 	for i := range paragraphs {
 		paragraphs[i] = fmt.Sprintf("Line %03d.", i+1)
 	}
-	s := openBook(t, bookOptions{cols: 80, rows: rows, conf: conf, paragraphs: paragraphs})
+	s := openBook(t, bookOptions{cols: 80, rows: rows, conf: conf, book: paragraphsBook(paragraphs...)})
 	if len(s.lines) != lines {
 		t.Fatalf("the book has %d lines, want %d", len(s.lines), lines)
 	}
@@ -195,9 +193,8 @@ func TestTopLinePageCounterAfterResize(t *testing.T) {
 // — agent-authored
 func TestTopLineCutAtWideCharacters(t *testing.T) {
 	s := openBook(t, bookOptions{
-		cols: 30, rows: 17, title: strings.Repeat("書", 20),
-		paragraphs: []string{"One.", "Two."},
-		conf:       "readerTopLine = ab%{title}\n",
+		cols: 30, rows: 17, book: bookBy("", "", strings.Repeat("書", 20), "One.", "Two."),
+		conf: "readerTopLine = ab%{title}\n",
 	})
 	top := s.screen()[0]
 	if want := "╔ab" + strings.Repeat("書", 11) + "...═╗"; top != want {

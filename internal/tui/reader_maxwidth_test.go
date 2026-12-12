@@ -21,7 +21,7 @@ func capBook(t *testing.T, cols int, conf string) *shown {
 	for range 40 {
 		paragraphs = append(paragraphs, paragraph)
 	}
-	return openBook(t, bookOptions{cols: cols, rows: wideRows, conf: "justify = 1\n" + conf, paragraphs: paragraphs})
+	return openBook(t, bookOptions{cols: cols, rows: wideRows, conf: "justify = 1\n" + conf, book: paragraphsBook(paragraphs...)})
 }
 
 // textColumns returns the first and the last column of the text, from 0,
@@ -299,7 +299,7 @@ func TestMaxWidthResizeKeepsTheTextUneven(t *testing.T) {
 		{"", 70},
 		{"", 100},
 	} {
-		s := openBook(t, bookOptions{cols: 200, rows: wideRows, conf: tt.conf + "readerMaxWidth = 80\n", paragraphs: paragraphs})
+		s := openBook(t, bookOptions{cols: 200, rows: wideRows, conf: tt.conf + "readerMaxWidth = 80\n", book: paragraphsBook(paragraphs...)})
 		// a row inside a paragraph, past the first few rows of the book
 		s.press("Down", "Down", "Down", "Down", "Down", "Down", "Down")
 		for range 40 {
@@ -372,7 +372,7 @@ func TestMaxWidthBoundaries(t *testing.T) {
 		{55, 24, "readerPages = two\nreaderMaxWidth = 20\n", 1, 20, 16, 35},
 	}
 	for _, tt := range tests {
-		s := openBook(t, bookOptions{cols: tt.cols, rows: tt.rows, conf: "justify = 1\n" + tt.conf, paragraphs: paragraphs})
+		s := openBook(t, bookOptions{cols: tt.cols, rows: tt.rows, conf: "justify = 1\n" + tt.conf, book: paragraphsBook(paragraphs...)})
 		if s.display.book.pages != tt.pages || s.display.book.pageWidth != tt.width {
 			t.Errorf("%dx%d %q: %d pages of %d, want %d of %d", tt.cols, tt.rows, tt.conf, s.display.book.pages, s.display.book.pageWidth, tt.pages, tt.width)
 			continue
@@ -437,7 +437,7 @@ func TestMaxWidthTooSmall(t *testing.T) {
 //
 // — agent-authored
 func TestMaxWidthEndOnTheLeftPage(t *testing.T) {
-	s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, conf: "readerMaxWidth = 80\n", paragraphs: shortParagraphs(11)})
+	s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, conf: "readerMaxWidth = 80\n", book: paragraphsBook(shortParagraphs(11)...)})
 	marker := 10 + endMarkerGap + 1
 	want := strings.Repeat(" ", 17+(80-len(endMarker))/2) + endMarker
 	if got := strings.TrimRight(s.text()[marker], " "); got != want {

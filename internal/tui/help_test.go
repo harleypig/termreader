@@ -742,7 +742,7 @@ func TestReaderEndShowsTheLastPage(t *testing.T) {
 	s.press("PageDown", "End")
 	s.wantAt(last)
 
-	short := openBook(t, bookOptions{paragraphs: []string{"One.", "Two."}})
+	short := openBook(t, bookOptions{book: paragraphsBook("One.", "Two.")})
 	short.press("End")
 	short.wantAt(0)
 }

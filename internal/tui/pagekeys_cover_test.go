@@ -57,7 +57,7 @@ func TestPageKeysShowEveryRow(t *testing.T) {
 				name := fmt.Sprintf("%dx%d %s pages, space %d, %s", size.cols, size.rows, size.pages, space, k.name)
 				walked++
 				t.Run(name, func(t *testing.T) {
-					s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, paragraphs: paragraphs,
+					s := openBook(t, bookOptions{cols: size.cols, rows: size.rows, book: paragraphsBook(paragraphs...),
 						conf: fmt.Sprintf("readerParagraphSpace = %d\nreaderPages = %s\n", space, size.pages)})
 					walkShowsEveryRow(t, s, k.down, k.move)
 				})

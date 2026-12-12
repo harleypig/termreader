@@ -28,7 +28,7 @@ const (
 // of a word (the continuation rows begin "Zabc" and "Yz"); a row taken to
 // go on with a word after a hyphen too ("yzabcdefg").
 func TestCapitalizeWordBrokenAcrossRows(t *testing.T) {
-	o := bookOptions{cols: 27, rows: 17, file: "book.epub", fb2: looksEPUB(t, capitalizeCSS, capitalizeHTML)}
+	o := bookOptions{cols: 27, rows: 17, file: "book.epub", data: looksEPUB(t, capitalizeCSS, capitalizeHTML)}
 	s := &shown{t: t}
 	var book *app.Book
 	s.conf, s.session, book = newSession(t, o)

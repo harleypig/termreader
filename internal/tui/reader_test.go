@@ -456,7 +456,7 @@ func TestReaderResize(t *testing.T) {
 	for i := range 100 {
 		paragraphs = append(paragraphs, fmt.Sprintf("%d. %s", i+1, paragraph))
 	}
-	s := openBook(t, bookOptions{paragraphs: paragraphs, conf: "readerPages = one\n"})
+	s := openBook(t, bookOptions{book: paragraphsBook(paragraphs...), conf: "readerPages = one\n"})
 	s.press("Down", "Down", "Down", "Down")
 	s.checkFrame(80, 24)
 	before := s.text()
@@ -523,7 +523,7 @@ func TestReaderResize(t *testing.T) {
 // the text is formatted for the width it has then (#13).
 func TestReaderStartedTooSmallIsFormattedWhenEnlarged(t *testing.T) {
 	paragraph := "The quick brown fox jumps over the lazy dog, and then keeps running through the forest until the paragraph is long enough to need wrapping at any sensible terminal width."
-	s := openBook(t, bookOptions{cols: 20, rows: 10, paragraphs: []string{paragraph, paragraph}})
+	s := openBook(t, bookOptions{cols: 20, rows: 10, book: paragraphsBook(paragraph, paragraph)})
 	if len(s.lines) == 0 || s.display.book.lines != len(s.lines) {
 		t.Fatalf("started with %d lines, the reader has %d", len(s.lines), s.display.book.lines)
 	}

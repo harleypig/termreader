@@ -72,7 +72,7 @@ func TestTwoPagesMarkerNearTheBottomOfTheLeftPage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%d rows left", tt.rowsLeft), func(t *testing.T) {
 			lastRow := last - tt.rowsLeft
-			s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, paragraphs: shortParagraphs(lastRow + 1)})
+			s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, book: paragraphsBook(shortParagraphs(lastRow + 1)...)})
 			s.wantPages(0)
 
 			if got, want := s.pageText(0)[lastRow], strings.TrimRight(s.session.BookLine(lastRow), " "); got != want {
@@ -120,7 +120,7 @@ func TestTwoPagesShortBooks(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, paragraphs: shortParagraphs(tt.lines)})
+			s := openBook(t, bookOptions{cols: wideCols, rows: wideRows, book: paragraphsBook(shortParagraphs(tt.lines)...)})
 			if s.display.book.lines != tt.lines {
 				t.Fatalf("the book has %d lines, want %d", s.display.book.lines, tt.lines)
 			}
@@ -166,7 +166,7 @@ func TestTwoPagesOddWidth(t *testing.T) {
 	for range 40 {
 		paragraphs = append(paragraphs, paragraph)
 	}
-	s := openBook(t, bookOptions{cols: cols, rows: wideRows, conf: "justify = 1\n", paragraphs: paragraphs})
+	s := openBook(t, bookOptions{cols: cols, rows: wideRows, conf: "justify = 1\n", book: paragraphsBook(paragraphs...)})
 	if s.display.book.pages != 2 || s.display.book.pageWidth != 97 {
 		t.Fatalf("at %d columns: %d pages of %d, want 2 of 97", cols, s.display.book.pages, s.display.book.pageWidth)
 	}
