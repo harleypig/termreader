@@ -24,8 +24,8 @@ func TestSettingsSaveBookStylesKeepsBoxesInAgreement(t *testing.T) {
 		s.press("s")
 		s.selectSetting("readerBookStyles", "")
 		s.press("Right", "Escape", "Enter")
-		if got, _ := s.settingsFile(); got != c.after {
-			t.Errorf("file after the save\n%q, want\n%q", got, c.after)
+		if got, _ := s.settingsFile(); got != c.after+unspacedLines {
+			t.Errorf("file after the save\n%q, want\n%q", got, c.after+unspacedLines)
 		}
 
 		again, err := cf.InitConfigIn(s.conf.SettingsDir())
@@ -57,7 +57,7 @@ func TestSettingsLinkedRowSaysItFollows(t *testing.T) {
 		{"readerBookStyles", "readerBoxes"},
 		{"readerBoxes", "readerBookStyles"},
 	} {
-		s := openBook(t, bookOptions{})
+		s := openBook(t, bookOptions{noConf: true})
 		s.press("s")
 		s.selectSetting(c.changed, "")
 		s.press("Right", "Escape", "Right", "Enter")

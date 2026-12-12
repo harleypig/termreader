@@ -277,3 +277,24 @@ func TestSettingsOwnTextChangedInTheFile(t *testing.T) {
 		t.Errorf("row %q, want %q", row, want)
 	}
 }
+
+// The settings the tests pin, readerParagraphSpace and readerMargin at 0,
+// are written into the settings file by the helpers that open a book
+// (unspaced), so the screen says what is true of them: from the file, with
+// a file of the test's own and with none (#160).
+//
+// Goes red if a helper sets them in memory only, as unspaced did: the
+// screen then took the file to say the default, and both rows said "the
+// file now says 1".
+func TestSettingsPinnedSpacingIsFromTheFile(t *testing.T) {
+	for _, conf := range []string{settingsConf, ""} {
+		s := openBook(t, bookOptions{conf: conf, cols: 100, rows: 40})
+		s.press("s")
+		for _, name := range []string{"readerParagraphSpace", "readerMargin"} {
+			row := strings.Join(strings.Fields(strings.Trim(s.settingLine(name), frameVertical)), " ")
+			if want := name + " 0 from the file"; row != want {
+				t.Errorf("with the file %q the row is %q, want %q", conf, row, want)
+			}
+		}
+	}
+}
