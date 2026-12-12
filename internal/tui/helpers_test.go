@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,8 +29,13 @@ import (
 type bookOptions struct {
 	// cols and rows are the size of the terminal; 80x24 if zero.
 	cols, rows int
-	// conf is the text of the configuration file; none is written if empty.
+	// conf is the text of the configuration file, to which unspaced adds
+	// its lines; with neither, none is written.
 	conf string
+	// noConf is set for a test of what the program does without a settings
+	// file: none is written, not even the lines of unspaced, and the reader
+	// has readerParagraphSpace and readerMargin at their defaults.
+	noConf bool
 	// book is the book, written as a UTF-8 FB2 file; longSample if it has
 	// no sections.
 	book testsupport.Book
@@ -214,11 +220,13 @@ func newSession(t *testing.T, o bookOptions) (conf *cf.Config, session *app.Sess
 		writeBook(t, dir, other)
 	}
 
+	if !o.noConf {
+		unspaced(t, confDir)
+	}
 	conf, err := cf.InitConfigIn(confDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	unspaced(conf)
 	path := writeBook(t, dir, o)
 	// The records above have no stamp of their book's file, as those of
 	// v0.8.0 had, so a book file newer than its record is one that has
@@ -251,20 +259,44 @@ func newSession(t *testing.T, o bookOptions) (conf *cf.Config, session *app.Sess
 	return conf, session, book
 }
 
-// unspaced sets readerParagraphSpace and readerMargin to 0, the look of the
-// reader before they were known (#187), where the settings file does not
-// set them: the tests that pin a screen pin it for that look.
-func unspaced(conf *cf.Config) {
+// unspacedLines are the lines unspaced adds to a file that sets neither.
+const unspacedLines = "readerParagraphSpace = 0\nreaderMargin = 0\n"
+
+// unspaced adds "readerParagraphSpace = 0" and "readerMargin = 0" to the
+// end of the settings file in confDir, each where the file does not set
+// it, and makes the file where there is none: the look of the reader
+// before they were known (#187), which the tests that pin a screen pin it
+// for. Written, not set in memory, so that the settings screen says what
+// is true of them, "from the file" (#160); set in memory only, the screen
+// took the file to say otherwise, "the file now says 1".
+//
+// A file the test wrote as settingsConf reads settingsConf+unspacedLines.
+func unspaced(t *testing.T, confDir string) {
+	t.Helper()
+	conf, err := cf.InitConfigIn(confDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := ""
 	for _, s := range conf.Settings() {
-		if s.Source != cf.SourceDefault {
-			continue
+		if (s.Name == "readerParagraphSpace" || s.Name == "readerMargin") && s.Source == cf.SourceDefault {
+			add += s.Name + " = 0\n"
 		}
-		switch s.Name {
-		case "readerParagraphSpace":
-			conf.ParagraphSpace = 0
-		case "readerMargin":
-			conf.Margin = 0
-		}
+	}
+	if add == "" {
+		return
+	}
+
+	path := conf.SettingsFile()
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
+		add = "\n" + add
+	}
+	if err := os.WriteFile(path, append(data, add...), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 
