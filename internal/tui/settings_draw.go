@@ -347,16 +347,18 @@ func (d display) settingsListRows() int {
 // otherwise (settingsView.fileSays), empty for nothing.
 func settingSource(s cf.Setting, changed bool, fileValue string) string {
 	switch {
-	// A line at the top in another order than the screen's is plain to the
-	// reader, but the screen leaves it alone as it does a pattern.
-	case !settingEditable(s):
-		return notChangeableWhere(s)
 	case changed && s.NextStart:
 		return noteChangedNextStart
 	case changed:
 		return noteChanged
+	// before the form the screen cannot change: a text of one's own the
+	// file has changed to another is a change all the same (#160)
 	case fileValue != "":
 		return noteFileSays + fileValue
+	// A line at the top in another order than the screen's is plain to the
+	// reader, but the screen leaves it alone as it does a pattern.
+	case !settingEditable(s):
+		return notChangeableWhere(s)
 	}
 
 	switch s.Source {

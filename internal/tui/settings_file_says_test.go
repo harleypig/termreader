@@ -257,3 +257,23 @@ func TestSettingsFileSaysInANarrowTerminal(t *testing.T) {
 		t.Errorf("the row says what the file says from %d columns, want 48 at most", shortFrom)
 	}
 }
+
+// A text of one's own that the file has changed to another text of one's
+// own is told on the row as any other change of the file (#160): the screen
+// cannot change such a value, and the row said only "set in the file",
+// which was true of both texts, so only the explanation told the change.
+//
+// Goes red if settingSource asks whether the screen can change the value
+// before whether the file says another: seen as "The first end set in the
+// file" with the file saying "Another end".
+func TestSettingsOwnTextChangedInTheFile(t *testing.T) {
+	s := openBook(t, bookOptions{conf: "readerEndMark = The first end\n", cols: 100, rows: 40})
+	if err := os.WriteFile(s.conf.SettingsFile(), []byte("readerEndMark = Another end\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.press("s")
+	row := strings.Join(strings.Fields(strings.Trim(s.settingLine("readerEndMark"), frameVertical)), " ")
+	if want := "readerEndMark The first end the file now says Another end"; row != want {
+		t.Errorf("row %q, want %q", row, want)
+	}
+}
