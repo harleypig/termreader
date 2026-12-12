@@ -143,6 +143,51 @@ func TestSettingsSourceWhenTheFileCannotBeRead(t *testing.T) {
 	}
 }
 
+// A value saved from the settings screen in this run keeps the file as its
+// source once the file cannot be read (#160), as a value read at start
+// does: the save wrote it there. A value kept for this run only does not.
+//
+// Goes red if WithChanges with saved leaves the record of what the file
+// sets (fileSet) as the start made it, so the saved value shows as this
+// run's or the default; or if a value not saved is recorded as the file's.
+func TestSettingsSourceOfASaveWhenTheFileCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, "# nothing set\n")
+	conf := mustInitConfigIn(t, dir)
+
+	changes := []Change{{"justify", "on"}}
+	if _, _, err := conf.SaveSettings(changes); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := conf.WithChanges(changes, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thisRun, err := saved.WithChanges([]Change{{"readerPages", "one"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(dir, common.CONFIGFILE)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Source{}
+	for _, s := range thisRun.Settings() {
+		got[s.Name] = s.Source
+	}
+	if got["justify"] != SourceFile || got["readerPages"] != SourceThisRun {
+		t.Errorf("unreadable: justify %v, readerPages %v; want the file (%v), this run (%v)",
+			got["justify"], got["readerPages"], SourceFile, SourceThisRun)
+	}
+	if conf.fileSet["justify"] {
+		t.Error("WithChanges changed the record of the configuration it was called on")
+	}
+}
+
 // A save reads no file larger than maxSettingsFile (#160): it holds the
 // file whole and its new text beside it, 2.1 GB for a file with a line of
 // 1 GiB. The refusal says why and leaves the file as it was; a file of
