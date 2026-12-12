@@ -807,18 +807,21 @@ func unlistedText(n int) string {
 	return fmt.Sprintf("%d more problems are not listed", n)
 }
 
-// maxQuoted is the most characters of a line a message quotes.
+// maxQuoted is the most columns of a terminal a message quotes of a line.
 const maxQuoted = 60
 
-// shortened returns s cut to its first maxQuoted characters, with "…" after
+// shortened returns s cut to the characters, as the terminal draws them
+// (fb2text.TerminalCells), that fit in maxQuoted columns, with "…" after
 // them where it was cut: a line can be 64 KiB long (maxSettingsLine).
 func shortened(s string) string {
-	n := 0
-	for i := range s {
-		if n == maxQuoted {
+	cells := 0
+	for i := 0; i < len(s); {
+		size, w := fb2text.TerminalCells(s[i:])
+		if cells+w > maxQuoted {
 			return s[:i] + "…"
 		}
-		n++
+		cells += w
+		i += size
 	}
 	return s
 }
