@@ -64,7 +64,7 @@ const (
 	settingsLabelWidth = 21
 	settingsValueWidth = 14
 	// settingsListMin is the fewest rows the list keeps when the help is
-	// long.
+	// long, where half the rows inside the frame are fewer.
 	settingsListMin = 3
 	// settingsExplainMin is the fewest columns of explanation that are worth
 	// putting beside the list rather than under it (#231).
@@ -318,7 +318,10 @@ func (d display) settingsListWidth() int {
 
 // settingsListArea returns the first row of the list on the screen and the
 // number of its rows: every row inside the frame where the explanation
-// stands beside the list, and those the explanation under it leaves.
+// stands beside the list, and those the explanation under it leaves. The
+// list keeps half the rows at least, so that a page of it is more than a
+// row or two at 27x17 (#160); a longer explanation is cut there, and ends
+// in the three dots.
 func (d display) settingsListArea() (top, rows int) {
 	y, height := d.settingsWindow()
 	inner := height - 2
@@ -326,7 +329,8 @@ func (d display) settingsListArea() (top, rows int) {
 		return y + 1, inner
 	}
 	_, width := d.buffered()
-	help := min(len(d.settingsHelp(width)), max(inner-min(len(d.settings.lines()), settingsListMin), 0))
+	keep := min(len(d.settings.lines()), max(settingsListMin, (inner+1)/2))
+	help := min(len(d.settingsHelp(width)), max(inner-keep, 0))
 	return y + 1, inner - help
 }
 

@@ -137,3 +137,33 @@ func TestSettingsChangeSeenAt27x17(t *testing.T) {
 		t.Errorf("the explanation of a row from the file does not begin with its note:\n%s", strings.Join(s.explanationRows(), "\n"))
 	}
 }
+
+// At 27x17 the list keeps half the rows inside the frame whatever setting
+// is selected, so that Page Down moves by several settings; the
+// explanation under it is cut to the rest, and ends in the dots.
+//
+// Goes red if a long explanation takes all but the three rows the list
+// kept at least, as it did: a page was two rows for most settings, and
+// Page Down often moved one setting.
+func TestSettingsPageAt27x17(t *testing.T) {
+	s := openBook(t, bookOptions{conf: settingsConf, cols: app.MinTerminalWidth, rows: app.MinTerminalHeight})
+	s.press("s")
+	half := (app.MinTerminalHeight - 2 + 1) / 2
+	for i := range s.display.settings.items() {
+		s.display = s.display.settingSelected(i)
+		if rows := s.display.settingsListRows(); rows < half {
+			name := s.display.settings.list[s.display.settings.items()[i].setting].Name
+			t.Errorf("with %s selected the list has %d rows, want %d at least", name, rows, half)
+		}
+	}
+
+	s.display = s.display.settingSelected(0)
+	for range 3 {
+		before, _ := s.display.settings.lineOf(s.display.settings.item)
+		s.press("PageDown")
+		after, _ := s.display.settings.lineOf(s.display.settings.item)
+		if after-before < half-2 {
+			t.Errorf("Page Down moved from row %d of the list to row %d, want %d rows at least", before, after, half-2)
+		}
+	}
+}
