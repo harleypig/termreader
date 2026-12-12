@@ -55,6 +55,74 @@ func TestReadOptionsProblemsBounded(t *testing.T) {
 	})
 }
 
+// Every message about the settings file or -o quotes a name or a value cut
+// as a line that is no option is (#160): an unknown option's name, a value
+// an option does not take, a part of it, and the value an option stays at,
+// were quoted whole, up to 64 KiB a message.
+//
+// Goes red if any message here quotes more than maxQuoted columns of the
+// long text.
+func TestProblemsQuoteNamesAndValuesCut(t *testing.T) {
+	long := strings.Repeat("x", 10000)
+	tooMuch := strings.Repeat("x", maxQuoted+1)
+	for _, line := range []string{
+		long + " = 1",
+		"useDb = " + long,
+		"readerBoxes = " + long,
+		"readerLinks = " + long,
+		"readerMouse = " + long,
+		"readerSearch = " + long,
+		"readerPages = " + long,
+		"readerMaxWidth = " + long,
+		"readerClickArea = " + long,
+		"textColor = " + long,
+		"textColor = red " + long,
+		"readerStyles = " + long,
+		"readerStyles = italic:" + long,
+		"readerStyles = " + long + ":bold",
+		"readerStyles = italic:bold:" + long,
+		"readerStyles = " + long + "\nreaderStyles = x",
+		"readerTopLine = " + long,
+		"readerTopLine = %{title}" + long + "\nreaderTopLine = x",
+		"readerBookStyles = " + long,
+		"readerEndMark = " + long + "\nreaderEndMark = ",
+	} {
+		name := line[:min(len(line), 30)]
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeConfig(t, dir, line+"\n")
+			problems := mustInitConfigIn(t, dir).Problems()
+			if len(problems) == 0 {
+				t.Fatal("no problem reported")
+			}
+			for _, p := range problems {
+				if strings.Contains(p.Text, tooMuch) {
+					t.Errorf("the message quotes %d bytes: %.200s…", len(p.Text), p.Text)
+				}
+			}
+
+			last := line[strings.LastIndex(line, "\n")+1:]
+			var conf Config
+			if err := conf.SetOption(last); err == nil {
+				t.Fatal("-o took it")
+			} else if strings.Contains(err.Error(), tooMuch) {
+				t.Errorf("-o: the message quotes %d bytes: %.200s…", len(err.Error()), err)
+			}
+		})
+	}
+
+	var conf Config
+	if err := conf.SetOption(long); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("-o of no option: %.200v", err)
+	}
+	if _, _, err := checkValue(Change{long, "1"}); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("a change of no setting: %.200v", err)
+	}
+	if _, _, err := checkValue(Change{"justify", long}); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("a change to a value the list cannot set: %.200v", err)
+	}
+}
+
 // A quoted line is cut to maxQuoted columns of a terminal, between two
 // characters as the terminal draws them (#160): it was cut after
 // maxQuoted characters, so a wide letter took two columns of the count's

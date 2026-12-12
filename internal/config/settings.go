@@ -283,12 +283,12 @@ func findRow(name string) (settingRow, bool) {
 func checkValue(change Change) (settingRow, string, error) {
 	row, ok := findRow(change.Name)
 	if !ok {
-		return row, "", fmt.Errorf("%q is not a setting of the list", change.Name)
+		return row, "", fmt.Errorf("%q is not a setting of the list", shortened(change.Name))
 	}
 
 	value, ok := row.plain(change.Value)
 	if !ok || !row.readerTakes(value) {
-		return row, "", fmt.Errorf("%s = %q is not a value the list can set", row.name, change.Value)
+		return row, "", fmt.Errorf("%s = %q is not a value the list can set", row.name, shortened(change.Value))
 	}
 	return row, value, nil
 }

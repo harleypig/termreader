@@ -884,7 +884,7 @@ func (conf *Config) setOption(line string, report func(string, ...any), fromFile
 		}
 	}
 
-	report("unknown option %q; the options are %s", name, optionNames())
+	report("unknown option %q; the options are %s", shortened(name), optionNames())
 	return true
 }
 
@@ -975,7 +975,7 @@ func readBool(report func(string, ...any), name, value string, old, fromFile boo
 			stays = ". It stays on"
 		}
 	}
-	report("%s = %q is not on or off; use 1, on or true, or 0, off or false%s", name, value, stays)
+	report("%s = %q is not on or off; use 1, on or true, or 0, off or false%s", name, shortened(value), stays)
 	return old
 }
 
@@ -998,7 +998,7 @@ func readMouse(report func(string, ...any), value string, old, fromFile bool) bo
 			stays = ". It stays select"
 		}
 	}
-	report("readerMouse = %q is neither select nor page%s", value, stays)
+	report("readerMouse = %q is neither select nor page%s", shortened(value), stays)
 	return old
 }
 
@@ -1021,7 +1021,7 @@ func readSearch(report func(string, ...any), value string, old, fromFile bool) b
 			stays = ". It stays regexp"
 		}
 	}
-	report("readerSearch = %q is neither text nor regexp%s", value, stays)
+	report("readerSearch = %q is neither text nor regexp%s", shortened(value), stays)
 	return old
 }
 
@@ -1056,7 +1056,7 @@ func readPages(report func(string, ...any), value string, old Pages, fromFile bo
 	if fromFile {
 		stays = ". It stays " + pagesValues[old]
 	}
-	report("readerPages = %q is none of auto, one and two%s", value, stays)
+	report("readerPages = %q is none of auto, one and two%s", shortened(value), stays)
 	return old
 }
 
@@ -1080,7 +1080,7 @@ func readMaxWidth(report func(string, ...any), value string, old int, fromFile b
 			stays += ", no limit"
 		}
 	}
-	report("readerMaxWidth = %q is neither 0 nor a width of %d or more%s", value, fb2text.MinWidth, stays)
+	report("readerMaxWidth = %q is neither 0 nor a width of %d or more%s", shortened(value), fb2text.MinWidth, stays)
 	return old
 }
 
@@ -1109,7 +1109,7 @@ func readCount(report func(string, ...any), name, value string, old, most int, f
 	if fromFile {
 		stays = fmt.Sprintf(". It stays %d", old)
 	}
-	report("%s = %q is not a number from 0 to %d%s", name, value, most, stays)
+	report("%s = %q is not a number from 0 to %d%s", name, shortened(value), most, stays)
 	return old
 }
 
@@ -1137,10 +1137,10 @@ func readColour(report func(string, ...any), name, value string, old Colour, fro
 		if !known {
 			tail = stays
 		}
-		report("%s: %q is not a colour, bold, bright, underline or reverse%s%s%s", name, word, leftOut, hint, tail)
+		report("%s: %q is not a colour, bold, bright, underline or reverse%s%s%s", name, shortened(word), leftOut, hint, tail)
 	}
 	if !known && len(unknown) == 0 {
-		report("%s = %q names no colour%s", name, value, stays)
+		report("%s = %q names no colour%s", name, shortened(value), stays)
 	}
 
 	if !known {
@@ -1200,7 +1200,7 @@ func (conf *Config) SetOption(opt string) error {
 	other, before := conf.linkedValue(name)
 	trimmed := strings.TrimSpace(opt)
 	if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "/") || !conf.setOption(opt, report, false) {
-		return fmt.Errorf("%q is not an option: an option is name=value", trimmed)
+		return fmt.Errorf("%q is not an option: an option is name=value", shortened(trimmed))
 	}
 	if problems != nil {
 		return errors.New(strings.Join(problems, "; "))
