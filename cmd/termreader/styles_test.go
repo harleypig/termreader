@@ -117,3 +117,28 @@ func TestStylesUsage(t *testing.T) {
 		}
 	}
 }
+
+// -o beside -styles is checked as it is without -styles, and refused with
+// the same message (#160): it was not even read, so a name or a value the
+// reader would refuse went without a word. A good one changes nothing.
+//
+// Goes red if a bad -o beside -styles prints the styles or ends with
+// another code or message than the same -o without -styles, or if a good
+// one is refused.
+func TestStylesChecksOptions(t *testing.T) {
+	path := testsupport.TempFile(t, "example.epub", testsupport.BuildKind(t, "epub-style-example").Data)
+	confDir := t.TempDir()
+	for _, opt := range []string{"nosuchoption=1", "justify=maybe", "readerStyles=italic:blink", "no option at all"} {
+		code, stdout, stderr, _ := runToBuffers(t, "-config-dir", confDir, "-o", opt, "-styles", path)
+		wantCode, _, want, _ := runToBuffers(t, "-config-dir", confDir, "-o", opt, path)
+		if code != exitUsage || wantCode != exitUsage || stdout != "" || stderr != want {
+			t.Errorf("-o %s -styles: exit code %d, standard output %.80q, standard error %.200q; want %d, nothing, %.200q",
+				opt, code, stdout, stderr, exitUsage, want)
+		}
+	}
+
+	code, stdout, stderr, _ := runToBuffers(t, "-o", "justify=1", "-styles", path)
+	if code != 0 || !strings.Contains(stdout, "\nPassed over: nothing\n") || stderr != "" {
+		t.Errorf("-o justify=1 -styles: exit code %d, standard error %q; want 0 and the printout", code, stderr)
+	}
+}

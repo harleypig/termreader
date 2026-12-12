@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/harleypig/termreader/internal/common"
@@ -55,20 +56,115 @@ func TestReadOptionsProblemsBounded(t *testing.T) {
 	})
 }
 
+// Every message about the settings file or -o quotes a name or a value cut
+// as a line that is no option is (#160): an unknown option's name, a value
+// an option does not take, a part of it, and the value an option stays at,
+// were quoted whole, up to 64 KiB a message.
+//
+// Goes red if any message here quotes more than maxQuoted columns of the
+// long text.
+func TestProblemsQuoteNamesAndValuesCut(t *testing.T) {
+	long := strings.Repeat("x", 10000)
+	tooMuch := strings.Repeat("x", maxQuoted+1)
+	for _, line := range []string{
+		long + " = 1",
+		"useDb = " + long,
+		"readerBoxes = " + long,
+		"readerLinks = " + long,
+		"readerMouse = " + long,
+		"readerSearch = " + long,
+		"readerPages = " + long,
+		"readerMaxWidth = " + long,
+		"readerClickArea = " + long,
+		"textColor = " + long,
+		"textColor = red " + long,
+		"readerStyles = " + long,
+		"readerStyles = italic:" + long,
+		"readerStyles = " + long + ":bold",
+		"readerStyles = italic:bold:" + long,
+		"readerStyles = " + long + "\nreaderStyles = x",
+		"readerTopLine = " + long,
+		"readerTopLine = %{title}" + long + "\nreaderTopLine = x",
+		"readerBookStyles = " + long,
+		"readerEndMark = " + long + "\nreaderEndMark = ",
+	} {
+		name := line[:min(len(line), 30)]
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeConfig(t, dir, line+"\n")
+			problems := mustInitConfigIn(t, dir).Problems()
+			if len(problems) == 0 {
+				t.Fatal("no problem reported")
+			}
+			for _, p := range problems {
+				if strings.Contains(p.Text, tooMuch) {
+					t.Errorf("the message quotes %d bytes: %.200s…", len(p.Text), p.Text)
+				}
+			}
+
+			last := line[strings.LastIndex(line, "\n")+1:]
+			var conf Config
+			if err := conf.SetOption(last); err == nil {
+				t.Fatal("-o took it")
+			} else if strings.Contains(err.Error(), tooMuch) {
+				t.Errorf("-o: the message quotes %d bytes: %.200s…", len(err.Error()), err)
+			}
+		})
+	}
+
+	var conf Config
+	if err := conf.SetOption(long); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("-o of no option: %.200v", err)
+	}
+	if _, _, err := checkValue(Change{long, "1"}); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("a change of no setting: %.200v", err)
+	}
+	if _, _, err := checkValue(Change{"justify", long}); err == nil || strings.Contains(err.Error(), tooMuch) {
+		t.Errorf("a change to a value the list cannot set: %.200v", err)
+	}
+}
+
+// A quoted line is cut to maxQuoted columns of a terminal, between two
+// characters as the terminal draws them (#160): it was cut after
+// maxQuoted characters, so a wide letter took two columns of the count's
+// one, and a letter could lose its combining mark at the cut.
+//
+// Goes red if the cut counts characters or bytes rather than columns, if
+// it parts a mark from its letter, or if a text that fits is cut.
+func TestShortenedByColumns(t *testing.T) {
+	const mark = "́"
+	for _, c := range []struct {
+		name, text, want string
+	}{
+		{"fits", strings.Repeat("a", maxQuoted), strings.Repeat("a", maxQuoted)},
+		{"one column over", strings.Repeat("a", maxQuoted+1), strings.Repeat("a", maxQuoted) + "…"},
+		{"wide letters", strings.Repeat("中", maxQuoted), strings.Repeat("中", maxQuoted/2) + "…"},
+		{"a wide letter across the bound", "a" + strings.Repeat("中", maxQuoted), "a" + strings.Repeat("中", (maxQuoted-1)/2) + "…"},
+		{"combining marks", "x" + strings.Repeat("e"+mark, maxQuoted), "x" + strings.Repeat("e"+mark, maxQuoted-1) + "…"},
+		{"marks that fit", strings.Repeat("e"+mark, maxQuoted), strings.Repeat("e"+mark, maxQuoted)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := shortened(c.text); got != c.want {
+				t.Errorf("shortened(%q)\n= %q\nwant %q", c.text, got, c.want)
+			}
+		})
+	}
+}
+
 // The read of the settings at start and the settings screen's are tried
 // again while the file is refused as in use, as the save's read is (#160):
 // Windows can refuse to open the file while another process replaces it.
 // The refusal is made here, so the test means the same on every system:
-// the errors of renameInUse are made to hold the one refused with.
+// the errors of readInUse are made to hold the one refused with.
 //
 // Goes red if either read gives up at the first refusal: the start then
 // reports "cannot read the settings", or the screen takes justify for the
 // default.
 func TestSettingsReadsRefusedWhileInUse(t *testing.T) {
 	inUse := errors.New("in use by another process")
-	savedInUse, savedOpen := renameInUse, openFile
-	t.Cleanup(func() { renameInUse, openFile = savedInUse, savedOpen })
-	renameInUse = []error{inUse}
+	savedInUse, savedOpen := readInUse, openFile
+	t.Cleanup(func() { readInUse, openFile = savedInUse, savedOpen })
+	readInUse = []error{inUse}
 
 	calls := 0
 	refuseTwice := func(path string) (*os.File, error) {
@@ -95,6 +191,51 @@ func TestSettingsReadsRefusedWhileInUse(t *testing.T) {
 	}
 	if calls != 3 {
 		t.Errorf("%d opens by the screen, want 3", calls)
+	}
+}
+
+// A read of the settings refused with access denied is not tried again
+// (#160): Windows refuses a rename onto a file another process holds open
+// with access denied, so the save's rename waits on it; but it is also
+// what a file the user may not read gives, every time, and the start and
+// each opening of the settings screen waited 2 s on it. The refusal is
+// made here with errno 5, ERROR_ACCESS_DENIED on Windows, and the rename's
+// list holds it as Windows's does, so the test means the same on every
+// system.
+//
+// Goes red if the start, the settings screen or a save's read is made
+// more than once while it is refused with access denied.
+func TestSettingsReadsAccessDeniedNotRetried(t *testing.T) {
+	accessDenied := syscall.Errno(5)
+	savedInUse, savedOpen, savedRead := renameInUse, openFile, readFile
+	t.Cleanup(func() { renameInUse, openFile, readFile = savedInUse, savedOpen, savedRead })
+	renameInUse = []error{accessDenied}
+
+	dir := t.TempDir()
+	writeConfig(t, dir, "justify = 1\n")
+	opens, reads := 0, 0
+	openFile = func(path string) (*os.File, error) {
+		opens++
+		return nil, &fs.PathError{Op: "open", Path: path, Err: accessDenied}
+	}
+	readFile = func(path string) ([]byte, error) {
+		reads++
+		return nil, &fs.PathError{Op: "open", Path: path, Err: accessDenied}
+	}
+
+	conf := mustInitConfigIn(t, dir)
+	if !conf.SettingsUnread() || opens != 1 {
+		t.Errorf("start: unread %v after %d opens; want unread after 1", conf.SettingsUnread(), opens)
+	}
+
+	opens = 0
+	conf.Settings()
+	if opens != 1 {
+		t.Errorf("%d opens by the screen, want 1", opens)
+	}
+
+	if _, _, err := conf.SaveSettings([]Change{{"justify", "on"}}); !errors.Is(err, accessDenied) || reads != 1 {
+		t.Errorf("save: %v after %d reads; want access denied after 1", err, reads)
 	}
 }
 
@@ -140,6 +281,51 @@ func TestSettingsSourceWhenTheFileCannotBeRead(t *testing.T) {
 	}
 	if got := sources(); got["justify"] != SourceDefault {
 		t.Errorf("file gone: justify %v, want the default", got["justify"])
+	}
+}
+
+// A value saved from the settings screen in this run keeps the file as its
+// source once the file cannot be read (#160), as a value read at start
+// does: the save wrote it there. A value kept for this run only does not.
+//
+// Goes red if WithChanges with saved leaves the record of what the file
+// sets (fileSet) as the start made it, so the saved value shows as this
+// run's or the default; or if a value not saved is recorded as the file's.
+func TestSettingsSourceOfASaveWhenTheFileCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, "# nothing set\n")
+	conf := mustInitConfigIn(t, dir)
+
+	changes := []Change{{"justify", "on"}}
+	if _, _, err := conf.SaveSettings(changes); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := conf.WithChanges(changes, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thisRun, err := saved.WithChanges([]Change{{"readerPages", "one"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(dir, common.CONFIGFILE)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Source{}
+	for _, s := range thisRun.Settings() {
+		got[s.Name] = s.Source
+	}
+	if got["justify"] != SourceFile || got["readerPages"] != SourceThisRun {
+		t.Errorf("unreadable: justify %v, readerPages %v; want the file (%v), this run (%v)",
+			got["justify"], got["readerPages"], SourceFile, SourceThisRun)
+	}
+	if conf.fileSet["justify"] {
+		t.Error("WithChanges changed the record of the configuration it was called on")
 	}
 }
 

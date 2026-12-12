@@ -331,13 +331,14 @@ func TestSessionTopLine(t *testing.T) {
 	}
 }
 
-// The default is the old line (without its stray dash, defaultLine) also
-// for descriptions the table above does not hold: text that looks like the pattern's own notation (a percent sign,
-// %{...}, %( and %), braces), a " - " inside a name, wide and combining
-// characters, a first name that is not valid UTF-8, a title that is empty
-// while the author is not, and a title longer than any window. Goes red if
-// the default reads a book's value as pattern, drops or adds a dash, or
-// treats the first letter of a first name differently from the old line.
+// The default is the old line (without its stray dash, defaultLine) also for
+// descriptions the table above does not hold: text that looks like the
+// pattern's own notation (a percent sign, %{...}, %( and %), braces), a " - "
+// inside a name, wide and combining characters, a first name that is not
+// valid UTF-8, a title that is empty while the author is not, and a title
+// longer than any window. Goes red if the default reads a book's value as
+// pattern, drops or adds a dash, or treats the first letter of a first name
+// differently from the old line.
 //
 // — agent-authored
 func TestReaderTopLineDefaultIsTheOldLineForOddBooks(t *testing.T) {

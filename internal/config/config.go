@@ -437,6 +437,9 @@ type SettingsFileExistsError struct {
 	Target string
 	// Loop tells that Path is a loop of symbolic links (see LinkLoop).
 	Loop bool
+	// Kind says what Path is where it is no file, as "a directory" (see
+	// NotAFile); empty otherwise.
+	Kind string
 }
 
 // Error names the file and says that it is not changed.
@@ -446,6 +449,8 @@ func (e *SettingsFileExistsError) Error() string {
 		return "the settings file " + e.Path + " is " + LinkNowhereText(e.Target) + "; it is left as it is"
 	case e.Loop:
 		return "the settings file " + e.Path + " is " + LinkLoopText + "; it is left as it is"
+	case e.Kind != "":
+		return "the settings file " + e.Path + " is " + e.Kind + "; it is left as it is"
 	}
 	return "the settings file " + e.Path + " is there already; it is left as it is"
 }
@@ -473,6 +478,41 @@ func LinkLoop(path string) bool {
 
 	_, end := followLinks(path)
 	return end == linkLoop
+}
+
+// NotAFile reports whether path is there, itself or where its links lead,
+// as something that is not a file - a directory, a named pipe, a socket or
+// a device - and says what it is: "a named pipe". Such a thing is never
+// read as a file of the reader: a named pipe or a device can wait for ever
+// or never end. Anything else that is not a regular file is read as one,
+// as Windows marks some ordinary files so.
+func NotAFile(path string) (kind string, ok bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", false
+	}
+
+	mode := info.Mode()
+	switch {
+	case mode.IsDir():
+		return "a directory", true
+	case mode&fs.ModeNamedPipe != 0:
+		return "a named pipe", true
+	case mode&fs.ModeSocket != 0:
+		return "a socket", true
+	case mode&fs.ModeDevice != 0:
+		return "a device", true
+	}
+	return "", false
+}
+
+// refuseNotAFile returns an error that says what path is where NotAFile
+// tells that it is no file, and nil otherwise.
+func refuseNotAFile(path string) error {
+	if kind, ok := NotAFile(path); ok {
+		return errors.New("it is " + kind + ", not a file")
+	}
+	return nil
 }
 
 // LinkLoopText says of a loop of links what it is, in the words both -paths
@@ -566,7 +606,8 @@ func (conf *Config) WriteSettingsFile() (string, error) {
 		// A link that leads nowhere is refused too, as O_EXCL refuses it:
 		// writing through it would make a file wherever it points.
 		target, _ := LinkNowhere(path)
-		return path, &SettingsFileExistsError{Path: path, Target: target, Loop: LinkLoop(path)}
+		kind, _ := NotAFile(path)
+		return path, &SettingsFileExistsError{Path: path, Target: target, Loop: LinkLoop(path), Kind: kind}
 	}
 
 	if err != nil {
@@ -807,18 +848,21 @@ func unlistedText(n int) string {
 	return fmt.Sprintf("%d more problems are not listed", n)
 }
 
-// maxQuoted is the most characters of a line a message quotes.
+// maxQuoted is the most columns of a terminal a message quotes of a line.
 const maxQuoted = 60
 
-// shortened returns s cut to its first maxQuoted characters, with "…" after
+// shortened returns s cut to the characters, as the terminal draws them
+// (fb2text.TerminalCells), that fit in maxQuoted columns, with "…" after
 // them where it was cut: a line can be 64 KiB long (maxSettingsLine).
 func shortened(s string) string {
-	n := 0
-	for i := range s {
-		if n == maxQuoted {
+	cells := 0
+	for i := 0; i < len(s); {
+		size, w := fb2text.TerminalCells(s[i:])
+		if cells+w > maxQuoted {
 			return s[:i] + "…"
 		}
-		n++
+		cells += w
+		i += size
 	}
 	return s
 }
@@ -881,7 +925,7 @@ func (conf *Config) setOption(line string, report func(string, ...any), fromFile
 		}
 	}
 
-	report("unknown option %q; the options are %s", name, optionNames())
+	report("unknown option %q; the options are %s", shortened(name), optionNames())
 	return true
 }
 
@@ -972,7 +1016,7 @@ func readBool(report func(string, ...any), name, value string, old, fromFile boo
 			stays = ". It stays on"
 		}
 	}
-	report("%s = %q is not on or off; use 1, on or true, or 0, off or false%s", name, value, stays)
+	report("%s = %q is not on or off; use 1, on or true, or 0, off or false%s", name, shortened(value), stays)
 	return old
 }
 
@@ -995,7 +1039,7 @@ func readMouse(report func(string, ...any), value string, old, fromFile bool) bo
 			stays = ". It stays select"
 		}
 	}
-	report("readerMouse = %q is neither select nor page%s", value, stays)
+	report("readerMouse = %q is neither select nor page%s", shortened(value), stays)
 	return old
 }
 
@@ -1018,7 +1062,7 @@ func readSearch(report func(string, ...any), value string, old, fromFile bool) b
 			stays = ". It stays regexp"
 		}
 	}
-	report("readerSearch = %q is neither text nor regexp%s", value, stays)
+	report("readerSearch = %q is neither text nor regexp%s", shortened(value), stays)
 	return old
 }
 
@@ -1053,7 +1097,7 @@ func readPages(report func(string, ...any), value string, old Pages, fromFile bo
 	if fromFile {
 		stays = ". It stays " + pagesValues[old]
 	}
-	report("readerPages = %q is none of auto, one and two%s", value, stays)
+	report("readerPages = %q is none of auto, one and two%s", shortened(value), stays)
 	return old
 }
 
@@ -1077,7 +1121,7 @@ func readMaxWidth(report func(string, ...any), value string, old int, fromFile b
 			stays += ", no limit"
 		}
 	}
-	report("readerMaxWidth = %q is neither 0 nor a width of %d or more%s", value, fb2text.MinWidth, stays)
+	report("readerMaxWidth = %q is neither 0 nor a width of %d or more%s", shortened(value), fb2text.MinWidth, stays)
 	return old
 }
 
@@ -1106,7 +1150,7 @@ func readCount(report func(string, ...any), name, value string, old, most int, f
 	if fromFile {
 		stays = fmt.Sprintf(". It stays %d", old)
 	}
-	report("%s = %q is not a number from 0 to %d%s", name, value, most, stays)
+	report("%s = %q is not a number from 0 to %d%s", name, shortened(value), most, stays)
 	return old
 }
 
@@ -1134,10 +1178,10 @@ func readColour(report func(string, ...any), name, value string, old Colour, fro
 		if !known {
 			tail = stays
 		}
-		report("%s: %q is not a colour, bold, bright, underline or reverse%s%s%s", name, word, leftOut, hint, tail)
+		report("%s: %q is not a colour, bold, bright, underline or reverse%s%s%s", name, shortened(word), leftOut, hint, tail)
 	}
 	if !known && len(unknown) == 0 {
-		report("%s = %q names no colour%s", name, value, stays)
+		report("%s = %q names no colour%s", name, shortened(value), stays)
 	}
 
 	if !known {
@@ -1183,6 +1227,13 @@ func (conf *Config) SettingsUnread() bool {
 	return conf.settingsUnread
 }
 
+// CheckOption returns the error SetOption returns for opt, without a
+// settings file: for a run that reads none, which still refuses what the
+// reader would refuse.
+func CheckOption(opt string) error {
+	return defaultConfig().SetOption(opt)
+}
+
 // SetOption reads opt as a line of the configuration file, "name = value",
 // and sets the option it names over what the file says.
 // An option the file sets wrongly is a warning, but one given this way is an
@@ -1197,7 +1248,7 @@ func (conf *Config) SetOption(opt string) error {
 	other, before := conf.linkedValue(name)
 	trimmed := strings.TrimSpace(opt)
 	if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "/") || !conf.setOption(opt, report, false) {
-		return fmt.Errorf("%q is not an option: an option is name=value", trimmed)
+		return fmt.Errorf("%q is not an option: an option is name=value", shortened(trimmed))
 	}
 	if problems != nil {
 		return errors.New(strings.Join(problems, "; "))
