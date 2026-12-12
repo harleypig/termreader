@@ -207,8 +207,8 @@ func TestSpaceCount(t *testing.T) {
 // The rows of text with space are those without, in the same order: the
 // space only adds rows between them.
 func TestSpaceKeepsText(t *testing.T) {
-	for _, path := range []string{"testdata/english.fb2", "testdata/inline.fb2"} {
-		_, parsed, err := ParseBook(path, true)
+	for _, name := range []string{"english", "inline"} {
+		_, parsed, err := ParseBook(goldenFB2(t, name), true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,10 +222,10 @@ func TestSpaceKeepsText(t *testing.T) {
 				}
 			}
 			if !reflect.DeepEqual(text, plain) {
-				t.Errorf("%s width %d: the rows of text differ with space", path, width)
+				t.Errorf("%s width %d: the rows of text differ with space", name, width)
 			}
 			if len(spaced) == len(plain) {
-				t.Errorf("%s width %d: no row of space", path, width)
+				t.Errorf("%s width %d: no row of space", name, width)
 			}
 		}
 	}
