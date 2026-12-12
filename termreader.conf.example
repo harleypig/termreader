@@ -132,13 +132,11 @@
 
 ## Take from a book's own styles what the terminal can show: looks, the
 ## look of stretches of text an EPUB book's stylesheet asks for (italic or
-## upright, bold or not, underline, small capitals and the like, and text
-## set apart by a colour or a face in a spare look of readerStyles, as an
-## FB2 book's named styles are); layout,
-## where its paragraphs stand; hidden, the blocks it leaves out; and boxes,
-## an author's note in a frame. The default, on, takes all four; off takes
-## none, so text has the looks of its tags alone (readerStyles), the
-## reader's own layout, and every block shown.
+## upright, bold or not, underline, small capitals, another voice and the
+## like); layout, where its paragraphs stand; hidden, the blocks it leaves
+## out; and boxes, an author's note in a frame. The default, on, takes all
+## four; off takes none, so text has the looks of its tags alone
+## (readerStyles), the reader's own layout, and every block shown.
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks,
@@ -146,6 +144,9 @@
 ## capitals, text they put in small letters in small letters, and
 ## capitalised words with a capital at the start of each word, all letter
 ## for letter, so the text itself, and a place in it, never change.
+## Another voice: text set apart by a colour, a background or a face (font
+## family), and an FB2 book's named styles, are drawn in the spare looks
+## voice1, voice2 and voice3 of readerStyles, never in the book's colours.
 ##
 ## What layout takes, for a paragraph (a title, a subtitle, a verse, an
 ## epigraph and an author's line keep the reader's own layout):
