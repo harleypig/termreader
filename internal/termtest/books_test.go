@@ -11,9 +11,9 @@ import (
 )
 
 // The books these tests write, built from a testsupport.Book when a test
-// runs (#129), so that a test says what its book is. english.fb2 and
-// russian.fb2 are still read from the testdata of internal/fb2text
-// (testdataPath): they are the inputs of that package's golden files.
+// runs (#129), so that a test says what its book is. The two sample books,
+// english.fb2 and platform-russian.fb2, are the books of the golden files
+// of internal/fb2text, built in internal/testsupport (sampleFB2Book).
 
 // fb2File writes b as a UTF-8 FB2 book called name into dir and returns its
 // path.

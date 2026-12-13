@@ -13,14 +13,15 @@ import (
 // book the golden file of its name was made from, element for element: the
 // golden file is what a reviewer reads, and the book says what it is about.
 //
-// english.fb2 and russian.fb2 are still kept in testdata, as the books the
-// terminal tests of internal/termtest read by path; no test here reads
-// them. Whatever changes in a book here does not change those files.
+// english and russian are built in internal/testsupport (EnglishBook,
+// RussianBook), because the terminal tests of internal/termtest read them
+// too; inline and description are built here, and only the tests here read
+// them.
 
 // goldenBooks are the books of the golden files, by name.
 var goldenBooks = map[string]func() []byte{
-	"english":     englishBook,
-	"russian":     russianBook,
+	"english":     testsupport.EnglishBook,
+	"russian":     testsupport.RussianBook,
 	"inline":      inlineBook,
 	"description": descriptionBook,
 }
@@ -48,95 +49,7 @@ func para(content ...string) string { return elem("p", content...) }
 
 func fb2Title(paragraphs ...string) string { return elem("title", paragraphs...) }
 
-func fullAuthor(first, middle, last string) string {
-	var names []string
-	for _, n := range [][2]string{{"first-name", first}, {"middle-name", middle}, {"last-name", last}} {
-		if n[1] != "" {
-			names = append(names, elem(n[0], n[1]))
-		}
-	}
-	return elem("author", names...)
-}
-
-// englishBook is a book with something of every block: a title and an
-// epigraph of the body, a chapter with its own epigraph, emphasis, a note,
-// a line break in the source, an empty line, a word wider than any page, a
-// subtitle, a poem and a quotation, then paragraphs with spaces at their
-// ends and runs of spaces inside, and a body of notes.
-func englishBook() []byte {
-	return testsupport.FictionBook(
-		elem("description",
-			elem("title-info",
-				elem("genre", "sf_history"),
-				fullAuthor("Jane", "Q.", "Doe"),
-				elem("book-title", "The Golden Sample"),
-				elem("annotation", para("An annotation that is not part of the text.")),
-				elem("lang", "en"),
-				testsupport.Sequence("Samples", "3"),
-			),
-			elem("document-info",
-				elem("author", elem("nickname", "somebody")),
-				elem("program-used", "by hand"),
-			),
-		),
-		testsupport.FB2Body("",
-			fb2Title(para("Jane Doe"), para("The Golden Sample: a title that is rather longer than a narrow terminal is wide")),
-			elem("epigraph", para("A short epigraph."), elem("text-author", "Its Author")),
-			testsupport.FB2Section("",
-				fb2Title(para("Chapter One")),
-				elem("epigraph",
-					para("An epigraph that is so long that it cannot fit into a single line of a narrow terminal and therefore has to be wrapped onto several lines."),
-					elem("text-author", "A Very Talkative Author"),
-				),
-				para("The quick brown fox jumps over the lazy dog, and then keeps running through the forest until the paragraph is long enough to need wrapping at any sensible terminal width."),
-				para("A second paragraph with ", elem("emphasis", "emphasised"), " and ", elem("strong", "strong"),
-					" words, a link", testsupport.NoteLink("n1", "[1]"), " to a note, and\n      a line break in the source."),
-				elem("empty-line"),
-				para("Short."),
-				para("Averyveryveryverylongwordwithoutanyspacesatallthatiswiderthananynarrowterminalcouldeverbe and then some more words after it."),
-				elem("subtitle", "* * *"),
-				elem("poem", elem("stanza", elem("v", "First line of a poem,"), elem("v", "second line of a poem."))),
-				elem("cite", para("A quotation inside the text."), elem("text-author", "Quoted Person")),
-			),
-			testsupport.FB2Section("",
-				fb2Title(para("Chapter Two")),
-				para("   Leading and trailing spaces,   and   several   spaces   inside.   "),
-				para("The last paragraph of the book."),
-			),
-		),
-		testsupport.FB2Body("notes",
-			fb2Title(para("Notes")),
-			testsupport.FB2Section("n1", fb2Title(para("1")), para("The text of the note.")),
-		),
-	)
-}
-
-// russianBook is a book in Cyrillic: a title of the body, a chapter with an
-// epigraph, a long paragraph, emphasis and strong words, and an empty line.
-func russianBook() []byte {
-	return testsupport.FictionBook(
-		elem("description",
-			elem("title-info",
-				elem("genre", "prose_classic"),
-				fullAuthor("Лев", "", "Толстой"),
-				elem("book-title", "Образец текста"),
-				elem("lang", "ru"),
-				testsupport.Sequence("Образцы", "1"),
-			),
-		),
-		testsupport.FB2Body("",
-			fb2Title(para("Образец текста")),
-			testsupport.FB2Section("",
-				fb2Title(para("Глава первая")),
-				elem("epigraph", para("Короткий эпиграф."), elem("text-author", "Автор эпиграфа")),
-				para("Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Этот абзац достаточно длинный, чтобы его пришлось переносить при любой разумной ширине терминала."),
-				para("Второй абзац с ", elem("emphasis", "выделенным"), " и ", elem("strong", "полужирным"), " словом."),
-				elem("empty-line"),
-				para("Коротко."),
-			),
-		),
-	)
-}
+var fullAuthor = testsupport.FB2Author
 
 // inlineBook is a book of the tags inside a line: notes and links at the
 // start, in the middle and at the end of a paragraph, in a title, an

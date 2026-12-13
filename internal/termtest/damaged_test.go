@@ -4,6 +4,7 @@ package termtest
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,7 +17,11 @@ import (
 func TestDamagedBookSaysSo(t *testing.T) {
 	dir := t.TempDir()
 	text := TestdataText(t, "english.fb2")
-	book := testsupport.WriteFile(t, filepath.Join(dir, "cut.fb2"), []byte(text[:strings.Index(text, "Averyvery")+5]))
+	cut := text[:strings.Index(text, "Averyvery")+5]
+	book := testsupport.WriteFile(t, filepath.Join(dir, "cut.fb2"), []byte(cut))
+	// The parser names the line the file ends on, counted from the file
+	// rather than pinned: it moves with how the sample book is laid out.
+	syntaxError := "XML syntax error on line " + strconv.Itoa(strings.Count(cut, "\n")+1)
 
 	s := Start(t, Options{Dir: dir}, book)
 	s.WaitFor("Short.")
@@ -26,7 +31,7 @@ func TestDamagedBookSaysSo(t *testing.T) {
 	s.Press("End")
 	s.WaitFor(endMarker)
 	s.WaitTitle("[100%]")
-	screen := s.WaitFor("*** The book is damaged and its text ends here: XML syntax error on line 43:")
+	screen := s.WaitFor("*** The book is damaged and its text ends here: " + syntaxError + ":")
 	if joined := strings.Join(screen, "\n"); !strings.Contains(joined, "unexpected EOF ***") || !strings.Contains(joined, endMarker) {
 		t.Errorf("the end of the text is not the notice and the marker:\n%s", joined)
 	}
@@ -36,7 +41,7 @@ func TestDamagedBookSaysSo(t *testing.T) {
 	if code := s.Quit(); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
-	want := "termreader: the book " + book + " is damaged and its text ends early: XML syntax error on line 43: unexpected EOF\n"
+	want := "termreader: the book " + book + " is damaged and its text ends early: " + syntaxError + ": unexpected EOF\n"
 	if got := s.Stderr(); got != want {
 		t.Errorf("standard error = %q, want %q", got, want)
 	}
