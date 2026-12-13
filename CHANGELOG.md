@@ -35,6 +35,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Reader: where the text a place was saved on is not in the book any more - the paragraph was rewritten, or a later version reads it otherwise - the bottom line says once, until the next key, that the place the book opened at is a guess; before, the book opened beside it without a word
 - [*] `-show-passed-over` and `-styles` name the document of an EPUB book where the work of finding boxes by the stylesheets reached its bound, after which only an author's note makes a box; before, the boxes stopped there without a word
 - [*] Settings screen: with matches of a search marked and `readerSearch` changed, the preview marks them as the new kind finds them; before, it showed the marks of the old kind
+- [+] Reader: go to a percentage of the book (#283). `%` asks for a number from 0 to 100 in the bottom line, and a digit asks for it with the digit typed, as a number before `%` does in `less`; Enter, or `%` after the number, puts that row at the top, so the percent of `readerTopLine` shows the number, or the nearest one above it in a short book. Decimals work; an empty line, anything but a number, or a number above 100 is refused in the bottom line and the place stays; Escape leaves without moving. The place is saved as after any move. Digits and `.` did nothing in the reader before
 
 ## 0.13.0 (2026-12-06)
 

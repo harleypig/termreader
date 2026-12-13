@@ -163,6 +163,20 @@ func keyChecks() map[app.KeyView]map[string]keyCheck {
 				s.pressShown(key)
 				s.wantAt(map[string]int{"n": 69, "N": 49}[key])
 			},
+			// % opens the line empty, a digit with itself typed (#283)
+			"go to a percentage: type it, then Enter": func(t *testing.T, key string) {
+				s := readerAt(t)
+				if key == "Digits" {
+					s.typeText("25")
+				} else {
+					s.pressShown(key)
+					s.typeText("25")
+				}
+				s.press("Enter")
+				if !strings.HasPrefix(s.display.book.title, "[25%]") || s.display.book.top == 50 {
+					t.Errorf("%s 25 Enter shows %q at line %d, want [25%%]", key, s.display.book.title, s.display.book.top)
+				}
+			},
 			"open the settings": func(t *testing.T, key string) {
 				s := readerAt(t)
 				s.pressShown(key)
@@ -489,9 +503,9 @@ func TestEveryKeyOfTheHelp(t *testing.T) {
 // and what they do at the right, in the terminal's own colours, and over
 // the whole screen.
 //
-// The first case is a terminal where all of it fits: 80x30, 28 rows of
+// The first case is a terminal where all of it fits: 80x31, 29 rows of
 // text, so it has to grow once the reader's help (its keys, an empty row
-// and the version) takes more than 28 rows. It is not 80x24, because the
+// and the version) takes more than 29 rows. It is not 80x24, because the
 // help is not held to 24 rows (issue #160): what does not fit scrolls,
 // which the second case checks at 80 columns in a terminal exactly one row
 // too short for the help, a height it takes from the help itself.
@@ -502,7 +516,7 @@ func TestEveryKeyOfTheHelp(t *testing.T) {
 // does not count the rows when they do not fit, or if a row cannot be
 // reached by scrolling.
 func TestHelpScreen(t *testing.T) {
-	const cols, rows = 80, 30
+	const cols, rows = 80, 31
 	s := openBook(t, bookOptions{cols: cols, rows: rows})
 	s.press("Down", "h")
 	s.checkFrame(cols, rows)
