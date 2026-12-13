@@ -123,7 +123,10 @@ func (d display) entryTyped(text string) display {
 func (d display) searched(result app.SearchResult) display {
 	switch result.Outcome {
 	case app.SearchFound, app.SearchWrapped:
+		// a jump: Backspace comes back (#289)
+		from := d.session.JumpFrom()
 		d = d.scrolled(result.Line - d.book.top)
+		d.session.Jumped(from)
 		d.search.atMatch, d.search.match = true, result.Line
 		d.search.marked = true
 		if result.Outcome == app.SearchWrapped {

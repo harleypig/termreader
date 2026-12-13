@@ -49,18 +49,17 @@ func TestKeyHintInTheBottomLine(t *testing.T) {
 // F1 and h open the help of the reader; Escape, F1 and q close it, and
 // the reader is where it was.
 //
-// The terminal is 80x30, 28 rows of text, as in the unit test of the help
-// screen (TestHelpScreen): the reader's help has 25 rows at 80 columns
-// today, the version last, so three more keys still fit before this
-// terminal has to grow. It
-// is not 80x24, because the help is not held to 24 rows (issue #160): what
+// The terminal is 80x32, 30 rows of text: the reader's help has 29 rows at
+// 80 columns today, the version last, with the three keys of links (#289),
+// so one more key still fits before this terminal has to grow. It is not
+// 80x24, because the help is not held to 24 rows (issue #160): what
 // does not fit scrolls, which the second case checks at 80x24.
 //
 // Goes red if a key does not open the help or close it, if the reader is
 // not where it was after it, if q in the help ends the program, or if a
 // line of the reader's keys is not on the screen.
 func TestReaderHelp(t *testing.T) {
-	const cols, rows = 80, 30
+	const cols, rows = 80, 32
 	r := openReader(t, longBook(), readerOptions{Cols: cols, Rows: rows})
 	r.Press("Down", "Down")
 	r.WaitAt(2)

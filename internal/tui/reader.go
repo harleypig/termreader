@@ -173,7 +173,7 @@ func (d display) heldAgain() display {
 		d.book.top, d.search.atMatch = last, false
 	}
 	d.book.title = d.session.ReaderHeld(d.book.top, last)
-	return d
+	return d.linkKept()
 }
 
 // readerPressed returns the display after a key in the reader.
@@ -207,12 +207,17 @@ func (d display) readerPressed(key tea.Key) display {
 	if typed, ok := readerPercentOf(key); ok {
 		return d.percentOpened(typed)
 	}
+	if linked, ok := d.linkPressed(key); ok {
+		return linked
+	}
 	if isSettingsKey(key) {
 		return d.openSettings()
 	}
 	if isEscape(key) {
-		// Escape takes the marks of the matches away (issue #175)
+		// Escape takes the marks of the matches away (issue #175), and the
+		// choice of a link (#289)
 		d.search.marked = false
+		d.link.chosen = false
 		return d
 	}
 	if isContentsKey(key) {
@@ -242,6 +247,7 @@ func (d display) scrolled(lines int) display {
 	top := app.ScrollTarget(d.book.top, lines, d.lastPageTop())
 	if top != d.book.top {
 		d.book.top, d.search.atMatch = top, false
+		d = d.linkKept()
 	}
 	d.book.title = d.session.ReaderMoved(d.book.top, d.book.lines)
 	return d
@@ -334,8 +340,8 @@ func (d display) screenText() string {
 // of the book from the line the reader is at, down the left page and on at
 // the top of the right one where there are two. The title line is that of
 // both pages, and nothing is drawn between them. The matches of the search
-// on the screen are in reverse video (issue #175), over the styles of the
-// text, each stretch of which is drawn in its look (readerStyles, #191). A
+// on the screen are in reverse video (issue #175), and the chosen link in
+// reverse video and underlined (#289), over the styles of the text, each stretch of which is drawn in its look (readerStyles, #191). A
 // block of the book in a box has its frame drawn around it, and its text
 // the row's Indent cells in from each edge of the page (#172).
 func (d display) drawReader(screen *canvas) {
@@ -345,6 +351,7 @@ func (d display) drawReader(screen *canvas) {
 	notice := d.noticeRows()
 	marker := d.markerRow(notice)
 	marks := d.searchMarks()
+	links := d.linkMarks()
 	styles := d.session.TextStyles(d.book.top, d.shownRows())
 	for row := range d.textRows() {
 		// The colours of the settings are for the text and for all of its
@@ -365,6 +372,9 @@ func (d display) drawReader(screen *canvas) {
 			}
 			if shown < len(marks) && marks[shown] != nil {
 				screen.mark(x, 1+row, room, text, marks[shown], lookMatch)
+			}
+			if shown < len(links) && links[shown] != nil {
+				screen.mark(x, 1+row, room, text, links[shown], lookLink)
 			}
 			drawBoxRow(screen, d.pageLeft(page), 1+row, d.book.pageWidth, box.Frame)
 		}

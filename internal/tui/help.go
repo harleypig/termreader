@@ -397,6 +397,8 @@ func (d display) drawKeyHint(screen *canvas) {
 			return
 		case d.search.notice != "":
 			hint = d.search.notice
+		case d.link.notice != "":
+			hint = d.link.notice
 		case d.settingsNotice != pathNotice{}:
 			screen.text(1, d.height-1, room, d.settingsNotice.line(room, screen.count), lookTerminal)
 			return
