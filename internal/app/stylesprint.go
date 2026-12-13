@@ -13,7 +13,8 @@ import (
 // WriteStyles writes to w what a book asks its text to look like (#190):
 // the looks of the normal form of its styles, each with where it came
 // from and how many lines use it; what of its stylesheets was passed over,
-// and why; and the lines by their looks. A run of lines whose block has
+// and why; its voices, and of an EPUB book what is drawn by its lines that
+// is no text of it (scenes.go); and the lines by their looks. A run of lines whose block has
 // one look and no stretch of another is one entry; a line with stretches
 // is written in full, each stretch with its look. Lines with no look are
 // left out. An EPUB book's looks come from its stylesheets over the base;
@@ -96,6 +97,9 @@ func WriteStyles(w io.Writer, fileName string) error {
 		voices = formVoices(lines, table)
 	}
 	writeVoices(w, voices)
+	if format == "EPUB" {
+		writeScenes(w, formScenes(lines, table))
+	}
 
 	fmt.Fprint(w, "\nLines:\n")
 	for i := 0; i < len(table.Lines) && i < len(lines); i++ {

@@ -245,6 +245,10 @@ func (s *Session) marksOf(match matcher, top, rows int) [][]bool {
 	var found [][2]int
 	line := -1
 	for row := top; row < end; row++ {
+		// a row of a scene draws no text of the book, though it has some
+		if s.lines[row].Frame.IsRule() {
+			continue
+		}
 		if r := s.lines[row]; r.Line != line {
 			line = r.Line
 			found = match.all(line)

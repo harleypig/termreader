@@ -158,11 +158,11 @@ type Style struct {
 	Other string
 	// Before and After are what a stylesheet adds before and after the
 	// element's own content (::before, ::after); they do not pass inward.
-	// On a line, Before is that of the blocks the line begins, the
-	// outermost first, or, where a block that holds no text stands right
+	// On a line, Before is that of the outermost block the line begins
+	// that adds any, or, where a block that holds no text stands right
 	// before the line, that block as one: its own ::before or ::after, or
 	// else its borders (Generated.Content empty); After is that of the
-	// blocks the line ends, the outermost first. On a line that is no
+	// innermost block the line ends that adds any. On a line that is no
 	// text (an EmptyLine of an <hr>), the line's look is the element's.
 	Before, After Generated
 }
