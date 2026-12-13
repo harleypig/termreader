@@ -15,8 +15,6 @@ import (
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
 )
 
-const sampleBook = "testdata/sample.fb2"
-
 func TestGetBookColumnText(t *testing.T) {
 	// seven hours behind UTC: the times show the day before
 	zone := time.FixedZone("UTC-7", -7*60*60)

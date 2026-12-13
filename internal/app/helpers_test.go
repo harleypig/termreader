@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -235,7 +236,7 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 		LastName:  "Doe",
 		Title:     "Sample Book",
 		Sequence:  "Samples",
-		// testdata/sample.fb2 is number 1 of its series
+		// the sample book is number 1 of its series (sampleFB2)
 		SequenceNumber: "1",
 		Language:       "en",
 		Genre:          "sf",
@@ -245,9 +246,32 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 	}
 }
 
+// epubPage returns an XHTML document of an EPUB with the content of its
+// body.
 func epubPage(body string) string {
-	return `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>` +
-		body + `</body></html>`
+	return testsupport.XHTML("x", body)
+}
+
+// fb2Book writes b as a UTF-8 FB2 book called name, in a new temporary
+// directory, and returns its path.
+func fb2Book(tb testing.TB, name string, b testsupport.Book) string {
+	tb.Helper()
+	return testsupport.TempFile(tb, name, testsupport.FB2(tb, b))
+}
+
+// doeBook is the book of a test about its sections, not its description:
+// the title, an author with the last name Doe alone, and the sections.
+func doeBook(title string, sections ...testsupport.Section) testsupport.Book {
+	return testsupport.Book{Title: title, Authors: []testsupport.Author{{Last: "Doe"}}, Sections: sections}
+}
+
+// numberedParagraphs returns n paragraphs "<name>, paragraph 1." and on.
+func numberedParagraphs(name string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("%s, paragraph %d.", name, i+1)
+	}
+	return out
 }
 
 // writeArchive creates a zip archive with the given files, name and content

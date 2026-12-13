@@ -2,8 +2,6 @@ package app
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -20,28 +18,14 @@ import (
 // width the tests use.
 func chaptersBook(t *testing.T) string {
 	t.Helper()
-	paras := func(name string, n int) string {
-		var b strings.Builder
-		for i := range n {
-			fmt.Fprintf(&b, "<p>%s, paragraph %d.</p>\n", name, i+1)
-		}
-		return b.String()
-	}
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Chapters</book-title></title-info></description>
-<body>
-<section>` + paras("Opening", 5) + `</section>
-<section><title><p>Chapter 1</p></title>` + paras("One", 30) + `<section><title><p>Part 1.1</p></title>` + paras("One one", 10) + `</section></section>
-<section><title><p>Chapter 2</p></title>` + paras("Two", 30) + `</section>
-<section><title><p>%{title} 100%</p></title>` + paras("Last", 3) + `</section>
-</body></FictionBook>
-`
-	path := filepath.Join(t.TempDir(), "chapters.fb2")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return fb2Book(t, "chapters.fb2", doeBook("Chapters",
+		testsupport.Section{Paragraphs: numberedParagraphs("Opening", 5)},
+		testsupport.Section{Title: "Chapter 1", Paragraphs: numberedParagraphs("One", 30), Sections: []testsupport.Section{
+			{Title: "Part 1.1", Paragraphs: numberedParagraphs("One one", 10)},
+		}},
+		testsupport.Section{Title: "Chapter 2", Paragraphs: numberedParagraphs("Two", 30)},
+		testsupport.Section{Title: "%{title} 100%", Paragraphs: numberedParagraphs("Last", 3)},
+	))
 }
 
 // rowWith returns the first row of the formatted book whose text holds s.
@@ -252,19 +236,14 @@ func TestNoContents(t *testing.T) {
 // longTOCBook writes an FB2 book of n chapters of two paragraphs each.
 func longTOCBook(tb testing.TB, n int) string {
 	tb.Helper()
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><book-title>Long</book-title></title-info></description><body>`)
+	b := testsupport.Book{Title: "Long"}
 	for i := range n {
-		fmt.Fprintf(&b, "<section><title><p>Chapter %d</p></title><p>First of %d.</p><p>Second of %d.</p></section>\n", i+1, i+1, i+1)
+		b.Sections = append(b.Sections, testsupport.Section{
+			Title:      fmt.Sprintf("Chapter %d", i+1),
+			Paragraphs: []string{fmt.Sprintf("First of %d.", i+1), fmt.Sprintf("Second of %d.", i+1)},
+		})
 	}
-	b.WriteString("</body></FictionBook>\n")
-	path := filepath.Join(tb.TempDir(), "long.fb2")
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
-		tb.Fatal(err)
-	}
-	return path
+	return fb2Book(tb, "long.fb2", b)
 }
 
 // The cost of a table of 5000 entries: reading the book with it, and the

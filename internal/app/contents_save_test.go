@@ -2,13 +2,11 @@ package app
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/harleypig/termreader/internal/common"
 	cf "github.com/harleypig/termreader/internal/config"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The other side of TestGoToEntryWhereTheReaderIsSavesNothing (#160): since
@@ -29,24 +27,11 @@ import (
 // position, so only the place tells the two jumps apart.
 func shortEndBook(t *testing.T) string {
 	t.Helper()
-	var b strings.Builder
-	for i := range 40 {
-		fmt.Fprintf(&b, "<p>One, paragraph %d.</p>\n", i+1)
-	}
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Short end</book-title></title-info></description>
-<body>
-<section><title><p>Chapter 1</p></title>` + b.String() + `</section>
-<section><title><p>Short A</p></title><p>A one.</p><p>A two.</p></section>
-<section><title><p>Short B</p></title><p>B one.</p><p>B two.</p></section>
-</body></FictionBook>
-`
-	path := filepath.Join(t.TempDir(), "shortend.fb2")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return fb2Book(t, "shortend.fb2", doeBook("Short end",
+		testsupport.Section{Title: "Chapter 1", Paragraphs: numberedParagraphs("One", 40)},
+		testsupport.Section{Title: "Short A", Paragraphs: []string{"A one.", "A two."}},
+		testsupport.Section{Title: "Short B", Paragraphs: []string{"B one.", "B two."}},
+	))
 }
 
 // heldTop is the last position the display would give the session for a
