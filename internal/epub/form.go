@@ -243,11 +243,14 @@ func (c *converter) formStyleElement() {
 }
 
 // formSheetsChanged notes what the selectors of the document's stylesheets
-// need of its elements (cssSheet.need, attrs).
+// need of its elements (cssSheet.need, attrs, has). A count of the
+// document's elements made ahead (shape.go) that did not keep an
+// attribute they now name is made again when next needed.
 func (c *converter) formSheetsChanged() {
-	c.formNeed, c.formAttrs = 0, nil
+	c.formNeed, c.formAttrs, c.formHas = 0, nil, nil
 	for _, sheet := range c.formSheets {
 		c.formNeed |= sheet.need
+		c.formHas = append(c.formHas, sheet.has...)
 		for a := range sheet.attrs {
 			if c.formAttrs == nil {
 				c.formAttrs = map[string]bool{}
@@ -255,17 +258,92 @@ func (c *converter) formSheetsChanged() {
 			c.formAttrs[a] = true
 		}
 	}
+	if len(c.formHas) > maxMemoHas {
+		c.formNeed |= needAll
+	}
+	if c.shape != nil {
+		for a := range c.formAttrs {
+			if !c.shape.keep[a] {
+				c.shapeStale = true
+			}
+		}
+	}
 }
 
 // formSubject makes the subject of an element opening, for the selectors
 // (selector.go): its place among the elements of the one around it, or of
-// the document.
+// the document. Where the selectors need what follows an element, it is
+// the one counted ahead (shapeSubject).
 func (c *converter) formSubject(name string, attrs map[string]string) *subject {
 	in := &c.formTop
 	if n := len(c.stack); n > 0 {
 		in = &c.stack[n-1].kids
 	}
-	return newSubject(name, attrs, in, len(c.stack) == 0, c.formNeed&needAll != 0)
+	ord := c.formOrd
+	c.formOrd++
+	types := c.formNeed&needAll != 0
+	if c.formNeed&needFollow != 0 {
+		if s := c.shapeSubject(ord, name); s != nil {
+			in.add(s, types)
+			return s
+		}
+	}
+	s := newSubject(name, attrs, in, len(c.stack) == 0, types)
+	s.ord = ord
+	return s
+}
+
+// shapeSubject returns the subject counted ahead of the element numbered
+// ord, counting the document first where it was not, or was with fewer
+// attributes than its selectors now name; nil where it cannot be had.
+// The count and the converter agree where every element has the name and
+// the element around it they have in the count.
+func (c *converter) shapeSubject(ord int32, name string) *subject {
+	if c.shapeLost {
+		return nil
+	}
+	if c.shape == nil || c.shapeStale {
+		if c.shapeScans >= maxShapeScans {
+			c.loseShape("its stylesheets named new attributes more than " +
+				strconv.Itoa(maxShapeScans) + " times")
+			return nil
+		}
+		c.shapeScans++
+		c.shape, c.shapeStale = scanShape(c.data, c.formAttrs), false
+		c.shape.cost = c.formCost
+		c.shapeKnown()
+	}
+	parent := int32(-1)
+	if n := len(c.stack); n > 0 && c.stack[n-1].sub != nil {
+		parent = c.stack[n-1].sub.ord
+	}
+	if int(ord) >= len(c.shape.subs) || c.shape.subs[ord].name != name || c.shape.parent[ord] != parent {
+		c.loseShape("its elements were counted otherwise ahead than as read")
+		return nil
+	}
+	return c.shape.subs[ord]
+}
+
+// shapeKnown gives the subjects made before the document was counted, the
+// open elements and those before each, what was counted of them.
+func (c *converter) shapeKnown() {
+	sh := c.shape
+	for i := range c.stack {
+		for s := c.stack[i].sub; s != nil && s.shape != sh; s = s.prev {
+			if int(s.ord) < len(sh.subs) && sh.subs[s.ord].name == s.name {
+				k := sh.subs[s.ord]
+				s.fromEnd, s.typeFromEnd, s.empty, s.shape = k.fromEnd, k.typeFromEnd, k.empty, sh
+			}
+		}
+	}
+}
+
+// loseShape notes that what follows an element is not known in the
+// document, and why: the selectors that need it match nothing there.
+func (c *converter) loseShape(why string) {
+	c.shapeLost = true
+	c.form.table.PassOver(c.form.doc, "what follows an element is not known: "+why+
+		"; :last-child, :has() and the like match nothing here")
 }
 
 // passedSelectors says why n selectors were passed over.
@@ -274,7 +352,7 @@ func passedSelectors(n int) string {
 	if n == 1 {
 		what = " selector of a kind"
 	}
-	return strconv.Itoa(n) + what + " not read yet (~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)"
+	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)"
 }
 
 // formOpen gives the element just pushed its look.
@@ -307,7 +385,7 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 	// right before it is not remembered
 	cacheable := key.parent >= 0 && !fb.spent && c.formNeed&needAll == 0
 	if cacheable && c.formNeed != 0 {
-		key.other = sub.key(c.formNeed)
+		key.other = sub.key(c.formNeed, c.formHas)
 	}
 	e.formFirst = len(c.lines)
 	if memo, ok := c.formMemo[key]; ok && cacheable && c.formCost(1) {
@@ -448,7 +526,7 @@ func hiddenStyle(s fb2text.Style) bool {
 // work it could.
 func (c *converter) couldShow(s *subject) bool {
 	for _, sheet := range c.formSheets {
-		if sheet.undoAny {
+		if sheet.undoAny || c.shapeLost && sheet.need&needFollow != 0 && sheet.showsFollowing {
 			return true
 		}
 		for i := range sheet.undo {
@@ -672,6 +750,14 @@ func (c *converter) matchFrom(r *cssRule, k int, s *subject, up int) (ok, within
 			return false, true
 		}
 		return c.matchFrom(r, k-1, s.prev, up)
+	case '~':
+		for p := s.prev; p != nil; p = p.prev {
+			ok, within := c.matchFrom(r, k-1, p, up)
+			if ok || !within {
+				return ok, within
+			}
+		}
+		return false, true
 	}
 	for j := up; j >= 0; j-- {
 		a := &c.stack[j]

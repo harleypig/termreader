@@ -269,6 +269,19 @@ type converter struct {
 	formNeed  int
 	formAttrs map[string]bool
 	formTop   sibling
+	// formHas are the relative selectors of :has() the document's
+	// selectors name; formOrd is the number of the next element. Where the
+	// selectors need what follows an element, shape is the document's
+	// elements counted ahead (shape.go) from data, the document, shapeScans
+	// how many times, shapeStale tells that it is to be counted again, and
+	// shapeLost that it cannot be had
+	formHas    []*hasArg
+	formOrd    int32
+	data       []byte
+	shape      *docShape
+	shapeScans int
+	shapeStale bool
+	shapeLost  bool
 	// putDepth is how many elements have been open since the last
 	// character put: those open on both sides of the spaces before the
 	// next one (formSpace)
@@ -335,6 +348,9 @@ func convertDocument(data []byte, findIDs bool, boxes *boxFinder) document {
 // the same either way.
 func convertDocumentForm(data []byte, findIDs bool, boxes *boxFinder, form *formBook) document {
 	c := &converter{open: map[string]int{}, findIDs: findIDs, boxes: boxes, form: form}
+	if form != nil {
+		c.data = data
+	}
 
 	z := html.NewTokenizer(bytes.NewReader(data))
 	z.AllowCDATA(true)

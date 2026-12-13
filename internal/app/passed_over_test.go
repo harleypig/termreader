@@ -11,7 +11,7 @@ import (
 // with -show-passed-over: its stylesheet's unread selectors first, of the
 // two parts passed over.
 const cascadeNotice = "styles: 2 passed over, first: OEBPS/cascade.css: 1 selector of a kind not read yet " +
-	"(~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)"
+	"(a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)"
 
 // The notice of what of a book's styles was passed over (#190, decision
 // 5): the first part and why, the count first where there are more.

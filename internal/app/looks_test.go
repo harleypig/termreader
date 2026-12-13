@@ -21,6 +21,9 @@ import (
 var stylesheetKinds = map[string]bool{
 	"epub-style-example": true, "epub-style-cascade": true, "epub-style-looks": true, "epub-voices": true,
 	"epub-se-selectors": true,
+	// bold, small capitals, capitals and italic chosen by the selectors
+	// that need what follows (#190)
+	"epub-following": true,
 }
 
 // shownBook formats book as a session with conf shows it at width, and

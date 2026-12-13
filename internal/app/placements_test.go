@@ -23,6 +23,9 @@ var layoutKinds = map[string]bool{
 	// laid out by the selectors of step 5: a letter set in, its dateline
 	// and valediction set right, paragraphs not indented by their place
 	"epub-se-selectors": true,
+	// by the selectors that need what follows: a paragraph set right, one
+	// not indented, a quotation set in (#190)
+	"epub-following": true,
 }
 
 // hiddenKinds are the test books whose styles leave a block out for

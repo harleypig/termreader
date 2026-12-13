@@ -85,7 +85,7 @@ blockquote { margin: 0 2em; }
 	HiddenUnsureCSS = `.sr { display: none; }
 @supports (not-a-property: 1) { .sr { display: block; } }
 .note { display: none; }
-section:has(> h2) .note { display: block; }
+section:has(> h2 + p) .note { display: block; }
 `
 	HiddenUnsureHTML = `<p>Shown.</p>
 <p class="sr">Hidden, unless an @supports shows it.</p>
