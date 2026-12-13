@@ -18,7 +18,7 @@ import (
 
 // cascadeOpening is how the notice of epub-style-cascade begins: the count
 // of what was passed over, and the first of it.
-const cascadeOpening = "styles: 2 passed over, first: OEBPS/cascade.css: 2 selectors"
+const cascadeOpening = "styles: 2 passed over, first: OEBPS/cascade.css: 1 selector of"
 
 // openPassedOver opens epub-style-cascade, which has a missing stylesheet
 // and selectors not read yet, at cols x rows, the session told to say what

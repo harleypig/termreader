@@ -74,7 +74,7 @@ func TestLayoutRestScreens(t *testing.T) {
 			{"  Shown first.", "  Visible again inside.", "  Shown last."},
 		}},
 		{"epub-hidden-unsure", [][]string{
-			{"  Shown.", "  Hidden, unless an @supports shows it.", "  Hidden, unless a child selector shows", "it."},
+			{"  Shown.", "  Hidden, unless an @supports shows it.", "  Hidden, unless a :has() selector shows", "it."},
 		}},
 	} {
 		got := kindScreen(t, c.kind, "on", 40)
