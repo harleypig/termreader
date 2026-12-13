@@ -100,7 +100,9 @@ func (s *Session) restorePosition(fileName string) {
 
 // GuessNotice is what the bottom line of the reader says when a book is
 // opened at a place that is a guess: it was saved by an earlier version as
-// a line and a number of lines only, and the book's file has changed since.
+// a line and a number of lines only, and the book's file has changed since;
+// or the text it was saved on is not in the book as it is read now
+// (findPlace).
 const GuessNotice = "this book has changed since it was read: the place it opened at is a guess"
 
 // restorePlace returns the line to show first for a saved place, and the
@@ -145,10 +147,11 @@ func (s *Session) stampFile(fileName string) {
 // now (followMark): the file of the book has changed, or what the parser
 // makes of it. If that text is nowhere, the place goes beside the text that
 // was next to it; if that is gone as well, the saved number decides. Either
-// way the reader is not told. A place that is not in the book any
-// more - its file has changed since - is the nearest that is, and the place
-// of the line found takes its place then. The place returned has no mark and
-// no file: they are taken again when the place is saved (savedPlace).
+// way the place is a guess, and the reader is told so once (GuessNotice,
+// #160). A place that is not in the book any more - its file has changed
+// since - is the nearest that is, and the place of the line found takes its
+// place then. The place returned has no mark and no file: they are taken
+// again when the place is saved (savedPlace).
 //
 // Without a place - the last file and the records of earlier versions have
 // none - the line is found by proportion from the saved line and number of
@@ -160,6 +163,9 @@ func (s *Session) findPlace(place *common.Place, position, total int) (int, comm
 	}
 
 	found, _ := followMark(s.book.parsed, *place)
+	if !s.holdsText(found.Paragraph, place.Mark) {
+		s.placeNotice = GuessNotice
+	}
 	found = common.Place{Paragraph: found.Paragraph, Offset: found.Offset}
 	line := fbutils.RowOf(s.lines, found.Paragraph, found.Offset)
 	if s.ownText(found.Paragraph, place.Mark) {
@@ -169,6 +175,22 @@ func (s *Session) findPlace(place *common.Place, position, total int) (int, comm
 		return line, s.placeAt(line)
 	}
 	return line, found
+}
+
+// holdsText tells whether a line of the open book holds the text a mark
+// was taken of, as it is or with words put before it (ownShift): a place
+// followed there with the mark is on its own text. True for a mark that is
+// no mark, or none, which tells nothing of the text.
+func (s *Session) holdsText(line int, mark string) bool {
+	parts := strings.Split(mark, ".")
+	if len(parts) != 3 {
+		return true
+	}
+	if line < 0 || line >= len(s.book.parsed) {
+		return false
+	}
+	_, ok := ownShift(s.book.parsed[line].Text, parts[0])
+	return ok
 }
 
 // ownText tells whether a line of the open book has the text a mark was
