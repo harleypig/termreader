@@ -235,7 +235,7 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 		LastName:  "Doe",
 		Title:     "Sample Book",
 		Sequence:  "Samples",
-		// testdata/sample.fb2 is number 1 of its series
+		// the sample book is number 1 of its series (sampleFB2)
 		SequenceNumber: "1",
 		Language:       "en",
 		Genre:          "sf",
@@ -245,9 +245,10 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 	}
 }
 
+// epubPage returns an XHTML document of an EPUB with the content of its
+// body.
 func epubPage(body string) string {
-	return `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>` +
-		body + `</body></html>`
+	return testsupport.XHTML("x", body)
 }
 
 // writeArchive creates a zip archive with the given files, name and content
