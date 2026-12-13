@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/harleypig/termreader/internal/common"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // endTargetEPUB writes an EPUB whose table of contents has an entry for a
@@ -16,26 +17,12 @@ func endTargetEPUB(t *testing.T) string {
 	t.Helper()
 	long := strings.Repeat("A paragraph of the story that wraps into rows. ", 6) + "字"
 	more := strings.Repeat("<p>"+strings.Repeat("More of the story after it. ", 4)+"</p>", 30)
-	opf := `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>End</dc:title><dc:creator>Jane Doe</dc:creator></metadata>
-  <manifest>
-    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
-    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
-  </manifest>
-  <spine toc="ncx"><itemref idref="ch1"/></spine>
-</package>`
-	ncx := `<?xml version="1.0" encoding="UTF-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>
-<navPoint id="n1"><navLabel><text>Chapter One</text></navLabel><content src="ch1.xhtml"/></navPoint>
-<navPoint id="n2"><navLabel><text>The end of it</text></navLabel><content src="ch1.xhtml#e"/></navPoint>
-</navMap></ncx>`
-	return writeArchive(t, "end.epub",
-		"mimetype", "application/epub+zip",
-		"META-INF/container.xml", epubContainer,
-		"OEBPS/content.opf", opf,
-		"OEBPS/toc.ncx", ncx,
-		"OEBPS/ch1.xhtml", epubPage(`<h1>Chapter One</h1><p>`+long+` <a id="e"></a></p>`+more))
+	return ncxEPUB(t, "end.epub", "End",
+		[]string{
+			testsupport.NavPoint("n1", "Chapter One", "ch1.xhtml"),
+			testsupport.NavPoint("n2", "The end of it", "ch1.xhtml#e"),
+		},
+		`<h1>Chapter One</h1><p>`+long+` <a id="e"></a></p>`+more)
 }
 
 // lastRowOf returns the last row of the session that holds text of line,
