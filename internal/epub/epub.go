@@ -185,6 +185,7 @@ func readBookForm(r io.ReaderAt, size int64, parseBody bool, toc *contents, boxe
 	// and what reading and matching them costs is bounded for the whole book
 	var styleRead int64
 	var styleWork int
+	boxesSpent := false
 	// the form reads its own, with its own count, so it never changes a box
 	var form *formBook
 	if table != nil {
@@ -227,6 +228,13 @@ func readBookForm(r io.ReaderAt, size int64, parseBody bool, toc *contents, boxe
 			}
 		}
 		text := convertDocumentForm(data, true, finder, docForm)
+		if table != nil && finder != nil && !boxesSpent && styleWork > maxStyleWork {
+			// told where -show-passed-over tells what the form passed over
+			// (#160); the ordinary screen says nothing of it
+			boxesSpent = true
+			table.PassOver(doc.Name, "the work of finding boxes by the stylesheets reached its bound here: "+
+				"from here on only an author's note makes a box")
+		}
 		for i := range text.lines {
 			a.pictureRefs(dir, text.lines[i].Pictures)
 		}
