@@ -43,15 +43,16 @@ func TestFormStandardEbooksShape(t *testing.T) {
 		}
 	}
 	passed := fmt.Sprint(table.PassedOver)
-	if !strings.Contains(passed, "core.css 2 selectors") || strings.Contains(passed, "could show it") {
-		t.Errorf("passed over %s, want core.css's two selectors and no unsure block", passed)
+	if len(table.PassedOver) != 0 {
+		t.Errorf("passed over %s, want nothing", passed)
 	}
 }
 
 // What each selector kind reads, and what it is passed over for.
 //
-// Falsifier: a kind read that should be passed over (a pseudo-class that
-// needs what follows, "~"), or one passed over that is read; a
+// Falsifier: a kind read that should be passed over (:has() of two
+// compounds, :has() in :has()), or one passed over that is read (a
+// pseudo-class that needs what follows, "~"); a
 // pseudo-element counted as able to show a block; specificity counting an
 // id as a class.
 func TestParseSelector(t *testing.T) {
@@ -67,12 +68,19 @@ func TestParseSelector(t *testing.T) {
 		{`*|*[ *|type = x i ]`, true, true, 256, 1},
 		{`p:not(.a, #b, [lang|=en])`, true, true, 1<<16 + 1, 1},
 		{`:root`, true, true, 256, 1},
-		{`h2 ~ p`, false, true, 0, 0},
-		{`p:last-child`, false, true, 0, 0},
-		{`section:has(> p)`, false, true, 0, 0},
+		{`h2 ~ p`, true, true, 2, 2},
+		{`p:last-child`, true, true, 257, 1},
+		{`section:has(> p)`, true, true, 2, 1},
+		{`li:only-of-type:empty:nth-last-child(2n+1)`, true, true, 3*256 + 1, 1},
+		{`div:has(.a, #b)`, true, true, 1<<16 + 1, 1},
+		{`section:has(> h2 + p)`, false, true, 0, 0},
+		{`a:has(b:has(c))`, false, true, 0, 0},
+		{`p:nth-last-child(2n of .a)`, false, true, 0, 0},
 		{`a:hover`, false, true, 0, 0},
-		{`p::before`, false, false, 0, 0},
-		{`p + p:after`, false, false, 0, 0},
+		{`p::before`, true, false, 2, 1},
+		{`p + p:after`, true, false, 3, 2},
+		{`p::first-line`, false, false, 0, 0},
+		{`p::before::after`, false, false, 0, 0},
 		{`p..x`, false, true, 0, 0},
 		{`p >`, false, true, 0, 0},
 		{`p:nth-child(2n of .a)`, false, true, 0, 0},

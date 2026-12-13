@@ -203,9 +203,11 @@ func (s *Session) ownText(line int, mark string) bool {
 
 // A row of space between two paragraphs (fbutils.Space, FrameSpace) begins
 // no text: it carries the place of the row of text below it, and RowOf
-// never finds it. So that a reader who left one at the top finds it there
-// again, after a resize as after the next start (#160), the place it holds
-// is one character past the end of the line of the row of text before it,
+// never finds it; nor does it find a row of a scene (SceneAbove,
+// SceneBelow, #190), which is taken for a row of space here (isSpace). So
+// that a reader who left one at the top finds it there again, after a
+// resize as after the next start (#160), the place it holds is one
+// character past the end of the line of the row of text before it,
 // which no text has. rowOfPlace finds that place at the first row of space
 // after that line; a later row of the same run is found at that first one,
 // and where there is no space after the line, at the text that follows it,
@@ -254,9 +256,10 @@ func (s *Session) rowOfPlace(place common.Place) int {
 }
 
 // isSpace tells whether a row of this kind is a row of space between two
-// paragraphs.
+// paragraphs, or a row of a scene (fbutils.Layout.Scenes), which holds a
+// place as a row of space does (#190).
 func isSpace(f fbutils.Frame) bool {
-	return f == fbutils.Space || f == fbutils.FrameSpace
+	return f == fbutils.Space || f == fbutils.FrameSpace || f == fbutils.SceneAbove || f == fbutils.SceneBelow
 }
 
 // inBook tells whether a place is one of the open book: a character of one

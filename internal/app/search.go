@@ -324,6 +324,14 @@ const addedChar = -2
 func rowChars(row fbutils.Row, text []rune) []int {
 	shown := []rune(row.Text)
 	chars := make([]int, len(shown))
+	// a row that holds no text of the book shows none, though a scene's
+	// has characters (#190)
+	if row.Frame.IsRule() {
+		for i := range chars {
+			chars[i] = -1
+		}
+		return chars
+	}
 	for _, m := range row.Marks {
 		if m.Kind != fbutils.Added {
 			continue

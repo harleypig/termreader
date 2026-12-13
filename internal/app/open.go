@@ -108,6 +108,11 @@ type Book struct {
 	// it is not.
 	named      map[string]int
 	voicesNote string
+	// scenes is what is drawn by a line that is no text of the book, by its
+	// index (scenes.go); nil where nothing is. scenesNote says how many
+	// lines have text added that is not drawn; "" where none has.
+	scenes     map[int]fbutils.Scenes
+	scenesNote string
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or

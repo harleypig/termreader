@@ -1199,6 +1199,15 @@ type Layout struct {
 	// RowOf finds a place in it at the row before it. The line is not
 	// changed.
 	Hide func(line int) bool
+	// Scenes, where not nil, gives for a line by its index what is drawn by
+	// it that is no text of the book (#190), where ok is true: Before in a
+	// SceneAbove row right above its rows, below the space above it, and
+	// After in a SceneBelow row right below them, above the space below
+	// it, each as wide as the line's rows; Here in the empty row of an
+	// EmptyLine, which keeps its place. A scene of a line inside a box with
+	// sides, and the After of the last line shown, are not drawn. The
+	// lines are not changed, and no place moves.
+	Scenes func(line int) (s Scenes, ok bool)
 }
 
 // FormatLayout is FormatRows with the space between paragraphs and the
@@ -1249,6 +1258,12 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 		}
 	}
 
+	// the last line shown, whose After is not drawn: no text follows it
+	lastShown := len(parsed) - 1
+	for layout.Hide != nil && lastShown >= 0 && layout.Hide(lastShown) {
+		lastShown--
+	}
+
 	for ind, line := range parsed {
 		if layout.Hide != nil && layout.Hide(ind) {
 			continue
@@ -1296,13 +1311,26 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 				marks = m
 			}
 		}
+		var scenes Scenes
+		if layout.Scenes != nil {
+			scenes, _ = layout.Scenes(ind)
+		}
 		rows := formatLine(parsed, ind, marks, layout.Links, here, width, justify, len(formatted) > 0, &inEpi, &epiWidth)
+		if line.Kind == EmptyLine && len(rows) == 1 && !scenes.Here.IsZero() {
+			rows[0].Text = scenes.Here.row(width)
+		}
 		if inBox && sides {
 			for k := range rows {
 				rows[k].Frame, rows[k].Indent = FrameText, indent
 			}
+		} else if !scenes.Before.IsZero() && len(rows) > 0 {
+			formatted = append(formatted, Row{Text: scenes.Before.row(width), Line: ind, Frame: SceneAbove})
 		}
 		formatted = append(formatted, rows...)
+		if !(inBox && sides) && !scenes.After.IsZero() && len(rows) > 0 && ind < lastShown {
+			last := rows[len(rows)-1]
+			formatted = append(formatted, Row{Text: scenes.After.row(width), Line: ind, Offset: last.Offset, Frame: SceneBelow})
+		}
 		afterParagraph = line.Kind == Paragraph
 		if inBox && line.Box&BoxEnd != 0 {
 			closeBox()

@@ -6,19 +6,26 @@ import (
 	"strings"
 )
 
-// What the form reads of a selector (#190, step 5; the rest of a
+// What the form reads of a selector (#190, steps 5 and 6; the rest of a
 // stylesheet is css.go's). Compounds joined as descendants (" "), as a
-// child (">") or as the element right after another ("+"). In a compound:
-// an element or "*", classes, an id, attributes - there, or with a value
-// matched by =, ~=, |=, ^=, $= or *=, and the i flag - in a namespace
-// written as a prefix ("epub|type" is the attribute epub:type, "*|type"
-// one of any prefix), and the pseudo-classes told as an element opens:
-// :first-child, :first-of-type, :nth-child(), :nth-of-type(), :root, and
-// :not() of compounds. Passed over, and counted: "~", which would look
-// back over every element before; the pseudo-classes that need what
-// follows the element (:last-child, :only-child, :has(), :empty and the
-// like) or a reader's act (:hover); and a selector that ends in a
-// pseudo-element (::before), which styles no element.
+// child (">"), as the element right after another ("+") or as one after
+// another of the same parent ("~"). In a compound: an element or "*",
+// classes, an id, attributes - there, or with a value matched by =, ~=,
+// |=, ^=, $= or *=, and the i flag - in a namespace written as a prefix
+// ("epub|type" is the attribute epub:type, "*|type" one of any prefix),
+// and the pseudo-classes :first-child, :first-of-type, :nth-child(),
+// :nth-of-type(), :root and :not() of compounds, told as an element opens,
+// and :last-child, :only-child, :last-of-type, :only-of-type,
+// :nth-last-child(), :nth-last-of-type(), :empty and :has(), which need
+// what follows the element: the form counts the document's elements ahead
+// of reading it (shape.go). :has() reads relative selectors of one
+// compound: a descendant, a child (">"), the element right after ("+") or
+// one after ("~"). Passed over, and counted: a pseudo-class of a reader's
+// act (:hover), :has() of more than one compound, :nth-child(... of ...),
+// and a selector that ends in a pseudo-element other than ::before and
+// ::after (::first-line), which styles no element. A selector that ends
+// in ::before or ::after (or :before, :after) is read for what it adds
+// before or after the element (selector.gen).
 
 // attrTest is an attribute a compound names: a namespace prefix ("" for
 // none, "*" for any), a name in lower case, and how its value is matched.
@@ -31,7 +38,7 @@ type attrTest struct {
 	fold bool
 }
 
-// The pseudo-classes the form reads.
+// The pseudo-classes the form reads (see the notes above).
 const (
 	pseudoFirstChild = iota + 1
 	pseudoFirstType
@@ -39,14 +46,32 @@ const (
 	pseudoNthType
 	pseudoRoot
 	pseudoNot
+	pseudoLastChild
+	pseudoOnlyChild
+	pseudoLastType
+	pseudoOnlyType
+	pseudoNthLastChild
+	pseudoNthLastType
+	pseudoEmpty
+	pseudoHas
 )
 
-// pseudoTest is a pseudo-class of a compound: for :nth-child() and
-// :nth-of-type() its a and b (an+b), for :not() the compounds it names.
+// pseudoTest is a pseudo-class of a compound: for :nth-child() and the
+// like its a and b (an+b), for :not() the compounds it names, for :has()
+// its relative selectors.
 type pseudoTest struct {
 	kind int
 	a, b int
 	not  []compound
+	has  []*hasArg
+}
+
+// hasArg is a relative selector of :has(): the combinator before its one
+// compound (' ', '>', '+' or '~') and the compound. A document's shape
+// keeps which elements have it (docShape.hasAt).
+type hasArg struct {
+	comb byte
+	c    compound
 }
 
 // What a document's elements must carry for its selectors to be matched,
@@ -60,8 +85,16 @@ const (
 	needFirst
 	// needAll: positions the memo cannot key by the element before it:
 	// :nth-child(), :first-of-type and the like, "+" after "+" or after a
-	// position
+	// position, "~"
 	needAll
+	// needLast: :last-child or :only-child
+	needLast
+	// needEmpty: :empty
+	needEmpty
+	// needHas: :has()
+	needHas
+	// needFollow: what follows an element, counted ahead (shape.go)
+	needFollow
 )
 
 // maxNotDepth is how deep :not() inside :not() is read; deeper is passed
@@ -77,15 +110,37 @@ type selector struct {
 	spec  int
 	need  int
 	attrs []string
+	has   []*hasArg
+	gen   byte
 }
+
+// What a selector styles: the element, or what is added before or after
+// it (::before, ::after).
+const (
+	genNone byte = iota
+	genBefore
+	genAfter
+	genOther
+)
 
 // parseSelector reads one selector of a list. ok is false for one of a
 // kind the form does not read; styles is false, of such a one, where it
-// ends in a pseudo-element and so styles no element.
+// ends in a pseudo-element and so styles no element. One that ends in
+// ::before or ::after has gen set, and styles false.
 func parseSelector(text string) (sel selector, ok, styles bool) {
 	text = strings.TrimSpace(text)
-	if pseudoElement(text) {
+	gen, rest := pseudoElement(text)
+	switch gen {
+	case genOther:
 		return selector{}, false, false
+	case genBefore, genAfter:
+		sel, ok, _ = parseSelector(rest)
+		if !ok || sel.gen != genNone {
+			return selector{}, false, false
+		}
+		// a pseudo-element counts as an element
+		sel.gen, sel.spec = gen, sel.spec+1
+		return sel, true, false
 	}
 	p := selScan{s: text}
 	for {
@@ -100,7 +155,7 @@ func parseSelector(text string) (sel selector, ok, styles bool) {
 		}
 		comb := byte(' ')
 		switch p.s[p.i] {
-		case '>', '+':
+		case '>', '+', '~':
 			comb = p.s[p.i]
 			p.i++
 			p.spaces()
@@ -115,6 +170,10 @@ func parseSelector(text string) (sel selector, ok, styles bool) {
 		sel.comb = append(sel.comb, comb)
 	}
 	for k, comb := range sel.comb {
+		if comb == '~' {
+			sel.need |= needAll
+			continue
+		}
 		if comb != '+' {
 			continue
 		}
@@ -157,26 +216,33 @@ func splitSelectors(list string) []string {
 	return append(out, list[start:])
 }
 
-// pseudoElement tells whether a selector ends in a pseudo-element:
-// "::name", or the four CSS 2 wrote with one colon.
-func pseudoElement(text string) bool {
-	last := text[strings.LastIndexAny(text, " >+~")+1:]
-	if strings.Contains(last, "::") {
-		return true
-	}
-	lower := strings.ToLower(last)
-	for _, old := range []string{":before", ":after", ":first-line", ":first-letter"} {
-		if strings.HasSuffix(lower, old) {
-			return true
+// pseudoElement tells which pseudo-element a selector ends in: genBefore
+// or genAfter for ::before and ::after, genOther for another ("::name",
+// or the two other CSS 2 wrote with one colon), genNone for none; rest is
+// the selector without it.
+func pseudoElement(text string) (gen byte, rest string) {
+	start := strings.LastIndexAny(text, " >+~") + 1
+	last := strings.ToLower(text[start:])
+	for _, g := range []struct {
+		name string
+		gen  byte
+	}{{"::before", genBefore}, {"::after", genAfter}, {":before", genBefore}, {":after", genAfter}} {
+		if strings.HasSuffix(last, g.name) {
+			return g.gen, text[:len(text)-len(g.name)]
 		}
 	}
-	return false
+	if strings.Contains(last, "::") || strings.HasSuffix(last, ":first-line") || strings.HasSuffix(last, ":first-letter") {
+		return genOther, ""
+	}
+	return genNone, text
 }
 
-// selScan reads a selector from s, at i.
+// selScan reads a selector from s, at i; inHas is true inside :has(),
+// where :has() is not read, as CSS has it.
 type selScan struct {
-	s string
-	i int
+	s     string
+	i     int
+	inHas bool
 }
 
 // spaces steps over white space, and tells whether there was any.
@@ -265,14 +331,21 @@ loop:
 				return c, false
 			}
 			c.pseudos = append(c.pseudos, t)
-			if t.kind == pseudoNot {
+			switch t.kind {
+			case pseudoNot:
 				best := 0
 				for _, n := range t.not {
 					best = max(best, n.spec)
 					c.cost += n.cost
 				}
 				c.spec += best
-			} else {
+			case pseudoHas:
+				best := 0
+				for _, a := range t.has {
+					best = max(best, a.c.spec)
+				}
+				c.spec += best
+			default:
 				c.spec += 256
 			}
 		default:
@@ -359,7 +432,26 @@ func (p *selScan) pseudo(sel *selector, depth int) (pseudoTest, bool) {
 		return pseudoTest{kind: pseudoFirstType}, true
 	case "root":
 		return pseudoTest{kind: pseudoRoot}, true
-	case "nth-child", "nth-of-type", "not":
+	case "last-child":
+		sel.need |= needLast | needFollow
+		return pseudoTest{kind: pseudoLastChild}, true
+	case "only-child":
+		sel.need |= needFirst | needLast | needFollow
+		return pseudoTest{kind: pseudoOnlyChild}, true
+	case "last-of-type", "only-of-type":
+		sel.need |= needAll | needFollow
+		if name == "last-of-type" {
+			return pseudoTest{kind: pseudoLastType}, true
+		}
+		return pseudoTest{kind: pseudoOnlyType}, true
+	case "empty":
+		sel.need |= needEmpty | needFollow
+		return pseudoTest{kind: pseudoEmpty}, true
+	case "nth-child", "nth-of-type", "nth-last-child", "nth-last-of-type", "not":
+	case "has":
+		if p.inHas {
+			return pseudoTest{}, false
+		}
 	default:
 		return pseudoTest{}, false
 	}
@@ -367,13 +459,14 @@ func (p *selScan) pseudo(sel *selector, depth int) (pseudoTest, bool) {
 	if !ok {
 		return pseudoTest{}, false
 	}
-	if name == "not" {
+	switch name {
+	case "not":
 		if depth >= maxNotDepth {
 			return pseudoTest{}, false
 		}
 		t := pseudoTest{kind: pseudoNot}
 		for _, part := range splitSelectors(arg) {
-			q := selScan{s: strings.TrimSpace(part)}
+			q := selScan{s: strings.TrimSpace(part), inHas: p.inHas}
 			c, good := q.compound(sel, depth+1)
 			if !good || q.i != len(q.s) {
 				return pseudoTest{}, false
@@ -381,17 +474,45 @@ func (p *selScan) pseudo(sel *selector, depth int) (pseudoTest, bool) {
 			t.not = append(t.not, c)
 		}
 		return t, true
+	case "has":
+		return p.hasArgs(sel, arg, depth)
 	}
 	a, b, good := parseNth(arg)
 	if !good {
 		return pseudoTest{}, false
 	}
 	sel.need |= needAll
-	kind := pseudoNthChild
-	if name == "nth-of-type" {
-		kind = pseudoNthType
+	kind := map[string]int{"nth-child": pseudoNthChild, "nth-of-type": pseudoNthType,
+		"nth-last-child": pseudoNthLastChild, "nth-last-of-type": pseudoNthLastType}[name]
+	if kind == pseudoNthLastChild || kind == pseudoNthLastType {
+		sel.need |= needFollow
 	}
 	return pseudoTest{kind: kind, a: a, b: b}, true
+}
+
+// hasArgs reads the relative selectors of :has(): each one compound, with
+// a combinator before it or none (a descendant). One of more compounds
+// makes the whole selector one not read.
+func (p *selScan) hasArgs(sel *selector, arg string, depth int) (pseudoTest, bool) {
+	t := pseudoTest{kind: pseudoHas}
+	for _, part := range splitSelectors(arg) {
+		q := selScan{s: strings.TrimSpace(part), inHas: true}
+		a := &hasArg{comb: ' '}
+		if q.i < len(q.s) && strings.IndexByte(">+~", q.s[q.i]) >= 0 {
+			a.comb = q.s[q.i]
+			q.i++
+			q.spaces()
+		}
+		c, good := q.compound(sel, depth+1)
+		if !good || q.i != len(q.s) {
+			return pseudoTest{}, false
+		}
+		a.c = c
+		t.has = append(t.has, a)
+		sel.has = append(sel.has, a)
+	}
+	sel.need |= needHas | needFollow
+	return t, true
 }
 
 // argument reads what is inside the parentheses after a pseudo-class's
@@ -476,17 +597,27 @@ func nthMatches(a, b, n int) bool {
 // subject is an element as selectors see it: its name, classes, id and the
 // attributes the document's selectors name, as written; its place among
 // the elements of its parent, counted from 1, and among those of its
-// name; and the element right before it.
+// name; and the element right before it. Where the document's selectors
+// need what follows an element (shape.go), it knows its place counted
+// from the last element of its parent (fromEnd) and from the last of its
+// name (typeFromEnd), 0 where that was not counted, and whether it holds
+// nothing (empty); ord is its number in the document, and shape what was
+// counted of the document, nil where nothing was.
 type subject struct {
-	name     string
-	classes  classSet
-	rawClass string
-	id       string
-	attrs    []attrValue
-	index    int32
-	ofType   int32
-	prev     *subject
-	root     bool
+	name        string
+	classes     classSet
+	rawClass    string
+	id          string
+	attrs       []attrValue
+	index       int32
+	ofType      int32
+	prev        *subject
+	root        bool
+	fromEnd     int32
+	typeFromEnd int32
+	empty       bool
+	ord         int32
+	shape       *docShape
 }
 
 // attrValue is an attribute of an element: its name as the document
@@ -519,22 +650,32 @@ func newSubject(name string, attrs map[string]string, in *sibling, root, types b
 		}
 	}
 	slices.SortFunc(s.attrs, func(a, b attrValue) int { return strings.Compare(a.key, b.key) })
-	in.count++
-	s.index, s.prev, in.last = in.count, in.last, s
-	if types {
-		if in.ofType == nil {
-			in.ofType = map[string]int32{}
-		}
-		in.ofType[name]++
-		s.ofType = in.ofType[name]
-	}
+	s.prev = in.last
+	s.index, s.ofType = in.add(s, types)
 	return s
+}
+
+// add counts an element in the one around it, or in the document, and
+// returns its place among the elements there and among those of its name
+// (0 without types).
+func (in *sibling) add(s *subject, types bool) (index, ofType int32) {
+	in.count++
+	in.last = s
+	if !types {
+		return in.count, 0
+	}
+	if in.ofType == nil {
+		in.ofType = map[string]int32{}
+	}
+	in.ofType[s.name]++
+	return in.count, in.ofType[s.name]
 }
 
 // key returns what of the subject its look can depend on beside its
 // name, classes and style attribute, as the memo of looks keys it (see
-// the need constants).
-func (s *subject) key(need int) string {
+// the need constants); has are the relative selectors of :has() the
+// document's selectors name.
+func (s *subject) key(need int, has []*hasArg) string {
 	var b strings.Builder
 	if need&needAttrs != 0 {
 		s.writeOwn(&b)
@@ -551,6 +692,22 @@ func (s *subject) key(need int) string {
 	}
 	if need&needFirst != 0 && s.index == 1 {
 		b.WriteByte(2)
+	}
+	if need&needLast != 0 && s.fromEnd == 1 {
+		b.WriteByte(3)
+	}
+	if need&needEmpty != 0 && s.empty {
+		b.WriteByte(4)
+	}
+	if need&needHas != 0 {
+		b.WriteByte(5)
+		for _, a := range has {
+			if s.shape != nil && s.shape.hasAt(a, s.ord) {
+				b.WriteByte('1')
+			} else {
+				b.WriteByte('0')
+			}
+		}
 	}
 	return b.String()
 }
@@ -638,6 +795,22 @@ func (p *compound) matches(s *subject) bool {
 			ok = s.root
 		case pseudoNot:
 			ok = !slices.ContainsFunc(t.not, func(n compound) bool { return n.matches(s) })
+		case pseudoLastChild:
+			ok = s.fromEnd == 1
+		case pseudoOnlyChild:
+			ok = s.index == 1 && s.fromEnd == 1
+		case pseudoLastType:
+			ok = s.typeFromEnd == 1
+		case pseudoOnlyType:
+			ok = s.ofType == 1 && s.typeFromEnd == 1
+		case pseudoNthLastChild:
+			ok = s.fromEnd > 0 && nthMatches(t.a, t.b, int(s.fromEnd))
+		case pseudoNthLastType:
+			ok = s.typeFromEnd > 0 && nthMatches(t.a, t.b, int(s.typeFromEnd))
+		case pseudoEmpty:
+			ok = s.empty
+		case pseudoHas:
+			ok = s.shape != nil && slices.ContainsFunc(t.has, func(a *hasArg) bool { return s.shape.hasAt(a, s.ord) })
 		}
 		if !ok {
 			return false

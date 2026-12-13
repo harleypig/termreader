@@ -23,6 +23,18 @@ var layoutKinds = map[string]bool{
 	// laid out by the selectors of step 5: a letter set in, its dateline
 	// and valediction set right, paragraphs not indented by their place
 	"epub-se-selectors": true,
+	// by the selectors that need what follows: a paragraph set right, one
+	// not indented, a quotation set in (#190)
+	"epub-following": true,
+	// its paragraphs' indent; its scenes are sceneKinds'
+	"epub-scenes": true,
+}
+
+// sceneKinds are the test books whose styles draw a scene (scenes.go), and
+// so have rows that hold no text of the book, or an <hr>'s line, with the
+// layout part on.
+var sceneKinds = map[string]bool{
+	"epub-scenes": true,
 }
 
 // hiddenKinds are the test books whose styles leave a block out for
@@ -38,7 +50,8 @@ var hiddenKinds = map[string]bool{
 }
 
 // lineTexts returns, for each line of the book, the characters of it the
-// rows show, spaces and the rules of fbutils.Placement left out, in the
+// rows show, spaces, the rules of fbutils.Placement and the line of an
+// <hr> (fbutils.Scenes.Here) left out, in the
 // order shown, and fails where they are not the line's own: a row that
 // drops, repeats or moves text. A line hidden shows nothing.
 func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.Row, hidden []bool) []string {
@@ -46,7 +59,7 @@ func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.
 	out := make([]strings.Builder, len(parsed))
 	for _, r := range rows {
 		if !r.Frame.IsRule() {
-			out[r.Line].WriteString(strings.NewReplacer(" ", "", fbutils.RuleChar, "").Replace(r.Text))
+			out[r.Line].WriteString(strings.NewReplacer(" ", "", fbutils.RuleChar, "", fbutils.RuleAcross, "").Replace(r.Text))
 		}
 	}
 	texts := make([]string, len(parsed))
@@ -97,15 +110,17 @@ func checkPlacesFound(t *testing.T, what string, parsed []fbutils.Line, rows []f
 //   - with readerBookStyles on, a book whose styles place no paragraph
 //     (every FB2 book, every EPUB book but the layout kinds) has exactly
 //     the rows it has with the layout part off;
-//   - a layout kind is laid out otherwise;
+//   - a layout kind is laid out otherwise, and a scene kind draws its
+//     scenes in rows that hold no text of the book;
 //   - on or off, every line shows the same text in its rows, and every
 //     place of the book (a saved place, a search hit, a contents entry:
 //     each a line and a character) is found by RowOf in a row of its line
 //     that begins at or before it, so a place opens at the same text.
 //
-// Falsifier: placements made for a book whose styles say nothing of
-// layout, a layout kind that changes nothing, or a placed row that drops
-// or moves text.
+// Falsifier: placements or scenes made for a book whose styles say nothing
+// of layout, a layout kind that changes nothing, a placed row that drops
+// or moves text, or a scene row RowOf finds (lineTexts and
+// checkPlacesFound read a row of a scene as a row of text).
 func TestLayoutPins(t *testing.T) {
 	var on, off cf.Config
 	if err := off.SetOption("readerBookStyles = boxes looks"); err != nil {
@@ -126,11 +141,14 @@ func TestLayoutPins(t *testing.T) {
 		if hiddenKinds[kind.Name] == (book.hidden == nil) {
 			t.Errorf("%s: hidden lines %v, want %v", kind.Name, book.hidden != nil, hiddenKinds[kind.Name])
 		}
-		changed := layoutKinds[kind.Name] || hiddenKinds[kind.Name]
+		if sceneKinds[kind.Name] == (book.scenes == nil) {
+			t.Errorf("%s: scenes %v, want %v", kind.Name, book.scenes != nil, sceneKinds[kind.Name])
+		}
+		changed := layoutKinds[kind.Name] || hiddenKinds[kind.Name] || sceneKinds[kind.Name]
 		// every width from the least to 200 is the formatter's test
 		// (TestPlacedRowsKeepText); here a spread of them
 		widths := []int{fbutils.MinWidth, 60}
-		if layoutKinds[kind.Name] || hiddenKinds[kind.Name] {
+		if changed {
 			widths = []int{fbutils.MinWidth, 21, 25, 27, 33, 40, 47, 60, 80, 121, 160, 200}
 		}
 		for _, width := range widths {

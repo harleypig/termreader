@@ -487,8 +487,10 @@ func (l Line) GoString() string {
 // Offset 0.
 //
 // What the display draws besides the text is held beside it, in fields of
-// its own, never in Text: Text is always text of the book, and what a row
-// is to a frame is Frame, where its text begins is Indent, and what the book
+// its own, never in Text: Text is text of the book, with the spaces and
+// lines the layout puts around it (Placement), or, on a row that holds no
+// text of the book, what a scene draws there (Scene); what a row is to a
+// frame is Frame, where its text begins is Indent, and what the book
 // marks on it is Marks.
 type Row struct {
 	Text   string
@@ -542,12 +544,16 @@ type Frame uint8
 // A row of space between two paragraphs (Layout.Space, #187) is a Space
 // row, or a FrameSpace row inside a box with sides.
 //
+// A row of a scene (Layout.Scenes, #190) is a SceneAbove or a SceneBelow
+// row; it is never inside a box with sides.
+//
 // The four rows of a frame line (FrameTop, FrameBottom, RuleAbove,
-// RuleBelow) and the two rows of space hold no text of the book: Text is
-// empty. Their Line and Offset are those of the row of text next to them,
-// the one below for FrameTop, RuleAbove and a row of space, and the one
-// above for FrameBottom and RuleBelow, and RowOf never returns one of them;
-// see IsRule.
+// RuleBelow), the two rows of space and the two rows of a scene hold no
+// text of the book: Text is empty, but for a scene's, which is what it
+// draws. Their Line and Offset are those of the row of text next to them,
+// the one below for FrameTop, RuleAbove, a row of space and SceneAbove,
+// and the one above for FrameBottom, RuleBelow and SceneBelow, and RowOf
+// never returns one of them; see IsRule.
 const (
 	// NoFrame is a row in no box.
 	NoFrame Frame = iota
@@ -570,6 +576,14 @@ const (
 	// FrameSpace is an empty row between two paragraphs inside a frame: its
 	// two sides and nothing between them.
 	FrameSpace
+	// SceneAbove is a row of its own above a line that draws what the
+	// book's styles add before it (Scenes.Before); it has the place of the
+	// row of text below it, as a row of space has.
+	SceneAbove
+	// SceneBelow is a row of its own below a line that draws what the
+	// book's styles add after it (Scenes.After); it has the place of the
+	// row of text above it, as the line below a box has.
+	SceneBelow
 )
 
 // FrameIndent is the number of cells a side of a frame takes on each side
@@ -577,19 +591,19 @@ const (
 const FrameIndent = 2
 
 // IsRule tells whether a row of this kind holds no text of the book: a line
-// of a frame, or a row of space between two paragraphs.
+// of a frame, a row of space between two paragraphs, or a row of a scene.
 func (f Frame) IsRule() bool {
 	return f == FrameTop || f == FrameBottom || f == RuleAbove || f == RuleBelow ||
-		f == Space || f == FrameSpace
+		f == Space || f == FrameSpace || f == SceneAbove || f == SceneBelow
 }
 
 // isAbove tells whether a row of this kind has the place of the row of text
-// below it: a line above a box, or a row of space. RowOf relies on it only
-// for a line above a box: a row of space carries the very place of the row
-// of text below it, which comes after it, so RowOf's search lands on that
-// row and never on the space.
+// below it: a line above a box, a row of space, or a scene's above a line.
+// RowOf relies on it only for a line above a box: a row of space and a
+// scene's carry the very place of the row of text below them, which comes
+// after them, so RowOf's search lands on that row and never on them.
 func (f Frame) isAbove() bool {
-	return f == FrameTop || f == RuleAbove || f == Space || f == FrameSpace
+	return f == FrameTop || f == RuleAbove || f == Space || f == FrameSpace || f == SceneAbove
 }
 
 // RowOf returns the index of the row of rows that holds the place the given

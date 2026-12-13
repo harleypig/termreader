@@ -53,6 +53,9 @@ type cssRule struct {
 	decls       []decl
 	// text is the selector as written, for where a look came from
 	text string
+	// gen is genBefore or genAfter for a rule of what is added before or
+	// after the element, genNone for one of the element
+	gen byte
 }
 
 // cssImport is an @import of a stylesheet: what it names, read where the
@@ -79,6 +82,11 @@ type cssSheet struct {
 	// the attributes they name, in lower case
 	need  int
 	attrs map[string]bool
+	// has are the relative selectors of :has() its selectors name, and
+	// showsFollowing tells that a rule whose selector needs what follows an
+	// element says display, visibility, position or left
+	has            []*hasArg
+	showsFollowing bool
 	// undo are the rules inside at-rules the form does not read whose
 	// declarations say display or visibility, and so could show a block the
 	// rules read hide; undoAny is true where such a declaration is in a
@@ -216,6 +224,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 				continue
 			}
 			sheet.note(sel)
+			sheet.showsFollowing = sheet.showsFollowing || sel.gen == genNone && sel.need&needFollow != 0 && showing(decls)
 			at := len(sheet.rules)
 			last := sel.parts[len(sel.parts)-1]
 			switch {
@@ -230,7 +239,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 			default:
 				sheet.any = append(sheet.any, at)
 			}
-			sheet.rules = append(sheet.rules, cssRule{sel: sel.parts, comb: sel.comb, specificity: sel.spec, decls: decls, text: text})
+			sheet.rules = append(sheet.rules, cssRule{sel: sel.parts, comb: sel.comb, specificity: sel.spec, decls: decls, text: text, gen: sel.gen})
 		}
 	}
 }
@@ -238,6 +247,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 // note adds what a selector read needs to what the stylesheet needs.
 func (sheet *cssSheet) note(sel selector) {
 	sheet.need |= sel.need
+	sheet.has = append(sheet.has, sel.has...)
 	for _, a := range sel.attrs {
 		if sheet.attrs == nil {
 			sheet.attrs = map[string]bool{}

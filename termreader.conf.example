@@ -166,13 +166,18 @@
 ##   white-space: pre, pre-wrap, pre-line: rows broken where the book's
 ##     lines break, and still at the width.
 ## Space that every paragraph of the book has at a side is the page's, and
-## readerMargin stands in its place.
+## readerMargin stands in its place. Layout also draws, by any line, what
+## ::before and ::after with display: block add: their text in quotes in
+## the middle of a row of its own (a scene break's "* * *"), or for
+## content "" with a border above or below a line as wide as their width;
+## an <hr> given a border draws its line in its own empty row. Such a row
+## holds no text; text added inside a line is not drawn.
 ##
 ## What hidden takes: a block with display: none or visibility: hidden, or
 ## placed off the page (position: absolute and left: -999em, as Standard
 ## Ebooks hides a title page for screen readers), is not shown, unless a
 ## rule the reader does not read (one inside an at-rule such as @supports,
-## or of a selector it does not read, such as :last-child) could show it;
+## or of a selector it does not read, such as :hover) could show it;
 ## then it is shown.
 ##
 ## The text never moves: a place in the book, a search and a copy are the

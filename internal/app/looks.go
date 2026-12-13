@@ -154,6 +154,8 @@ func (b *Book) setForm(form *fbutils.Styles) {
 	b.looked = lookedMarks(b.parsed, form, b.shownAs)
 	b.placed = placements(b.parsed, form)
 	b.hidden = hiddenLines(b.parsed, form)
+	scenes := formScenes(b.parsed, form)
+	b.scenes, b.scenesNote = scenes.lines, scenes.note()
 	b.form = &fbutils.Styles{PassedOver: form.PassedOver}
 }
 
@@ -350,18 +352,26 @@ func (s *Session) ReadsForm() bool {
 // where TellPassedOver was asked for; "" where it was not, or nothing was
 // passed over. With the looks part of readerBookStyles and readerStyles
 // on, a book whose voices share the last spare look says so after what its
-// form passed over.
+// form passed over; with the layout part on, so does a book with text
+// added in a line that is not drawn (scenes.go).
 func (s *Session) passedOverNotice() string {
 	if !s.tellPassedOver {
 		return ""
 	}
 	form := s.book.form
+	var notes []fbutils.PassedOver
 	if s.book.voicesNote != "" && s.conf.BookStyles.Looks() && s.conf.Styles.On() {
+		notes = append(notes, fbutils.PassedOver{What: "voices", Why: s.book.voicesNote})
+	}
+	if s.book.scenesNote != "" && s.conf.BookStyles.Layout() {
+		notes = append(notes, fbutils.PassedOver{What: "::before and ::after", Why: s.book.scenesNote})
+	}
+	if len(notes) > 0 {
 		var over []fbutils.PassedOver
 		if form != nil {
 			over = form.PassedOver
 		}
-		form = &fbutils.Styles{PassedOver: append(slices.Clip(over), fbutils.PassedOver{What: "voices", Why: s.book.voicesNote})}
+		form = &fbutils.Styles{PassedOver: append(slices.Clip(over), notes...)}
 	}
 	return PassedOverNotice(form)
 }

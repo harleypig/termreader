@@ -190,6 +190,21 @@ type formLine struct {
 	stretches []fb2text.StyleSpan
 	breaks    []int
 	text      bool
+	// rule is true for the empty line of an <hr>, whose look is the
+	// element's
+	rule bool
+}
+
+// formRule gives the <hr> opening its look, for the empty line it makes
+// (formLine.rule).
+func (c *converter) formRule(name string, sub *subject, attrs map[string]string) {
+	var parent *fb2text.Style
+	if n := len(c.stack); n > 0 && c.stack[n-1].form != nil {
+		parent = c.stack[n-1].form.style
+	}
+	f := &elemForm{name: name, stretchNum: -1, ctx: -1}
+	st := inheritStyle(c.cascade(f, sub, attrs, parent), parent)
+	c.ruleLine = &formLine{style: c.form.look(st), origins: f.origins, rule: true}
 }
 
 // formLink takes the stylesheets of a <link> for the form.
@@ -243,11 +258,14 @@ func (c *converter) formStyleElement() {
 }
 
 // formSheetsChanged notes what the selectors of the document's stylesheets
-// need of its elements (cssSheet.need, attrs).
+// need of its elements (cssSheet.need, attrs, has). A count of the
+// document's elements made ahead (shape.go) that did not keep an
+// attribute they now name is made again when next needed.
 func (c *converter) formSheetsChanged() {
-	c.formNeed, c.formAttrs = 0, nil
+	c.formNeed, c.formAttrs, c.formHas = 0, nil, nil
 	for _, sheet := range c.formSheets {
 		c.formNeed |= sheet.need
+		c.formHas = append(c.formHas, sheet.has...)
 		for a := range sheet.attrs {
 			if c.formAttrs == nil {
 				c.formAttrs = map[string]bool{}
@@ -255,17 +273,92 @@ func (c *converter) formSheetsChanged() {
 			c.formAttrs[a] = true
 		}
 	}
+	if len(c.formHas) > maxMemoHas {
+		c.formNeed |= needAll
+	}
+	if c.shape != nil {
+		for a := range c.formAttrs {
+			if !c.shape.keep[a] {
+				c.shapeStale = true
+			}
+		}
+	}
 }
 
 // formSubject makes the subject of an element opening, for the selectors
 // (selector.go): its place among the elements of the one around it, or of
-// the document.
+// the document. Where the selectors need what follows an element, it is
+// the one counted ahead (shapeSubject).
 func (c *converter) formSubject(name string, attrs map[string]string) *subject {
 	in := &c.formTop
 	if n := len(c.stack); n > 0 {
 		in = &c.stack[n-1].kids
 	}
-	return newSubject(name, attrs, in, len(c.stack) == 0, c.formNeed&needAll != 0)
+	ord := c.formOrd
+	c.formOrd++
+	types := c.formNeed&needAll != 0
+	if c.formNeed&needFollow != 0 {
+		if s := c.shapeSubject(ord, name); s != nil {
+			in.add(s, types)
+			return s
+		}
+	}
+	s := newSubject(name, attrs, in, len(c.stack) == 0, types)
+	s.ord = ord
+	return s
+}
+
+// shapeSubject returns the subject counted ahead of the element numbered
+// ord, counting the document first where it was not, or was with fewer
+// attributes than its selectors now name; nil where it cannot be had.
+// The count and the converter agree where every element has the name and
+// the element around it they have in the count.
+func (c *converter) shapeSubject(ord int32, name string) *subject {
+	if c.shapeLost {
+		return nil
+	}
+	if c.shape == nil || c.shapeStale {
+		if c.shapeScans >= maxShapeScans {
+			c.loseShape("its stylesheets named new attributes more than " +
+				strconv.Itoa(maxShapeScans) + " times")
+			return nil
+		}
+		c.shapeScans++
+		c.shape, c.shapeStale = scanShape(c.data, c.formAttrs), false
+		c.shape.cost = c.formCost
+		c.shapeKnown()
+	}
+	parent := int32(-1)
+	if n := len(c.stack); n > 0 && c.stack[n-1].sub != nil {
+		parent = c.stack[n-1].sub.ord
+	}
+	if int(ord) >= len(c.shape.subs) || c.shape.subs[ord].name != name || c.shape.parent[ord] != parent {
+		c.loseShape("its elements were counted otherwise ahead than as read")
+		return nil
+	}
+	return c.shape.subs[ord]
+}
+
+// shapeKnown gives the subjects made before the document was counted, the
+// open elements and those before each, what was counted of them.
+func (c *converter) shapeKnown() {
+	sh := c.shape
+	for i := range c.stack {
+		for s := c.stack[i].sub; s != nil && s.shape != sh; s = s.prev {
+			if int(s.ord) < len(sh.subs) && sh.subs[s.ord].name == s.name {
+				k := sh.subs[s.ord]
+				s.fromEnd, s.typeFromEnd, s.empty, s.shape = k.fromEnd, k.typeFromEnd, k.empty, sh
+			}
+		}
+	}
+}
+
+// loseShape notes that what follows an element is not known in the
+// document, and why: the selectors that need it match nothing there.
+func (c *converter) loseShape(why string) {
+	c.shapeLost = true
+	c.form.table.PassOver(c.form.doc, "what follows an element is not known: "+why+
+		"; :last-child, :has() and the like match nothing here")
 }
 
 // passedSelectors says why n selectors were passed over.
@@ -274,7 +367,7 @@ func passedSelectors(n int) string {
 	if n == 1 {
 		what = " selector of a kind"
 	}
-	return strconv.Itoa(n) + what + " not read yet (~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)"
+	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)"
 }
 
 // formOpen gives the element just pushed its look.
@@ -307,7 +400,7 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 	// right before it is not remembered
 	cacheable := key.parent >= 0 && !fb.spent && c.formNeed&needAll == 0
 	if cacheable && c.formNeed != 0 {
-		key.other = sub.key(c.formNeed)
+		key.other = sub.key(c.formNeed, c.formHas)
 	}
 	e.formFirst = len(c.lines)
 	if memo, ok := c.formMemo[key]; ok && cacheable && c.formCost(1) {
@@ -378,6 +471,8 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 		var acc fb2text.Style
 		if parent != nil && !parent.block {
 			acc = notPassing(*parent.stretch)
+			// what is added before and after the element around is its own
+			acc.Before, acc.After = fb2text.Generated{}, fb2text.Generated{}
 		}
 		f.stretch = fb.look(fb2text.Overlay(f.style.Run(), fb2text.Overlay(acc, notPassing(own))))
 	}
@@ -448,7 +543,7 @@ func hiddenStyle(s fb2text.Style) bool {
 // work it could.
 func (c *converter) couldShow(s *subject) bool {
 	for _, sheet := range c.formSheets {
-		if sheet.undoAny {
+		if sheet.undoAny || c.shapeLost && sheet.need&needFollow != 0 && sheet.showsFollowing {
 			return true
 		}
 		for i := range sheet.undo {
@@ -514,7 +609,7 @@ func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, pa
 		f.origins = append(f.origins, origin)
 	}
 
-	var found []matched
+	var found, before, after []matched
 	for si, sheet := range c.formSheets {
 		if fb.spent {
 			break
@@ -532,12 +627,19 @@ func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, pa
 				if !ok || !c.formCost(declWork*len(r.decls)) {
 					continue
 				}
+				into := &found
+				switch r.gen {
+				case genBefore:
+					into = &before
+				case genAfter:
+					into = &after
+				}
 				for _, d := range r.decls {
 					rank := rankRule
 					if d.important {
 						rank = rankImportantRule
 					}
-					found = append(found, matched{d: d, rank: rank, spec: r.specificity, sheet: si, row: ri})
+					*into = append(*into, matched{d: d, rank: rank, spec: r.specificity, sheet: si, row: ri})
 				}
 				if len(f.origins) < maxElementOrigins {
 					f.origins = append(f.origins, r.text+" ("+sheet.name+")")
@@ -584,19 +686,7 @@ func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, pa
 		f.origins = append(f.origins, "style attribute")
 	}
 
-	sort.SliceStable(found, func(i, j int) bool {
-		a, b := found[i], found[j]
-		if a.rank != b.rank {
-			return a.rank < b.rank
-		}
-		if a.spec != b.spec {
-			return a.spec < b.spec
-		}
-		if a.sheet != b.sheet {
-			return a.sheet < b.sheet
-		}
-		return a.row < b.row
-	})
+	sortCascade(found)
 	var other map[string]string
 	for _, m := range found {
 		if strings.HasPrefix(m.d.key, "other:") {
@@ -612,7 +702,64 @@ func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, pa
 	if other != nil {
 		own.Other = fb2text.JoinOther(other)
 	}
+	own.Before, own.After = generated(before), generated(after)
 	return own
+}
+
+// sortCascade puts matched declarations in the order of the cascade, the
+// one that wins last.
+func sortCascade(found []matched) {
+	sort.SliceStable(found, func(i, j int) bool {
+		a, b := found[i], found[j]
+		if a.rank != b.rank {
+			return a.rank < b.rank
+		}
+		if a.spec != b.spec {
+			return a.spec < b.spec
+		}
+		if a.sheet != b.sheet {
+			return a.sheet < b.sheet
+		}
+		return a.row < b.row
+	})
+}
+
+// generated returns what the declarations of the rules of ::before or
+// ::after that match an element add, in the order of the cascade: its
+// content as written, its display, borders and width. Without content, or
+// with none or normal, CSS adds nothing, and so does the form.
+func generated(found []matched) fb2text.Generated {
+	if len(found) == 0 {
+		return fb2text.Generated{}
+	}
+	sortCascade(found)
+	var s fb2text.Style
+	var g fb2text.Generated
+	for _, m := range found {
+		switch {
+		case m.d.key == "other:content":
+			g.Content = m.d.val
+		case m.d.key == "other:width":
+			g.Width = lengthAsWritten(m.d.val)
+		case !strings.HasPrefix(m.d.key, "other:"):
+			applyDecl(&s, m.d, nil)
+		}
+	}
+	switch strings.ToLower(g.Content) {
+	case "", "none", "normal", "initial", "unset", "inherit", "revert":
+		return fb2text.Generated{}
+	}
+	g.Display, g.Border = s.Display, s.Border
+	return g
+}
+
+// lengthAsWritten returns a length a book writes, its word as the unit
+// where it is none.
+func lengthAsWritten(v string) fb2text.Length {
+	if l, ok := parseLength(v); ok {
+		return l
+	}
+	return fb2text.Length{Unit: v, Said: true}
 }
 
 // formCost adds n to the work of matching, and tells whether that stays
@@ -672,6 +819,14 @@ func (c *converter) matchFrom(r *cssRule, k int, s *subject, up int) (ok, within
 			return false, true
 		}
 		return c.matchFrom(r, k-1, s.prev, up)
+	case '~':
+		for p := s.prev; p != nil; p = p.prev {
+			ok, within := c.matchFrom(r, k-1, p, up)
+			if ok || !within {
+				return ok, within
+			}
+		}
+		return false, true
 	}
 	for j := up; j >= 0; j-- {
 		a := &c.stack[j]
@@ -692,9 +847,14 @@ func (c *converter) matchFrom(r *cssRule, k int, s *subject, up int) (ok, within
 func (c *converter) formClose(f *elemForm, at, first int) {
 	if last := len(c.pendingTops) - 1; last >= 0 && c.pendingTops[last] == at {
 		c.pendingTops = c.pendingTops[:last]
+		// a block with no text stands, as one, before the next line
+		if g := emptyBlock(f.style); !g.IsZero() && c.pendingGen.IsZero() {
+			c.pendingGen = g
+		}
 		return
 	}
-	if !f.style.Margin[2].Said && !f.style.Padding[2].Said && f.style.Border[2] == (fb2text.Border{}) {
+	space := f.style.Margin[2].Said || f.style.Padding[2].Said || f.style.Border[2] != (fb2text.Border{})
+	if !space && f.style.After.IsZero() {
 		return
 	}
 	for i := len(c.lineForm) - 1; i >= first && i >= 0; i-- {
@@ -708,12 +868,37 @@ func (c *converter) formClose(f *elemForm, at, first int) {
 		if st.Border[2] == (fb2text.Border{}) {
 			st.Border[2] = f.style.Border[2]
 		}
+		// the innermost block's ::after, which closes first
+		if st.After.IsZero() {
+			st.After = f.style.After
+		}
 		l.style = c.form.look(st)
-		if f.style.Margin[2].Said || f.style.Padding[2].Said || f.style.Border[2] != (fb2text.Border{}) {
+		if space || !f.style.After.IsZero() {
 			l.origins = append(l.origins, f.origins...)
 		}
 		return
 	}
+}
+
+// emptyBlock returns what a block that holds no text adds before the next
+// line (fb2text.Style.Before): its ::before or ::after, or its borders
+// above and below with its width, where it says any and is not hidden.
+func emptyBlock(s *fb2text.Style) fb2text.Generated {
+	switch {
+	case s.Hidden():
+		return fb2text.Generated{}
+	case !s.Before.IsZero():
+		return s.Before
+	case !s.After.IsZero():
+		return s.After
+	case s.Border[0].Style == "" && s.Border[2].Style == "":
+		return fb2text.Generated{}
+	}
+	g := fb2text.Generated{Display: "block", Border: s.Border}
+	if w := fb2text.OtherValue(s.Other, "width"); w != "" {
+		g.Width = lengthAsWritten(w)
+	}
+	return g
 }
 
 // formLineBegin works out the look of the line whose first character is
@@ -734,6 +919,21 @@ func (c *converter) formLineBegin() {
 		st.Margin[k], st.Padding[k], st.Border[k] = fb2text.Length{}, fb2text.Length{}, fb2text.Border{}
 	}
 	origins := append(append([]string(nil), b.origins...), b.sideOrigins...)
+	// what is added before the line: that of the outermost block it begins
+	// that adds any, else a block with no text right before it
+	st.Before, st.After = fb2text.Generated{}, fb2text.Generated{}
+	for _, k := range c.pendingTops {
+		if a := c.stack[k].form; st.Before.IsZero() && !a.style.Before.IsZero() {
+			st.Before = a.style.Before
+			if a != b {
+				origins = append(origins, a.origins...)
+			}
+		}
+	}
+	if st.Before.IsZero() {
+		st.Before = c.pendingGen
+	}
+	c.pendingGen = fb2text.Generated{}
 	for k := len(c.pendingTops) - 1; k >= 0; k-- {
 		a := c.stack[c.pendingTops[k]].form
 		st.Margin[0] = maxLength(st.Margin[0], a.style.Margin[0])
@@ -838,7 +1038,7 @@ func (c *converter) takeStretches() []fb2text.StyleSpan {
 func (c *converter) formFinish() {
 	c.forms = make([]fb2text.LineLook, len(c.lines))
 	for i := range c.forms {
-		if i < len(c.lineForm) && c.lineForm[i].text {
+		if i < len(c.lineForm) && (c.lineForm[i].text || c.lineForm[i].rule) {
 			f := &c.lineForm[i]
 			c.forms[i] = fb2text.LineLook{Style: c.form.table.Intern(*f.style, f.origins...), Styles: f.stretches, Breaks: f.breaks}
 		}
