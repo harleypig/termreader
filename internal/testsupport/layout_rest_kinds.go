@@ -25,7 +25,7 @@ var layoutRestKinds = []Kind{
 	{"epub-layout-break", EPUBFormat, Works, Reads, "page-break-before, break-before and page-break-after between paragraphs: a row of space, never a new screen", "#190: page breaks"},
 	{"epub-layout-mixed", EPUBFormat, Works, Reads, "A body margin in percent around a quotation set in by em: both sides of the quotation keep their em", "#190: space in two units"},
 	{"epub-hidden", EPUBFormat, Works, Reads, "display: none on a paragraph and on a block around one, visibility: hidden, and visible text inside a hidden block made visible again", "#190: blocks a book hides"},
-	{"epub-hidden-unsure", EPUBFormat, Works, Reads, "Text hidden by display: none that an @supports the reader does not read shows again, and one hidden by a rule a child selector could undo: both shown", "#190: blocks a book hides"},
+	{"epub-hidden-unsure", EPUBFormat, Works, Reads, "Text hidden by display: none that an @supports the reader does not read shows again, and one hidden by a rule a :has() selector could undo: both shown", "#190: blocks a book hides"},
 	{"epub-hidden-crafted", EPUBFormat, Works, Reads, "Made to cost: 2,000 hidden blocks, 500 rules inside at-rules not read, and @supports nested 1,000 deep", "#190: hiding is bounded"},
 }
 
@@ -85,11 +85,11 @@ blockquote { margin: 0 2em; }
 	HiddenUnsureCSS = `.sr { display: none; }
 @supports (not-a-property: 1) { .sr { display: block; } }
 .note { display: none; }
-section > .note { display: block; }
+section:has(> h2) .note { display: block; }
 `
 	HiddenUnsureHTML = `<p>Shown.</p>
 <p class="sr">Hidden, unless an @supports shows it.</p>
-<p class="note">Hidden, unless a child selector shows it.</p>
+<p class="note">Hidden, unless a :has() selector shows it.</p>
 `
 )
 
@@ -162,7 +162,7 @@ var layoutRestBuilders = map[string]func(testing.TB) Built{
 		return styleFormKind(tb, [][2]string{{"unsure.css", HiddenUnsureCSS}}, "", HiddenUnsureHTML, []Line{
 			{Kind: ParagraphLine, Text: "Shown."},
 			{Kind: ParagraphLine, Text: "Hidden, unless an @supports shows it."},
-			{Kind: ParagraphLine, Text: "Hidden, unless a child selector shows it."},
+			{Kind: ParagraphLine, Text: "Hidden, unless a :has() selector shows it."},
 		})
 	},
 	"epub-hidden-crafted": func(tb testing.TB) Built {

@@ -131,6 +131,11 @@ type element struct {
 	form      *elemForm
 	formOwn   bool
 	formFirst int
+	// sub is the element as selectors see it, and kids what it knows of
+	// the elements in it so far (selector.go); nil and empty where the
+	// form is not read
+	sub  *subject
+	kids sibling
 }
 
 type list struct {
@@ -258,6 +263,12 @@ type converter struct {
 	// number of the last chain (form.go)
 	formMemo map[formKey]*elemForm
 	formCtx  int32
+	// formNeed and formAttrs are what the selectors of the document need
+	// of its elements and the attributes they name (cssSheet.need, attrs);
+	// formTop is what the document knows of its outermost elements
+	formNeed  int
+	formAttrs map[string]bool
+	formTop   sibling
 	// putDepth is how many elements have been open since the last
 	// character put: those open on both sides of the spaces before the
 	// next one (formSpace)
@@ -350,11 +361,11 @@ func convertDocumentForm(data []byte, findIDs bool, boxes *boxFinder, form *form
 			}
 
 		case html.StartTagToken:
-			name, attrs := tagOf(z, c.form != nil)
+			name, attrs := tagOf(z, c.form != nil, c.formAttrs)
 			c.start(name, attrs, false)
 
 		case html.SelfClosingTagToken:
-			name, attrs := tagOf(z, c.form != nil)
+			name, attrs := tagOf(z, c.form != nil, c.formAttrs)
 			// <title/> and <script/> are complete in XHTML; the tokenizer
 			// would take all that follows for their content.
 			z.NextIsNotRawText()
@@ -383,7 +394,9 @@ func localName(raw []byte) string {
 // src. With asWritten, for the form, the class and the style attribute are kept
 // as written too, as "form-class" and "form-style": CSS reads a class in
 // its letter case, and a face named in a style attribute keeps its case.
-func tagOf(z *html.Tokenizer, asWritten bool) (string, map[string]string) {
+// An attribute whose name, without its prefix, is in keep is kept as
+// written as well, as "form@" and its name, for the selectors of the form.
+func tagOf(z *html.Tokenizer, asWritten bool, keep map[string]bool) (string, map[string]string) {
 	raw, hasAttr := z.TagName()
 	name := localName(raw)
 
@@ -397,6 +410,11 @@ func tagOf(z *html.Tokenizer, asWritten bool) (string, map[string]string) {
 	for hasAttr {
 		var key, val []byte
 		key, val, hasAttr = z.TagAttr()
+		if keep != nil {
+			if _, local, found := strings.Cut(string(key), ":"); keep[local] || !found && keep[string(key)] {
+				set(formAttr+string(key), string(val))
+			}
+		}
 		switch k := string(key); k {
 		case "class", "epub:type", "hidden", "style", "start", "role":
 			set(k, strings.ToLower(string(val)))
@@ -617,6 +635,12 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 	if c.findIDs {
 		c.findID(name, attrs)
 	}
+	// every element, those that hold no text too, has its place among
+	// those around it ("hr + p")
+	var sub *subject
+	if c.form != nil {
+		sub = c.formSubject(name, attrs)
+	}
 
 	switch name {
 	case "br":
@@ -648,6 +672,7 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 		c.skip++
 		c.skippedBy = name
 		c.push(name, flags)
+		c.stack[len(c.stack)-1].sub = sub
 		return
 	case markTags[name] != 0:
 		// A mark open over a line break is noted again in every line, so
@@ -724,6 +749,7 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 
 	c.push(name, flags)
 	if c.form != nil {
+		c.stack[len(c.stack)-1].sub = sub
 		c.formOpen(name, attrs)
 	}
 }

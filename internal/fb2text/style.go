@@ -1,6 +1,7 @@
 package fb2text
 
 import (
+	"hash/maphash"
 	"sort"
 	"strconv"
 	"strings"
@@ -108,8 +109,10 @@ type Style struct {
 	// Face is the faces named, in their letter case and without their
 	// quotes, joined by ", ": "monospace", "Iowan Old Style, serif".
 	Face string
-	// Size is the size of the text as the book writes it, relative to the
-	// text around it where the book gives it so ("0.8em", "smaller").
+	// Size is the size of the text as the book writes it ("0.8em",
+	// "smaller", "12px"). A size in em or percent is compounded with the
+	// size around it, as CSS computes it: 0.5em inside 2em is "1em", so
+	// that an em is the book's text where every size around is in em.
 	Size Length
 
 	// Background is the colour behind the text, as Color.
@@ -130,9 +133,10 @@ type Style struct {
 	// Visibility is "hidden" for one that is invisible but takes its
 	// space, or "visible".
 	Display, Visibility string
-	// Unsure tells, of a block left out or invisible, that a rule the
-	// reader does not read (one inside an at-rule it passes over, or of a
-	// selector it does not read yet) says display or visibility and could
+	// Unsure tells, of a block left out, invisible or off the page, that a
+	// rule the reader does not read (one inside an at-rule it passes over,
+	// or of a selector it does not read yet) says display, visibility,
+	// position or left and could
 	// show it: CSS might show the text.
 	Unsure bool
 	// Position and Left say where a block is placed: Standard Ebooks puts
@@ -152,6 +156,34 @@ type Style struct {
 	// "name: value", sorted by name and separated by "; ". It is carried
 	// unresolved, for a front end that wants it.
 	Other string
+}
+
+// Hidden tells whether the look leaves its block out of what a reader
+// sees: display none, visibility hidden or collapse, or off the page
+// (OffPage).
+func (s *Style) Hidden() bool {
+	return s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse" || s.OffPage()
+}
+
+// OffPage tells whether the look places its block off the page, as text
+// for screen readers is put: positioned absolute or fixed, at least 50em
+// (800px, 600pt) or the whole width to the left. Standard Ebooks writes
+// -999em; a block set a little to the left is on the page.
+func (s *Style) OffPage() bool {
+	if s.Position != "absolute" && s.Position != "fixed" || !s.Left.Said || s.Left.Num >= 0 {
+		return false
+	}
+	switch s.Left.Unit {
+	case "em", "rem":
+		return s.Left.Num <= -50
+	case "px":
+		return s.Left.Num <= -800
+	case "pt":
+		return s.Left.Num <= -600
+	case "%", "vw":
+		return s.Left.Num <= -100
+	}
+	return false
 }
 
 // Run returns the properties of the style that make the look of a stretch
@@ -217,20 +249,36 @@ type Styles struct {
 	Lines      []LineLook
 	PassedOver []PassedOver
 
-	index map[Style]int
+	// index finds a look's number by its hash: keyed by the look itself,
+	// the map held every look a second time beside Table
+	index map[uint64][]int
+	seed  maphash.Seed
 	full  bool
 }
 
 // NewStyles returns an empty table: the empty style alone.
 func NewStyles() *Styles {
-	return &Styles{Table: []Style{{}}, Origins: [][]string{nil}, index: map[Style]int{{}: 0}}
+	return &Styles{Table: []Style{{}}, Origins: [][]string{nil}}
 }
 
 // Intern returns the number of the look s, adding it if it is new, and
 // notes the origins given for it. Past MaxStyles a new look gets 0, and the
 // table is noted full in PassedOver once.
 func (t *Styles) Intern(s Style, origins ...string) int {
-	n, ok := t.index[s]
+	if s == (Style{}) {
+		return 0
+	}
+	if t.index == nil {
+		t.index, t.seed = map[uint64][]int{}, maphash.MakeSeed()
+	}
+	h := maphash.Comparable(t.seed, s)
+	n, ok := 0, false
+	for _, at := range t.index[h] {
+		if t.Table[at] == s {
+			n, ok = at, true
+			break
+		}
+	}
 	if !ok {
 		if len(t.Table)-1 >= MaxStyles {
 			if !t.full {
@@ -243,7 +291,7 @@ func (t *Styles) Intern(s Style, origins ...string) int {
 		n = len(t.Table)
 		t.Table = append(t.Table, s)
 		t.Origins = append(t.Origins, nil)
-		t.index[s] = n
+		t.index[h] = append(t.index[h], n)
 	}
 	if n == 0 {
 		return 0

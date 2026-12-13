@@ -178,7 +178,8 @@ func keptLines(s fbutils.Style) bool {
 
 // hiddenLines returns, by the index of each line of a book, whether the
 // form of its styles leaves it out: a line with text whose look is left
-// out (display: none) or invisible (visibility: hidden or collapse), where
+// out (display: none), invisible (visibility: hidden or collapse) or off
+// the page (fbutils.Style.OffPage), where
 // no rule the reader does not read could show it (Style.Unsure). nil where
 // none is, and where every line with text would be: a book is never shown
 // empty.
@@ -193,7 +194,7 @@ func hiddenLines(parsed []fbutils.Line, form *fbutils.Styles) []bool {
 		if i < len(form.Lines) && !form.Lines[i].Tags {
 			if n := form.Lines[i].Style; n > 0 && n < len(form.Table) {
 				s := &form.Table[n]
-				hide = !s.Unsure && (s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse")
+				hide = !s.Unsure && s.Hidden()
 			}
 		}
 		if !hide {

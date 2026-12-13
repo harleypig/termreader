@@ -111,7 +111,7 @@ func TestFormCascade(t *testing.T) {
 		t.Errorf("form:\n%s\nwant it to end with:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	passed := fmt.Sprint(table.PassedOver)
-	for _, p := range []string{"missing.css not in the book", "cascade.css 2 selectors of kinds not read yet"} {
+	for _, p := range []string{"missing.css not in the book", "cascade.css 1 selector of a kind not read yet"} {
 		if !strings.Contains(passed, p) {
 			t.Errorf("passed over %s, want %q in it", passed, p)
 		}

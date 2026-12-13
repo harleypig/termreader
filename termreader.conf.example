@@ -168,10 +168,12 @@
 ## Space that every paragraph of the book has at a side is the page's, and
 ## readerMargin stands in its place.
 ##
-## What hidden takes: a block with display: none or visibility: hidden is
-## not shown, unless a rule the reader does not read (one inside an
-## at-rule such as @supports, or of a selector it does not read yet) could
-## show it; then it is shown.
+## What hidden takes: a block with display: none or visibility: hidden, or
+## placed off the page (position: absolute and left: -999em, as Standard
+## Ebooks hides a title page for screen readers), is not shown, unless a
+## rule the reader does not read (one inside an at-rule such as @supports,
+## or of a selector it does not read, such as :last-child) could show it;
+## then it is shown.
 ##
 ## The text never moves: a place in the book, a search and a copy are the
 ## same with layout and hidden on or off; a place in a hidden block opens

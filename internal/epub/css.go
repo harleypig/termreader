@@ -11,20 +11,25 @@ import (
 // What the normal form of a book's styles reads of a stylesheet (#190; the
 // form itself is in form.go). It shares the reading of style.go - comments,
 // blocks, names - and reads more of what it finds: rules whose selectors
-// are elements, classes, an element with classes, and those joined by
-// spaces as descendants (".note p"); every declaration, with !important;
-// @media for the screen or all media, @supports for a property the form
-// knows, and the @import rules before the first rule. A selector of another
-// kind - an id, a child or sibling, an attribute, a pseudo-class or
-// pseudo-element - is passed over and counted, and the rest of its list
-// stays; other at-rules are passed over, @font-face with its font files
-// among them.
+// selector.go reads (elements, classes, ids, attributes, descendants,
+// children, the element right after another, and the pseudo-classes told
+// as an element opens); every declaration, with !important; @media for the
+// screen or all media, @supports for a property the form knows, and the
+// @import rules before the first rule. A selector of another kind is
+// passed over and counted, and the rest of its list stays; other at-rules
+// are passed over, @font-face with its font files among them.
 
-// compound is one part of a selector between spaces: an element ("" for
-// any) and the classes it must have.
+// compound is one part of a selector between combinators: an element (""
+// for any), the classes, id, attributes and pseudo-classes it must have;
+// spec is its specificity and cost what matching it counts as work.
 type compound struct {
 	element string
 	classes []string
+	id      string
+	attrs   []attrTest
+	pseudos []pseudoTest
+	spec    int
+	cost    int
 }
 
 // decl is one declaration as the form takes it: a property of the form
@@ -39,8 +44,11 @@ type decl struct {
 // cssRule is one selector of a rule and the declarations of the rule.
 type cssRule struct {
 	sel []compound
-	// specificity orders the rules: 256 for each class, one for each
-	// element
+	// comb is the combinator before each compound but the first: ' ', '>'
+	// or '+'
+	comb []byte
+	// specificity orders the rules: 65536 for each id, 256 for each class,
+	// attribute and pseudo-class, one for each element
 	specificity int
 	decls       []decl
 	// text is the selector as written, for where a look came from
@@ -58,13 +66,19 @@ type cssSheet struct {
 	name    string
 	rules   []cssRule
 	imports []cssImport
-	// byClass, byElement and any find the rules an element can match, by
-	// the last part of their selector: its first class, else its element,
-	// else none; each rule is found under one of them, in the order written
-	byClass, byElement map[string][]int
-	any                []int
+	// byID, byClass, byElement, byAttr and any find the rules an element
+	// can match, by the last part of their selector: its id, else its first
+	// class, else its element, else the name of its first attribute, else
+	// none; each rule is found under one of them, in the order written
+	byID, byClass, byElement, byAttr map[string][]int
+	any                              []int
 	// passed counts the selectors of kinds the form does not read yet
 	passed int
+	// need is what the elements must carry for the selectors read to be
+	// matched (needAttrs and the rest, selector.go), and attrs the names of
+	// the attributes they name, in lower case
+	need  int
+	attrs map[string]bool
 	// undo are the rules inside at-rules the form does not read whose
 	// declarations say display or visibility, and so could show a block the
 	// rules read hide; undoAny is true where such a declaration is in a
@@ -78,10 +92,11 @@ type cssSheet struct {
 // for rules that could show a block; deeper, any block could be shown.
 const maxUndoDepth = 16
 
-// showing tells whether declarations say display or visibility.
+// showing tells whether declarations say display, visibility or where a
+// block is placed (position, left), and so could show a hidden block.
 func showing(decls []decl) bool {
 	for _, d := range decls {
-		if d.key == "display" || d.key == "visibility" {
+		if d.key == "display" || d.key == "visibility" || d.key == "position" || d.key == "left" {
 			return true
 		}
 	}
@@ -131,13 +146,14 @@ func (sheet *cssSheet) readUndo(text string, depth int) {
 		if !showing(decls) {
 			continue
 		}
-		for _, sel := range strings.Split(prelude, ",") {
-			parts, ok := descendantSelector(strings.TrimSpace(sel))
+		for _, text := range splitSelectors(prelude) {
+			sel, ok, styles := parseSelector(text)
 			if !ok {
-				sheet.undoAny = true
+				sheet.undoAny = sheet.undoAny || styles
 				continue
 			}
-			sheet.undo = append(sheet.undo, cssRule{sel: parts, decls: decls, text: strings.TrimSpace(sel)})
+			sheet.note(sel)
+			sheet.undo = append(sheet.undo, cssRule{sel: sel.parts, comb: sel.comb, decls: decls, text: strings.TrimSpace(text)})
 		}
 	}
 }
@@ -149,7 +165,8 @@ const maxImportDepth = 4
 // parseFormSheet reads a stylesheet for the form; name is where it is,
 // for where a look came from.
 func parseFormSheet(text, name string) *cssSheet {
-	sheet := &cssSheet{name: name, byClass: map[string][]int{}, byElement: map[string][]int{}}
+	sheet := &cssSheet{name: name, byID: map[string][]int{}, byClass: map[string][]int{},
+		byElement: map[string][]int{}, byAttr: map[string][]int{}}
 	sheet.read(stripComments(text), true)
 	return sheet
 }
@@ -187,35 +204,45 @@ func (sheet *cssSheet) read(text string, top bool) {
 		top = false
 
 		decls := parseDecls(body)
-		for _, sel := range strings.Split(prelude, ",") {
-			sel = strings.TrimSpace(sel)
-			parts, ok := descendantSelector(sel)
+		for _, text := range splitSelectors(prelude) {
+			text = strings.TrimSpace(text)
+			sel, ok, styles := parseSelector(text)
 			if !ok {
-				if sel != "" {
+				if text != "" {
 					sheet.passed++
-					sheet.undoAny = sheet.undoAny || showing(decls)
+					// a pseudo-element styles no element, so shows none
+					sheet.undoAny = sheet.undoAny || styles && showing(decls)
 				}
 				continue
 			}
-			spec := 0
-			for _, p := range parts {
-				spec += 256 * len(p.classes)
-				if p.element != "" {
-					spec++
-				}
-			}
+			sheet.note(sel)
 			at := len(sheet.rules)
-			last := parts[len(parts)-1]
+			last := sel.parts[len(sel.parts)-1]
 			switch {
+			case last.id != "":
+				sheet.byID[last.id] = append(sheet.byID[last.id], at)
 			case len(last.classes) > 0:
 				sheet.byClass[last.classes[0]] = append(sheet.byClass[last.classes[0]], at)
 			case last.element != "":
 				sheet.byElement[last.element] = append(sheet.byElement[last.element], at)
+			case len(last.attrs) > 0:
+				sheet.byAttr[last.attrs[0].name] = append(sheet.byAttr[last.attrs[0].name], at)
 			default:
 				sheet.any = append(sheet.any, at)
 			}
-			sheet.rules = append(sheet.rules, cssRule{sel: parts, specificity: spec, decls: decls, text: sel})
+			sheet.rules = append(sheet.rules, cssRule{sel: sel.parts, comb: sel.comb, specificity: sel.spec, decls: decls, text: text})
 		}
+	}
+}
+
+// note adds what a selector read needs to what the stylesheet needs.
+func (sheet *cssSheet) note(sel selector) {
+	sheet.need |= sel.need
+	for _, a := range sel.attrs {
+		if sheet.attrs == nil {
+			sheet.attrs = map[string]bool{}
+		}
+		sheet.attrs[a] = true
 	}
 }
 
@@ -271,36 +298,6 @@ func supportsKnown(cond string) bool {
 	cond = strings.TrimLeft(strings.TrimSpace(cond), "( ")
 	name, _, ok := strings.Cut(cond, ":")
 	return ok && knownProperty(strings.TrimSpace(name))
-}
-
-// descendantSelector reads a selector that is compounds joined by spaces;
-// ok is false for one with anything else in it. An element name is taken
-// in lower case, as HTML's are matched in any case; a class as written, as
-// CSS matches it.
-func descendantSelector(sel string) ([]compound, bool) {
-	if sel == "" || strings.ContainsAny(sel, ">+~[]:#()|\\\"'") {
-		return nil, false
-	}
-	var parts []compound
-	for _, word := range strings.Fields(sel) {
-		names := strings.Split(word, ".")
-		element := strings.ToLower(names[0])
-		if element == "*" {
-			element = ""
-		}
-		if !isName(element, true) {
-			return nil, false
-		}
-		p := compound{element: element}
-		for _, c := range names[1:] {
-			if !isName(strings.ToLower(c), false) {
-				return nil, false
-			}
-			p.classes = append(p.classes, c)
-		}
-		parts = append(parts, p)
-	}
-	return parts, true
 }
 
 // splitDecls splits the body of a rule, or a style attribute, at its
@@ -897,8 +894,9 @@ func readBorder(name, s string) []decl {
 
 // readFont reads the font shorthand: a style, small capitals and a weight
 // in any order, then a size (with a line height after a slash, carried as
-// line-height on its own is) and the faces. What is not given is set to normal, as the shorthand
-// does; one without a size or faces is not read.
+// line-height on its own is) and the faces. What is not given is set to
+// normal, the line height with the rest, as the shorthand does; one
+// without a size or faces is not read.
 func readFont(value string) []decl {
 	words := fieldsOutside(value)
 	slant, caps, weight := "upright", "normal", "400"
@@ -935,11 +933,12 @@ func readFont(value string) []decl {
 			}
 			out := []decl{{key: "slant", val: slant}, {key: "caps", val: caps}, {key: "weight", val: weight},
 				{key: "size", val: l}, {key: "face", val: faces}}
-			if slash {
-				// carried where line-height on its own is, outside the form
-				out = append(out, decl{key: "other:line-height", val: height})
+			// carried where line-height on its own is, outside the form;
+			// the shorthand sets it to normal where it says none
+			if !slash {
+				height = "normal"
 			}
-			return out
+			return append(out, decl{key: "other:line-height", val: height})
 		}
 	}
 	return nil

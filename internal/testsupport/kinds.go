@@ -381,9 +381,9 @@ b, strong { font-variant: small-caps; font-weight: normal; }  /* Standard Ebooks
 	// StyleCascadeCSS and the others are a book of every kind of rule the
 	// form reads, and of some it passes over: an @import of a stylesheet
 	// that is there and of one that is not, order and specificity,
-	// !important over a style attribute, a descendant, a child selector and
-	// an attribute selector passed over in a list that keeps its other
-	// parts, @media print skipped and screen read, a <style> element, a
+	// !important over a style attribute, a descendant, a child selector
+	// that matches nothing here, a pseudo-class passed over in a list that
+	// keeps its other parts, @media print skipped and screen read, a <style> element, a
 	// stylesheet linked for print only, and declarations that cannot be
 	// read between two that can.
 	StyleCascadeCSS = `@import url("more.css");
@@ -393,7 +393,7 @@ p { font-weight: normal; }
 .quiet { font-style: italic !important; }
 div p { color: red; }
 div.box > p { color: blue; }
-p.note, a[href], .ok { text-transform: uppercase; }
+p.note, a:hover, .ok { text-transform: uppercase; }
 @media print { p { font-size: 3em; } }
 @media screen { p.big { font-size: 1.5em; } }
 .bad { font-weight: nonsense; font-weight: bold; font-weight: wrong; letter-spacing: 0.1em; }
