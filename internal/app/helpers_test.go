@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -249,6 +250,28 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 // body.
 func epubPage(body string) string {
 	return testsupport.XHTML("x", body)
+}
+
+// fb2Book writes b as a UTF-8 FB2 book called name, in a new temporary
+// directory, and returns its path.
+func fb2Book(tb testing.TB, name string, b testsupport.Book) string {
+	tb.Helper()
+	return testsupport.TempFile(tb, name, testsupport.FB2(tb, b))
+}
+
+// doeBook is the book of a test about its sections, not its description:
+// the title, an author with the last name Doe alone, and the sections.
+func doeBook(title string, sections ...testsupport.Section) testsupport.Book {
+	return testsupport.Book{Title: title, Authors: []testsupport.Author{{Last: "Doe"}}, Sections: sections}
+}
+
+// numberedParagraphs returns n paragraphs "<name>, paragraph 1." and on.
+func numberedParagraphs(name string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("%s, paragraph %d.", name, i+1)
+	}
+	return out
 }
 
 // writeArchive creates a zip archive with the given files, name and content
