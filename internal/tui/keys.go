@@ -337,6 +337,25 @@ func readerSearchOf(key tea.Key) searchKey {
 	return searchNext
 }
 
+// readerPercentOf tells whether a key opens the entry line of a percentage
+// to go to in the reader (issue #283), and returns what it types into the
+// line: % opens it empty, and a digit or a decimal point opens it with
+// itself typed, as a number before % does in less. They are known by what
+// they type, as / and ? are, so the digits of the number pad count too. In
+// the library they are typed into the filter.
+func readerPercentOf(key tea.Key) (typed string, ok bool) {
+	if heldWith(key)&^tea.ModShift != 0 {
+		return "", false
+	}
+	switch {
+	case key.Text == "%":
+		return "", true
+	case len(key.Text) == 1 && (key.Text[0] >= '0' && key.Text[0] <= '9' || key.Text == "."):
+		return key.Text, true
+	}
+	return "", false
+}
+
 // isRedraw tells whether a key is Ctrl+L, which draws the whole screen again
 // in every view: the usual cure for a screen that something else has written
 // over.

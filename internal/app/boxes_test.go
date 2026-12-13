@@ -34,28 +34,12 @@ func boxedEPUB(t *testing.T) string {
 		`<p>` + long + `</p><p>` + long + `</p>`
 	chapter2 := noteOf("This chapter begins with a note.") + `<h1>Chapter Two</h1><p>` + long + `</p>` +
 		noteOf("And the book ends with one.")
-	opf := `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Boxes</dc:title><dc:creator>Jane Doe</dc:creator></metadata>
-  <manifest>
-    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
-    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
-    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
-  </manifest>
-  <spine toc="ncx"><itemref idref="ch1"/><itemref idref="ch2"/></spine>
-</package>`
-	ncx := `<?xml version="1.0" encoding="UTF-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>
-<navPoint id="n1"><navLabel><text>Chapter One</text></navLabel><content src="ch1.xhtml"/></navPoint>
-<navPoint id="n2"><navLabel><text>Chapter Two</text></navLabel><content src="ch2.xhtml"/></navPoint>
-</navMap></ncx>`
-	return writeArchive(t, "boxes.epub",
-		"mimetype", "application/epub+zip",
-		"META-INF/container.xml", epubContainer,
-		"OEBPS/content.opf", opf,
-		"OEBPS/toc.ncx", ncx,
-		"OEBPS/ch1.xhtml", epubPage(chapter1),
-		"OEBPS/ch2.xhtml", epubPage(chapter2))
+	return ncxEPUB(t, "boxes.epub", "Boxes",
+		[]string{
+			testsupport.NavPoint("n1", "Chapter One", "ch1.xhtml"),
+			testsupport.NavPoint("n2", "Chapter Two", "ch2.xhtml"),
+		},
+		chapter1, chapter2)
 }
 
 // boxSession starts a session on book in a reader width wide and 20 rows

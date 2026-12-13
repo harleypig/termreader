@@ -19,7 +19,7 @@ func addDir(t *testing.T, dir string) string {
 	t.Helper()
 	books := filepath.Join(dir, "books")
 	sampleBook(t, books)
-	testsupport.WriteFile(t, filepath.Join(books, "more", "second.fb2"), readSample(t))
+	testsupport.WriteFile(t, filepath.Join(books, "more", "second.fb2"), testsupport.SampleFB2())
 	testsupport.WriteFile(t, filepath.Join(books, "more", "notes.txt"), []byte("Just some notes.\n"))
 	return books
 }
@@ -45,7 +45,7 @@ func TestRunAdd(t *testing.T) {
 	// and counted, one whose only file is no book is passed over
 	packed := filepath.Join(dir, "packed")
 	unpackable := testsupport.WriteFile(t, filepath.Join(packed, "book.zip"),
-		testsupport.UnknownMethodZip(t, "book.fb2", string(readSample(t))))
+		testsupport.UnknownMethodZip(t, "book.fb2", string(testsupport.SampleFB2())))
 	testsupport.WriteFile(t, filepath.Join(packed, "notes.zip"), testsupport.UnknownMethodZip(t, "readme.txt", "Nothing.\n"))
 
 	steps := []struct {

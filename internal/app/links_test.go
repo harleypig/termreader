@@ -1,12 +1,11 @@
 package app
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // Links shown with their address in the reader (#193): which links show
@@ -15,28 +14,25 @@ import (
 
 // linksParagraph is a paragraph with a link that leads out of the book, one
 // whose text is its address, a link to a note and one with an odd scheme.
-const linksParagraph = `Visit <a l:href="https://example.org/a/page">the site</a> or <a l:href="https://x.example">https://x.example</a>, read the note<a l:href="#n1" type="note">1</a> and do not run <a l:href="javascript:alert(1)">this</a> at all, or <a l:href="mailto:me@example.org">write</a> to me.`
+var linksParagraph = testsupport.Elem("p", "Visit ", testsupport.Link("https://example.org/a/page", "the site"),
+	" or ", testsupport.Link("https://x.example", "https://x.example"),
+	", read the note", testsupport.NoteLink("n1", "1"),
+	" and do not run ", testsupport.Link("javascript:alert(1)", "this"),
+	" at all, or ", testsupport.Link("mailto:me@example.org", "write"), " to me.")
 
 // linksBook writes an FB2 book with linksParagraph between two long
 // paragraphs and a note, and returns the name of its file.
 func linksBook(t *testing.T) string {
 	t.Helper()
-	long := strings.Repeat("Some words of the book that fill a few rows of the reader. ", 6)
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Links</book-title></title-info></description>
-<body><section><title><p>Chapter <a l:href="https://t.example">One</a></p></title>
-<p>` + long + `</p>
-<p>` + linksParagraph + `</p>
-<p>` + long + `</p>
-</section></body>
-<body name="notes"><section id="n1"><title><p>1</p></title><p>The note.</p></section></body></FictionBook>
-`
-	path := filepath.Join(t.TempDir(), "links.fb2")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	e := testsupport.Elem
+	long := e("p", strings.Repeat("Some words of the book that fill a few rows of the reader. ", 6))
+	return testsupport.TempFile(t, "links.fb2", testsupport.FictionBook(
+		e("description", e("title-info", e("author", e("last-name", "Doe")), e("book-title", "Links"))),
+		testsupport.FB2Body("", testsupport.FB2Section("",
+			e("title", e("p", "Chapter ", testsupport.Link("https://t.example", "One"))),
+			long, linksParagraph, long)),
+		testsupport.FB2Body("notes", testsupport.FB2Section("n1", e("title", e("p", "1")), e("p", "The note."))),
+	))
 }
 
 // linksSession shows the book at path in a reader width characters wide

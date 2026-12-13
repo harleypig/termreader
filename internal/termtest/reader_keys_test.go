@@ -323,7 +323,8 @@ func TestReaderOtherKeysDoNothing(t *testing.T) {
 		"Left", "Right", "Enter", "Tab", "BTab", "Escape", "BSpace", "DC", "IC",
 		"F3", "F4", "F5", "F10", "F12",
 		"l", "p", "x", "z",
-		"0", "1", "9", ".", ",", "+", "<", ">",
+		// a digit and . open the line of a percentage (#283)
+		",", "+", "<", ">",
 		"C-a", "C-e", "C-n", "C-l", "C-r",
 	}
 	for _, key := range keys {

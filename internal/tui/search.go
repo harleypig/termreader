@@ -17,16 +17,19 @@ import (
 // searchState is the search as the reader shows it.
 type searchState struct {
 	// entering is set while the entry line is open, backward when it was
-	// opened with ?, and typed is what is typed into it.
+	// opened with ?, and typed is what is typed into it. percent is set
+	// while the line asks for a percentage of the book to go to rather than
+	// for what to find (percent.go, issue #283).
 	entering bool
 	backward bool
+	percent  bool
 	typed    string
 	// marked is set while the matches of the last search are marked on the
 	// screen: from a search until Escape in the reader.
 	marked bool
-	// notice is what the bottom line says about the last search, until the
-	// next key, move of the mouse or change of the terminal; empty for
-	// nothing.
+	// notice is what the bottom line says about the last search, or about
+	// a percentage that was refused, until the next key, move of the mouse
+	// or change of the terminal; empty for nothing.
 	notice string
 	// atMatch is set while the reader shows the match the last search went
 	// to, and match is its line: until the next move of the text. A match
@@ -52,8 +55,10 @@ func (d display) searchPressed(key tea.Key) (display, bool) {
 	switch readerSearchOf(key) {
 	case searchForward:
 		d.search.entering, d.search.backward, d.search.typed = true, false, ""
+		d.search.percent = false
 	case searchBackward:
 		d.search.entering, d.search.backward, d.search.typed = true, true, ""
+		d.search.percent = false
 	case searchNext:
 		d = d.searched(d.session.SearchAgain(false, d.searchFrom()))
 	case searchPrevious:
@@ -70,7 +75,8 @@ func (d display) searchPressed(key tea.Key) (display, bool) {
 // Backspace takes back the last character and Ctrl+U all of them, as in
 // the filter of the library. F1 opens the help over it. Every other key
 // that types something is typed, the keys of the reader among them; the
-// rest do nothing.
+// rest do nothing. In the line of a percentage, Enter and % go there
+// (jumped).
 func (d display) entryPressed(key tea.Key) display {
 	if heldWith(key) == 0 && key.Code == tea.KeyF1 {
 		return d.openHelp()
@@ -82,6 +88,9 @@ func (d display) entryPressed(key tea.Key) display {
 		d.search.entering = false
 	case app.KeyEnter:
 		d.search.entering = false
+		if d.search.percent {
+			return d.jumped()
+		}
 		d = d.searched(d.session.Search(d.search.typed, d.search.backward, d.searchFrom()))
 	case app.KeyBackspace:
 		_, size := utf8.DecodeLastRuneInString(d.search.typed)
@@ -89,6 +98,10 @@ func (d display) entryPressed(key tea.Key) display {
 	case app.KeyCtrlU:
 		d.search.typed = ""
 	case app.KeyChar:
+		if d.search.percent && text == "%" {
+			d.search.entering = false
+			return d.jumped()
+		}
 		d = d.entryTyped(text)
 	}
 	return d
@@ -164,7 +177,10 @@ func (d display) searchMarks() [][]bool {
 // that stands for the cursor.
 func (d display) entryLine(room int, cells ansi.Method) string {
 	prompt := "/"
-	if d.search.backward {
+	switch {
+	case d.search.percent:
+		prompt = percentPrompt
+	case d.search.backward:
 		prompt = "?"
 	}
 	typed, _ := cutEnd(plain(d.search.typed), max(room-len(prompt)-1, 0), cells)
@@ -184,7 +200,8 @@ const (
 // drawEntry draws the entry line in the bottom line of the frame, with a
 // block in reverse video after what is typed, where the next character
 // goes. Before anything is typed into the line of ?, entryHelpHint follows
-// the block, or entryHelpShort where it does not fit, as far as that fits.
+// the block, or entryHelpShort where it does not fit, as far as that fits;
+// in the line of a percentage, percentHint does.
 func (d display) drawEntry(screen *canvas) {
 	room := d.width - 2
 	used := screen.text(1, d.height-1, room, d.entryLine(room, screen.count), lookTerminal)
@@ -192,6 +209,10 @@ func (d display) drawEntry(screen *canvas) {
 		return
 	}
 	screen.set(1+used, d.height-1, " ", 1, lookSelected)
+	if d.search.percent {
+		screen.text(2+used, d.height-1, room-used-1, percentHint, lookTerminal)
+		return
+	}
 	if d.search.backward && d.search.typed == "" {
 		hint := entryHelpHint
 		if len(hint) > room-used-1 {
