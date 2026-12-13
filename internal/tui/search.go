@@ -143,9 +143,17 @@ func (d display) searchFrom() int {
 
 // searchMarks returns the marks of the matches on the rows the reader
 // shows, as app.Session.SearchMarks has them; nil while none are marked.
+// The preview of the settings screen marks them as the kind of search the
+// changes give would (#160): the running program keeps the old kind until
+// the screen is left (tried).
 func (d display) searchMarks() [][]bool {
 	if !d.search.marked {
 		return nil
+	}
+	if d.settingsOpen && d.settings.previewing {
+		if pattern, changed := d.settings.searchKind(); changed {
+			return d.session.SearchMarksAs(pattern, d.book.top, d.shownRows())
+		}
 	}
 	return d.session.SearchMarks(d.book.top, d.shownRows())
 }

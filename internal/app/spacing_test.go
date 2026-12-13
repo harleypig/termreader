@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harleypig/termreader/internal/common"
 	cf "github.com/harleypig/termreader/internal/config"
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
 )
@@ -94,11 +95,13 @@ func TestSpacingDefaults(t *testing.T) {
 	}
 }
 
-// A row of space at the top holds the place of the paragraph below it; the
-// place stays when either setting changes in the running program, and a
-// book left with one setting opens at the same text with the other.
+// A row of space at the top holds a place of its own (#160), which opens at
+// a row of space before the paragraph below it with space, and at that
+// paragraph without; the place stays when either setting
+// changes in the running program, and a book left with one setting opens at
+// the same text with the other.
 //
-// Goes red if a row of space gets a place of its own (the one above it),
+// Goes red if a row of space holds the place of the paragraph below,
 // if Configure does not format the book again for either setting, or if
 // a setting moves the place.
 func TestSpacingKeepsThePlace(t *testing.T) {
@@ -136,10 +139,9 @@ func TestSpacingKeepsThePlace(t *testing.T) {
 			top := spaceRow(t, s, 40)
 			s.ReaderMoved(top, len(s.lines))
 			below := s.lines[top+1]
-			if p := s.currentPlace(); p.Paragraph != below.Line || p.Offset != 0 {
-				t.Fatalf("a row of space at the top holds %+v, want %d:0, the paragraph below", p, below.Line)
+			if p := s.currentPlace(); s.rowOfPlace(p) != top || p == s.rowPlace(top) {
+				t.Fatalf("a row of space at the top holds %+v, want a place of its own (#160)", p)
 			}
-			place := s.currentPlace()
 			if err := s.Finish(); err != nil {
 				t.Fatal(err)
 			}
@@ -149,7 +151,13 @@ func TestSpacingKeepsThePlace(t *testing.T) {
 				second = "readerParagraphSpace = 1\nreaderMargin = 1\n"
 			}
 			again, view := spacedSession(t, confDir, "", second, 80)
-			checkHolds(t, again, place, "opened with the other setting")
+			// with space, the row of space before that paragraph again
+			text := again.position
+			if again.lines[text].Frame == fbutils.Space {
+				text++
+			}
+			again.position = text
+			checkHolds(t, again, common.Place{Paragraph: below.Line, Offset: below.Offset}, "opened with the other setting")
 			if again.lines[again.position].Frame.IsRule() || view.PlaceNotice != "" {
 				t.Errorf("opened on row %+v, notice %q", again.lines[again.position], view.PlaceNotice)
 			}

@@ -214,12 +214,35 @@ func (s *Session) SearchMarks(top, rows int) [][]bool {
 	if !s.search.set {
 		return nil
 	}
+	return s.marksOf(s.lastMatch(), top, rows)
+}
 
+// SearchMarksAs is SearchMarks with the last search made as readerSearch =
+// regexp would make it where pattern is set, and as plain text where not
+// (#160): what the reader would mark if that kind were taken, which the
+// preview of the settings screen shows before it is. It changes nothing: the
+// kept search stays as the running kind made it. nil where the text is no
+// valid pattern of that kind, as Configure would drop the search then.
+func (s *Session) SearchMarksAs(pattern bool, top, rows int) [][]bool {
+	if !s.search.set {
+		return nil
+	}
+	if pattern == s.conf.SearchRegexp {
+		return s.SearchMarks(top, rows)
+	}
+	match, err := s.newMatcherAs(s.search.text, pattern)
+	if err != nil {
+		return nil
+	}
+	return s.marksOf(match, top, rows)
+}
+
+// marksOf returns SearchMarks for the matches match finds.
+func (s *Session) marksOf(match matcher, top, rows int) [][]bool {
 	top, end := max(top, 0), min(top+rows, len(s.lines))
 	marks := make([][]bool, max(end-top, 0))
 	var text []rune
 	var found [][2]int
-	match := s.lastMatch()
 	line := -1
 	for row := top; row < end; row++ {
 		if r := s.lines[row]; r.Line != line {
@@ -372,7 +395,13 @@ type matcher interface {
 // newMatcher returns the matcher of text in the book of the session: a
 // regular expression with readerSearch = regexp, plain text otherwise.
 func (s *Session) newMatcher(text string) (matcher, error) {
-	if s.conf.SearchRegexp {
+	return s.newMatcherAs(text, s.conf.SearchRegexp)
+}
+
+// newMatcherAs is newMatcher with readerSearch = regexp where pattern is
+// set, and plain text where not.
+func (s *Session) newMatcherAs(text string, pattern bool) (matcher, error) {
+	if pattern {
 		// compiled once without the flag, so that the error names the
 		// pattern as it was typed
 		if _, err := regexp.Compile(text); err != nil {

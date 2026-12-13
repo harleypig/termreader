@@ -30,6 +30,11 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Reader: a link to an element of an FB2 book that stands without text after a paragraph of nothing but non-breaking spaces leads to the beginning of the next paragraph; before, it led to a character inside it, the second for one such space
 - [*] An EPUB book keeps the non-breaking spaces at the end of a paragraph in its text, as an FB2 book does, so the two give the same text; the rows shown leave them out in both, so they take no column and never make a row of their own. A place saved in an EPUB book stays where it was
 - [*] Reader: the line where the text of a damaged EPUB book ends, and the message printed when the reader closes, quote the name of the missing or damaged document to as much of its start as fits in 60 columns, then `…`, as every message quotes a name; before, a long name was quoted whole and made the line longer than the screen
+- [*] Reader: an empty row between two paragraphs at the top of the screen, outside a box or inside one, stays at the top when the terminal is resized, when a setting is changed while reading, and when the book is opened again; before, the paragraph below it came to the top, one row lower. A place saved there by an earlier version opens at that paragraph's first row, as it did
+- [*] Reader: a place saved in a line that a later version reads with words before its text (a list's marker, a number) stays on the same character of the text; before, it stood that many characters early and could put the row before at the top
+- [*] Reader: where the text a place was saved on is not in the book any more - the paragraph was rewritten, or a later version reads it otherwise - the bottom line says once, until the next key, that the place the book opened at is a guess; before, the book opened beside it without a word
+- [*] `-show-passed-over` and `-styles` name the document of an EPUB book where the work of finding boxes by the stylesheets reached its bound, after which only an author's note makes a box; before, the boxes stopped there without a word
+- [*] Settings screen: with matches of a search marked and `readerSearch` changed, the preview marks them as the new kind finds them; before, it showed the marks of the old kind
 
 ## 0.13.0 (2026-12-06)
 

@@ -616,8 +616,8 @@ func valuesWith(base *cf.Config, changes []cf.Change) []string {
 // screen is open: conf, but with the readerSearch the screen was opened
 // with. A new kind could drop the kept search (app.Session.Configure),
 // which Drop could not give back; Save and This run give the program the
-// new kind. So the preview shows the marks of a kept search as the old kind
-// found them, where leaving with the new kind may take them away.
+// new kind. The preview shows the marks as the new kind finds them all the
+// same (searchMarks), without the kept search being made again.
 func (v settingsView) tried(conf *cf.Config) *cf.Config {
 	if conf.SearchRegexp == v.base.SearchRegexp {
 		return conf
@@ -625,6 +625,27 @@ func (v settingsView) tried(conf *cf.Config) *cf.Config {
 	running := *conf
 	running.SearchRegexp = v.base.SearchRegexp
 	return &running
+}
+
+// searchKind returns the kind of search the changes give, readerSearch =
+// regexp or not, and whether that is another than the screen was opened
+// with.
+func (v settingsView) searchKind() (pattern, changed bool) {
+	var now, then string
+	for _, s := range v.list {
+		if s.Name == "readerSearch" {
+			now = s.Value
+		}
+	}
+	for _, s := range v.baseList {
+		if s.Name == "readerSearch" {
+			then = s.Value
+		}
+	}
+	if now == then {
+		return v.base.SearchRegexp, false
+	}
+	return !v.base.SearchRegexp, true
 }
 
 // settingsLeft returns the display after Escape on the settings screen: it

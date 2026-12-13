@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"unicode"
 
 	"github.com/harleypig/termreader/internal/common"
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
@@ -69,8 +70,11 @@ func placeMark(lines []fbutils.Line, line int) string {
 //     nearest line with the text of the neighbour before, or the line
 //     before the nearest one with the text of the neighbour after,
 //     whichever is nearer to the saved number. The character is kept as
-//     far as that line is long.
-//  3. Else the saved number decides, as for a place without a mark.
+//     far as that line is long; where the line is the text of the place
+//     with words put before it (ownShift), it is moved past them.
+//  3. Else the saved number decides, as for a place without a mark; where
+//     the line at the number is the text of the place with words put
+//     before it, the character is moved past them, and the mark decided.
 func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 	parts := strings.Split(place.Mark, ".")
 	if len(parts) != 3 || placeMark(lines, place.Paragraph) == place.Mark {
@@ -152,11 +156,57 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 		}
 	}
 	if best >= 0 {
+		if shift, ok := ownShift(lines[best].Text, own); ok {
+			return common.Place{Paragraph: best, Offset: place.Offset + shift}, true
+		}
 		length := len([]rune(lines[best].Text))
 		return common.Place{Paragraph: best, Offset: min(place.Offset, length)}, true
 	}
 
+	if place.Paragraph >= 0 && place.Paragraph < len(lines) {
+		if shift, ok := ownShift(lines[place.Paragraph].Text, own); ok && shift > 0 {
+			return common.Place{Paragraph: place.Paragraph, Offset: place.Offset + shift}, true
+		}
+	}
 	return place, false
+}
+
+// maxAddedWords is the most words a later version may have put before the
+// text of a place for ownShift to find that text after them: a list's
+// marker, a note's number, a label, are one or two.
+const maxAddedWords = 8
+
+// ownShift tells whether a line's text is the text own is the fingerprint
+// of (textMark), or ends with it after at most maxAddedWords words that a
+// later version put before it (#160), and returns how many characters
+// (runes) come before it then: what a character of the old text is moved
+// by. A text own is no fingerprint of gives 0 and false.
+func ownShift(text, own string) (int, bool) {
+	if textMark(text) == own {
+		return 0, true
+	}
+	if own == "" {
+		return 0, false
+	}
+
+	runes, words, space := 0, 0, true
+	for i, r := range text {
+		if unicode.IsSpace(r) {
+			space = true
+		} else if space {
+			space = false
+			// the first word begins the whole text, which is not own
+			if words > 0 && textMark(text[i:]) == own {
+				return runes, true
+			}
+			words++
+			if words > maxAddedWords {
+				break
+			}
+		}
+		runes++
+	}
+	return 0, false
 }
 
 func abs(n int) int {

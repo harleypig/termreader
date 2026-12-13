@@ -290,7 +290,7 @@ func (s *Session) ReaderMoved(topLine, totalLines int) string {
 	if topLine != s.position || totalLines != s.length {
 		s.position = topLine
 		s.length = totalLines
-		s.place = s.rowPlace(topLine)
+		s.place = s.placeAt(topLine)
 		s.entryHeld = false
 		if !s.moved {
 			s.moved, s.movedAt = true, s.now()
@@ -343,14 +343,14 @@ func (s *Session) ReaderResized(width, rows int) BookView {
 	if width = s.layout(width); width != s.width && s.length > 0 {
 		if lines, err := s.formatRows(&s.book, width); err == nil && len(lines) > 0 {
 			s.lines, s.width = lines, width
-			s.position = fbutils.RowOf(lines, s.place.Paragraph, s.place.Offset)
+			s.position = s.rowOfPlace(s.place)
 			s.length = len(lines)
 		}
 
 	} else if s.lastTop >= 0 && s.position == s.lastTop && s.length > 0 {
 		// held at the last position with the place further on (ReaderHeld):
 		// a taller terminal held it back, and a lower one may show it again
-		s.position = max(s.position, fbutils.RowOf(s.lines, s.place.Paragraph, s.place.Offset))
+		s.position = max(s.position, s.rowOfPlace(s.place))
 	}
 
 	return s.view()
