@@ -1,9 +1,6 @@
 package app
 
-import (
-	cf "github.com/harleypig/termreader/internal/config"
-	fbutils "github.com/harleypig/termreader/internal/fb2text"
-)
+import cf "github.com/harleypig/termreader/internal/config"
 
 // A configuration changed while the program runs (issue #168): the settings
 // screen tries a setting by giving the running program the configuration
@@ -100,14 +97,14 @@ func (s *Session) Configure(conf *cf.Config, width int) Configured {
 		conf.ParagraphSpace != old.ParagraphSpace || conf.Margin != old.Margin || conf.Links != old.Links) {
 		if lines, err := s.formatRows(&s.book, pageWidth); err == nil && len(lines) > 0 {
 			s.lines, s.width = lines, pageWidth
-			s.position = fbutils.RowOf(lines, s.place.Paragraph, s.place.Offset)
+			s.position = s.rowOfPlace(s.place)
 			s.length = len(lines)
 		}
 
 	} else if s.lastTop >= 0 && s.position == s.lastTop && s.length > 0 {
 		// held at the last position with the place further on, as in
 		// ReaderResized: a larger readerEndSpace may show the place again
-		s.position = max(s.position, fbutils.RowOf(s.lines, s.place.Paragraph, s.place.Offset))
+		s.position = max(s.position, s.rowOfPlace(s.place))
 	}
 
 	result.Book = s.view()
