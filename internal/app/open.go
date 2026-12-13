@@ -320,23 +320,10 @@ func notBook(format, fileName string, err error) error {
 // it has rows. It lets a caller refuse such a book before it sets up a
 // terminal, and costs a look at each line, not a formatting.
 func (s *Session) CheckRows(book *Book) error {
-	if !s.hasRows(book.parsed) {
+	if !fbutils.HasRows(book.parsed, !s.conf.NoBoxes) {
 		return noRowsError(book)
 	}
 	return nil
-}
-
-// hasRows tells whether the lines of a book format to any row at any width,
-// as fbutils.FormatLayout makes them (TestHasRowsAsFormatted ties the two):
-// every line gives a row but the start of a section that nothing comes
-// before, and a line in a box gives the box's frame where boxes are shown.
-func (s *Session) hasRows(parsed []fbutils.Line) bool {
-	for _, line := range parsed {
-		if line.Kind != fbutils.SectionStart || line.Box != 0 && !s.conf.NoBoxes {
-			return true
-		}
-	}
-	return false
 }
 
 // noRowsError is the error for a book that formats to no rows, named by the

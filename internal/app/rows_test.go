@@ -11,12 +11,12 @@ import (
 	"github.com/harleypig/termreader/internal/testsupport"
 )
 
-// hasRows (#160) answers what formatting answers, without formatting: for
+// HasRows (#160) answers what formatting answers, without formatting: for
 // lines made by hand that put a section start, an empty line and a box at
 // the start, alone and together, and for every book of testsupport.Kinds
 // that reads, the cut book with an empty section and an EPUB of boxes;
 // with boxes on and off, at the narrowest width and a common one. Goes red
-// if fbutils.FormatLayout makes a row from a line hasRows says gives none,
+// if fbutils.FormatLayout makes a row from a line HasRows says gives none,
 // or the other way round.
 func TestHasRowsAsFormatted(t *testing.T) {
 	section := fbutils.Line{Kind: fbutils.SectionStart}
@@ -57,8 +57,8 @@ func TestHasRowsAsFormatted(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if got, want := s.hasRows(lines), len(rows) > 0; got != want {
-						t.Errorf("hasRows = %v, but formatting makes %d rows", got, len(rows))
+					if got, want := fbutils.HasRows(lines, !noBoxes), len(rows) > 0; got != want {
+						t.Errorf("HasRows = %v, but formatting makes %d rows", got, len(rows))
 					}
 				})
 			}
