@@ -664,6 +664,16 @@ func (p *idPlaces) lineAdded(line int, text string) {
 	p.pending = p.pending[:0]
 }
 
+// lineWithoutText notes that the line the pending ids were found in ended
+// without text, as one of nothing but non-breaking spaces does: they wait
+// for the beginning of the next line with text, not for the character they
+// would have had in this one.
+func (p *idPlaces) lineWithoutText() {
+	for i := range p.pending {
+		p.pending[i].offset = 0
+	}
+}
+
 // resolve tells each link of lines whose address is "#id" where it lands,
 // and each picture that stands in one.
 func (p *idPlaces) resolve(lines []Line) {
@@ -1000,6 +1010,8 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 						}
 						if line.Text != "" {
 							ids.lineAdded(len(lines), line.Text)
+						} else {
+							ids.lineWithoutText()
 						}
 						line.Note = note
 						line.Pictures = curr.picturesOf(line)
