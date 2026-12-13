@@ -130,7 +130,7 @@ func TestReaderShowPassedOver(t *testing.T) {
 		if last := screen[len(screen)-1]; !strings.Contains(last, "styles: 2 passed over") {
 			t.Errorf("%dx%d: the notice is not on the bottom line: %q", size[0], size[1], last)
 		}
-		if size[0] == 80 && !strings.Contains(screen[len(screen)-1], "OEBPS/cascade.css: 2 selectors") {
+		if size[0] == 80 && !strings.Contains(screen[len(screen)-1], "OEBPS/cascade.css: 1 selector of") {
 			t.Errorf("80x24: the bottom line does not name the first part: %q", screen[len(screen)-1])
 		}
 		s.Press("Down")
