@@ -204,6 +204,9 @@ func (d display) readerPressed(key tea.Key) display {
 	if searched, ok := d.searchPressed(key); ok {
 		return searched
 	}
+	if typed, ok := readerPercentOf(key); ok {
+		return d.percentOpened(typed)
+	}
 	if isSettingsKey(key) {
 		return d.openSettings()
 	}
