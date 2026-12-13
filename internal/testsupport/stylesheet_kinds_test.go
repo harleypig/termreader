@@ -89,12 +89,14 @@ func TestSheetKindsForm(t *testing.T) {
 			`"A colour given twice.": colour #222222`,
 			`"A ground given twice.": background #ffffff`,
 		}, "[]"},
-		// only the class matches; the rest are counted, not read
+		// the attribute selector colours the letter, which the dateline
+		// takes inside it; the second <p> is the body; h2 + p matches
+		// nothing here; :has() and ::before are counted, not read
 		{"epub-sheet-selectors", []string{
-			`"Monday.": `,
-			`"The body of a letter.": `,
+			`"Monday.": colour #800000`,
+			`"The body of a letter.": colour #000080`,
 			`"A. B.": colour #008080`,
-		}, `[{OEBPS/sheet.css 5 selectors of kinds not read yet (an id, a child or sibling, an attribute, a pseudo-class or pseudo-element)}]`},
+		}, `[{OEBPS/sheet.css 2 selectors of kinds not read yet (~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)}]`},
 		// @supports for a property the form knows is read, so the text
 		// shown again is shown
 		{"epub-sheet-hiding", []string{
@@ -138,7 +140,7 @@ func TestSheetKindsForm(t *testing.T) {
 			`"A selector that is no selector.": `,
 			`"After an unknown block.": colour #222222`,
 			`"In a block left open.": colour #444444`,
-		}, `[{OEBPS/sheet.css 2 selectors of kinds not read yet (an id, a child or sibling, an attribute, a pseudo-class or pseudo-element)}]`},
+		}, `[{OEBPS/sheet.css 2 selectors of kinds not read yet (~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)}]`},
 		{"epub-sheet-bom", []string{
 			`"Coloured past a byte order mark.": colour #00bb00`,
 		}, "[]"},

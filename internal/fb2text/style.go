@@ -133,9 +133,10 @@ type Style struct {
 	// Visibility is "hidden" for one that is invisible but takes its
 	// space, or "visible".
 	Display, Visibility string
-	// Unsure tells, of a block left out or invisible, that a rule the
-	// reader does not read (one inside an at-rule it passes over, or of a
-	// selector it does not read yet) says display or visibility and could
+	// Unsure tells, of a block left out, invisible or off the page, that a
+	// rule the reader does not read (one inside an at-rule it passes over,
+	// or of a selector it does not read yet) says display, visibility,
+	// position or left and could
 	// show it: CSS might show the text.
 	Unsure bool
 	// Position and Left say where a block is placed: Standard Ebooks puts
@@ -155,6 +156,34 @@ type Style struct {
 	// "name: value", sorted by name and separated by "; ". It is carried
 	// unresolved, for a front end that wants it.
 	Other string
+}
+
+// Hidden tells whether the look leaves its block out of what a reader
+// sees: display none, visibility hidden or collapse, or off the page
+// (OffPage).
+func (s *Style) Hidden() bool {
+	return s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse" || s.OffPage()
+}
+
+// OffPage tells whether the look places its block off the page, as text
+// for screen readers is put: positioned absolute or fixed, at least 50em
+// (800px, 600pt) or the whole width to the left. Standard Ebooks writes
+// -999em; a block set a little to the left is on the page.
+func (s *Style) OffPage() bool {
+	if s.Position != "absolute" && s.Position != "fixed" || !s.Left.Said || s.Left.Num >= 0 {
+		return false
+	}
+	switch s.Left.Unit {
+	case "em", "rem":
+		return s.Left.Num <= -50
+	case "px":
+		return s.Left.Num <= -800
+	case "pt":
+		return s.Left.Num <= -600
+	case "%", "vw":
+		return s.Left.Num <= -100
+	}
+	return false
 }
 
 // Run returns the properties of the style that make the look of a stretch

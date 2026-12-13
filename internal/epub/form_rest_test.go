@@ -119,11 +119,11 @@ func TestFormHidden(t *testing.T) {
 // A hidden block a rule the form does not read could show is marked
 // unsure, and said once under what was passed over.
 //
-// Falsifier: the @supports or the child selector not looked into, so the
+// Falsifier: the @supports or the :has() selector not looked into, so the
 // block is hidden for certain, or the notice missing.
 func TestFormHiddenUnsure(t *testing.T) {
 	lines, table := kindForm(t, "epub-hidden-unsure")
-	for _, text := range []string{"Hidden, unless an @supports shows it.", "Hidden, unless a child selector shows it."} {
+	for _, text := range []string{"Hidden, unless an @supports shows it.", "Hidden, unless a :has() selector shows it."} {
 		if s, _ := lineLook(t, lines, table, text); !hiddenStyle(s) || !s.Unsure {
 			t.Errorf("%q: hidden %v unsure %v, want both", text, hiddenStyle(s), s.Unsure)
 		}
@@ -138,7 +138,7 @@ func TestFormHiddenUnsure(t *testing.T) {
 		t.Errorf("the unsure notice said %d times, want once: %v", n, table.PassedOver)
 	}
 
-	// the at-rule alone, without the child selector: only the block it
+	// the at-rule alone, without the :has() selector: only the block it
 	// names is unsure
 	data := styledBook(t, ".sr { display: none; } .x { display: none; } @supports (q: 1) { .sr { display: block } }",
 		`<p class="sr">Maybe.</p><p class="x">Surely.</p>`)

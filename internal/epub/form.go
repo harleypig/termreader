@@ -146,8 +146,7 @@ func (fb *formBook) look(s fb2text.Style) *fb2text.Style {
 
 // elemForm is the look of an open element and what its text needs.
 type elemForm struct {
-	name    string
-	classes classSet
+	name string
 	// style is its look, computed: its own with what passes inward from
 	// the element around it; origins are where its own came from
 	style   *fb2text.Style
@@ -171,10 +170,11 @@ type elemForm struct {
 
 // formKey is what the look of an element depends on, as formMemo keeps
 // it: the chain of elements around it (the ctx of the one around, 0 for
-// none), its name, and its class and style attributes as written.
+// none), its name, its class and style attributes as written, and what
+// else of it the selectors of the document read (subject.key).
 type formKey struct {
-	parent               int32
-	name, classes, style string
+	parent                      int32
+	name, classes, style, other string
 }
 
 // maxFormMemo is how many chains of elements a document remembers the look
@@ -199,6 +199,7 @@ func (c *converter) formLink(attrs map[string]string) {
 	}
 	// the looks remembered were matched against the stylesheets before it
 	c.formMemo = nil
+	defer c.formSheetsChanged()
 	for _, sheet := range c.form.sheets(c.form.dir, attrs["href"]) {
 		// a stylesheet linked again counts once, at its last link
 		for i, have := range c.formSheets {
@@ -238,6 +239,33 @@ func (c *converter) formStyleElement() {
 		c.formSheets = append(c.formSheets, fb.sheets(fb.dir, imp.href)...)
 	}
 	c.formSheets = append(c.formSheets, sheet)
+	c.formSheetsChanged()
+}
+
+// formSheetsChanged notes what the selectors of the document's stylesheets
+// need of its elements (cssSheet.need, attrs).
+func (c *converter) formSheetsChanged() {
+	c.formNeed, c.formAttrs = 0, nil
+	for _, sheet := range c.formSheets {
+		c.formNeed |= sheet.need
+		for a := range sheet.attrs {
+			if c.formAttrs == nil {
+				c.formAttrs = map[string]bool{}
+			}
+			c.formAttrs[a] = true
+		}
+	}
+}
+
+// formSubject makes the subject of an element opening, for the selectors
+// (selector.go): its place among the elements of the one around it, or of
+// the document.
+func (c *converter) formSubject(name string, attrs map[string]string) *subject {
+	in := &c.formTop
+	if n := len(c.stack); n > 0 {
+		in = &c.stack[n-1].kids
+	}
+	return newSubject(name, attrs, in, len(c.stack) == 0, c.formNeed&needAll != 0)
 }
 
 // passedSelectors says why n selectors were passed over.
@@ -246,7 +274,7 @@ func passedSelectors(n int) string {
 	if n == 1 {
 		what = " selector of a kind"
 	}
-	return strconv.Itoa(n) + what + " not read yet (an id, a child or sibling, an attribute, a pseudo-class or pseudo-element)"
+	return strconv.Itoa(n) + what + " not read yet (~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)"
 }
 
 // formOpen gives the element just pushed its look.
@@ -270,11 +298,17 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 
 	// an element whose chain of elements is one met before has the look it
 	// had then (formMemo)
+	sub := e.sub
 	key := formKey{name: name, classes: attrs["form-class"], style: attrs["form-style"]}
 	if parent != nil {
 		key.parent = parent.ctx
 	}
-	cacheable := key.parent >= 0 && !fb.spent
+	// a look that depends on more of the element's place than the element
+	// right before it is not remembered
+	cacheable := key.parent >= 0 && !fb.spent && c.formNeed&needAll == 0
+	if cacheable && c.formNeed != 0 {
+		key.other = sub.key(c.formNeed)
+	}
 	e.formFirst = len(c.lines)
 	if memo, ok := c.formMemo[key]; ok && cacheable && c.formCost(1) {
 		// one look for every element of the chain, as nothing in it is the
@@ -287,14 +321,14 @@ func (c *converter) formOpen(name string, attrs map[string]string) {
 	}
 
 	// the form matches a class as written, as CSS does (tagOf keeps it so)
-	f := &elemForm{name: name, classes: newClassSet(attrs["form-class"]), block: blockTags[name], stretchNum: -1, ctx: -1}
+	f := &elemForm{name: name, block: blockTags[name], stretchNum: -1, ctx: -1}
 	var parentStyle *fb2text.Style
 	if parent != nil {
 		parentStyle = parent.style
 	}
-	own := c.cascade(f, attrs, parentStyle)
+	own := c.cascade(f, sub, attrs, parentStyle)
 	st := inheritStyle(own, parentStyle)
-	if hiddenStyle(st) && !st.Unsure && c.couldShow(f) {
+	if hiddenStyle(st) && !st.Unsure && c.couldShow(sub) {
 		st.Unsure = true
 		if fb.unsureIn != fb.doc {
 			fb.unsureIn = fb.doc
@@ -393,28 +427,32 @@ func inheritStyle(own fb2text.Style, parent *fb2text.Style) fb2text.Style {
 	if parent.Display == "none" {
 		out.Display = "none"
 	}
+	// what is in a block off the page is off it too
+	if parent.OffPage() && out.Position == "" {
+		out.Position, out.Left = parent.Position, parent.Left
+	}
 	out.Unsure = parent.Unsure && hiddenStyle(out)
 	return out
 }
 
-// hiddenStyle tells whether a look leaves its text out or makes it
-// invisible.
+// hiddenStyle tells whether a look leaves its text out, makes it
+// invisible or puts it off the page (fb2text.Style.Hidden).
 func hiddenStyle(s fb2text.Style) bool {
-	return s.Display == "none" || s.Visibility == "hidden" || s.Visibility == "collapse"
+	return s.Hidden()
 }
 
 // couldShow tells whether a rule the form does not read could show the
-// element f, whose look hides it: one inside an at-rule not read that
-// matches it, or one of a selector not read that says display or
-// visibility (cssSheet.undo). Past the bound of the work it could.
-func (c *converter) couldShow(f *elemForm) bool {
-	anc := c.stack[:len(c.stack)-1]
+// element s, whose look hides it: one inside an at-rule not read that
+// matches it, or one of a selector not read that says display,
+// visibility, position or left (cssSheet.undo). Past the bound of the
+// work it could.
+func (c *converter) couldShow(s *subject) bool {
 	for _, sheet := range c.formSheets {
 		if sheet.undoAny {
 			return true
 		}
 		for i := range sheet.undo {
-			ok, within := c.formMatches(&sheet.undo[i], f, anc)
+			ok, within := c.formMatches(&sheet.undo[i], s, len(c.stack)-2)
 			if ok || !within {
 				return true
 			}
@@ -469,15 +507,14 @@ const (
 // cascade returns the element's own look: the base's, and the declarations
 // of the rules and the style attribute in the order of the cascade. It
 // notes where it came from in f.origins.
-func (c *converter) cascade(f *elemForm, attrs map[string]string, parent *fb2text.Style) fb2text.Style {
+func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, parent *fb2text.Style) fb2text.Style {
 	fb := c.form
-	own, origin := baseLook(f.name, &f.classes)
+	own, origin := baseLook(f.name, &s.classes)
 	if origin != "" {
 		f.origins = append(f.origins, origin)
 	}
 
 	var found []matched
-	anc := c.stack[:len(c.stack)-1]
 	for si, sheet := range c.formSheets {
 		if fb.spent {
 			break
@@ -485,7 +522,7 @@ func (c *converter) cascade(f *elemForm, attrs map[string]string, parent *fb2tex
 		try := func(rows []int) {
 			for _, ri := range rows {
 				r := &sheet.rules[ri]
-				ok, within := c.formMatches(r, f, anc)
+				ok, within := c.formMatches(r, s, len(c.stack)-2)
 				if !within {
 					c.formSpent()
 					return
@@ -507,11 +544,27 @@ func (c *converter) cascade(f *elemForm, attrs map[string]string, parent *fb2tex
 				}
 			}
 		}
-		for _, cl := range f.classes.list {
-			if !c.formCost(1) {
+		if s.id != "" && c.formCost(1) {
+			try(sheet.byID[s.id])
+		}
+		for _, cl := range s.classes.list {
+			if fb.spent || !c.formCost(1) {
 				break
 			}
 			try(sheet.byClass[cl])
+		}
+		var tried []string
+		for _, a := range s.attrs {
+			_, local, found := strings.Cut(a.key, ":")
+			if !found {
+				local = a.key
+			}
+			// a name with two prefixes is tried once
+			if fb.spent || slices.Contains(tried, local) || !c.formCost(1) {
+				continue
+			}
+			tried = append(tried, local)
+			try(sheet.byAttr[local])
 		}
 		if !fb.spent && c.formCost(1) {
 			try(sheet.byElement[f.name])
@@ -585,55 +638,52 @@ func (c *converter) formSpent() {
 	}
 }
 
-// formMatches tells whether the rule matches the element f inside the
-// elements anc, and within false when the work ran out first. A selector of
-// descendants is matched from its last part, each part before it to the
-// nearest element around that matches it, which finds a match where there
-// is one.
-func (c *converter) formMatches(r *cssRule, f *elemForm, anc []element) (ok, within bool) {
-	last := len(r.sel) - 1
-	if !c.formCost(1 + len(r.sel[last].classes)) {
-		return false, false
-	}
-	if !r.sel[last].matches(f.name, &f.classes) {
-		return false, true
-	}
-	j := len(anc) - 1
-	for k := last - 1; k >= 0; k-- {
-		found := false
-		for ; j >= 0; j-- {
-			a := anc[j].form
-			if a == nil || !anc[j].formOwn {
-				continue
-			}
-			if !c.formCost(1 + len(r.sel[k].classes)) {
-				return false, false
-			}
-			if r.sel[k].matches(a.name, &a.classes) {
-				found = true
-				j--
-				break
-			}
-		}
-		if !found {
-			return false, true
-		}
-	}
-	return true, true
+// formMatches tells whether the rule matches the element s, whose parent
+// is the element open at up in the stack (-1 for none), and within false
+// when the work ran out first.
+func (c *converter) formMatches(r *cssRule, s *subject, up int) (ok, within bool) {
+	return c.matchFrom(r, len(r.sel)-1, s, up)
 }
 
-// matches tells whether an element of this name with these classes is one
-// the compound names.
-func (p *compound) matches(name string, classes *classSet) bool {
-	if p.element != "" && p.element != name {
-		return false
+// matchFrom tells whether the compounds of the rule up to k match with the
+// k-th at s, whose parent is at up in the stack. A descendant is tried
+// at each element around that its compound matches, nearest first, so
+// that a match is found where there is one; every compound tried counts
+// as work, which bounds a selector made to try them all.
+func (c *converter) matchFrom(r *cssRule, k int, s *subject, up int) (ok, within bool) {
+	p := &r.sel[k]
+	if !c.formCost(p.cost) {
+		return false, false
 	}
-	for _, want := range p.classes {
-		if !classes.has(want) {
-			return false
+	if !p.matches(s) {
+		return false, true
+	}
+	if k == 0 {
+		return true, true
+	}
+	switch r.comb[k-1] {
+	case '>':
+		if up < 0 || c.stack[up].sub == nil || !c.stack[up].formOwn {
+			return false, true
+		}
+		return c.matchFrom(r, k-1, c.stack[up].sub, up-1)
+	case '+':
+		if s.prev == nil {
+			return false, true
+		}
+		return c.matchFrom(r, k-1, s.prev, up)
+	}
+	for j := up; j >= 0; j-- {
+		a := &c.stack[j]
+		if a.sub == nil || !a.formOwn {
+			continue
+		}
+		ok, within := c.matchFrom(r, k-1, a.sub, j-1)
+		if ok || !within {
+			return ok, within
 		}
 	}
-	return true
+	return false, true
 }
 
 // formClose ends what an own block needs when it closes, at stack index

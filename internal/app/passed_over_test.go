@@ -10,8 +10,8 @@ import (
 // cascadeNotice is what the bottom line says as epub-style-cascade opens
 // with -show-passed-over: its stylesheet's unread selectors first, of the
 // two parts passed over.
-const cascadeNotice = "styles: 2 passed over, first: OEBPS/cascade.css: 2 selectors of kinds not read yet " +
-	"(an id, a child or sibling, an attribute, a pseudo-class or pseudo-element)"
+const cascadeNotice = "styles: 2 passed over, first: OEBPS/cascade.css: 1 selector of a kind not read yet " +
+	"(~, a pseudo-class that needs what follows the element or a reader's act, a pseudo-element, or no selector at all)"
 
 // The notice of what of a book's styles was passed over (#190, decision
 // 5): the first part and why, the count first where there are more.

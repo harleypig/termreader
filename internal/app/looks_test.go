@@ -14,9 +14,13 @@ import (
 // a style attribute, and so differ with the looks part of readerBookStyles
 // on; every other book looks as it did before the part was built.
 // epub-voices is one for its fixed-width face; its voices are pinned apart
-// (TestVoicesPins).
+// (TestVoicesPins). epub-se-selectors is one by the selectors of step 5:
+// its bold in small capitals and not bold, its letter in italic with its
+// title upright, and its salutation, signature and telegram in small
+// capitals, each chosen by an attribute, an id or a place.
 var stylesheetKinds = map[string]bool{
 	"epub-style-example": true, "epub-style-cascade": true, "epub-style-looks": true, "epub-voices": true,
+	"epub-se-selectors": true,
 }
 
 // shownBook formats book as a session with conf shows it at width, and

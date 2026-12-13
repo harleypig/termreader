@@ -20,15 +20,21 @@ var layoutKinds = map[string]bool{
 	"epub-layout-align": true, "epub-layout-sides": true, "epub-layout-indent": true,
 	"epub-layout-space": true, "epub-layout-crafted": true,
 	"epub-layout-rule": true, "epub-layout-kept": true, "epub-layout-break": true, "epub-layout-mixed": true,
+	// laid out by the selectors of step 5: a letter set in, its dateline
+	// and valediction set right, paragraphs not indented by their place
+	"epub-se-selectors": true,
 }
 
 // hiddenKinds are the test books whose styles leave a block out for
 // certain, and so show fewer lines with the hidden part on.
 var hiddenKinds = map[string]bool{
 	"epub-style-example": true, "epub-hidden": true, "epub-hidden-crafted": false,
-	// its visibility: hidden block; the display: none that a read @supports
-	// undoes and the off-page position stay shown
+	// its visibility: hidden block and the one off the page; the display:
+	// none that a read @supports undoes stays shown
 	"epub-sheet-hiding": true,
+	// its title page, off the page by an attribute selector, and shown
+	// again by @supports where an old reader's rule hid it
+	"epub-se-selectors": true,
 }
 
 // lineTexts returns, for each line of the book, the characters of it the
