@@ -310,14 +310,15 @@ func TestScenePlaceOfAnEarlierVersion(t *testing.T) {
 	}
 }
 
-// A search marks no character of a scene's row, though its text is the
-// beginning of the paragraph below it: a scene is no text of the book.
+// A search and a chosen link mark no character of a scene's row, though
+// its text is the beginning of the paragraph below it, a link's text: a
+// scene is no text of the book.
 //
-// Falsifier: marksOf reading a scene's row (the guard on IsRule taken
+// Falsifier: rowChars reading a scene's row (its guard on IsRule taken
 // out): "Once" is then marked in the scene as well.
 func TestSceneNotSearched(t *testing.T) {
 	const css = `p.s::before { content: "Once"; display: block; }`
-	doc := testsupport.Stylesheet(testsupport.XHTML("", `<p class="s">Once upon a time.</p>`), "style.css")
+	doc := testsupport.Stylesheet(testsupport.XHTML("", `<p class="s"><a href="https://example.org/">Once</a> upon a time.</p>`), "style.css")
 	opf := testsupport.PackageOf(testsupport.OPFMetadata(testsupport.SampleBook(t, testsupport.Latin)), "ch1.xhtml")
 	path := testsupport.TempFile(t, "once.epub", testsupport.OEBPS(t, opf, testsupport.Text("ch1.xhtml", doc), testsupport.Text("style.css", css)))
 
@@ -335,5 +336,13 @@ func TestSceneNotSearched(t *testing.T) {
 	}
 	if marks[1] == nil {
 		t.Error("the paragraph is not marked")
+	}
+
+	links := s.ScreenLinks(scene, 2)
+	if len(links) != 1 {
+		t.Fatalf("links on the screen: %v, want the one", links)
+	}
+	if lm := s.LinkMarks(links[0], scene, 2); lm[0] != nil || lm[1] == nil {
+		t.Errorf("link marks %v, want on the paragraph alone", lm)
 	}
 }

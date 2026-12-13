@@ -245,10 +245,6 @@ func (s *Session) marksOf(match matcher, top, rows int) [][]bool {
 	var found [][2]int
 	line := -1
 	for row := top; row < end; row++ {
-		// a row of a scene draws no text of the book, though it has some
-		if s.lines[row].Frame.IsRule() {
-			continue
-		}
 		if r := s.lines[row]; r.Line != line {
 			line = r.Line
 			found = match.all(line)
@@ -328,6 +324,14 @@ const addedChar = -2
 func rowChars(row fbutils.Row, text []rune) []int {
 	shown := []rune(row.Text)
 	chars := make([]int, len(shown))
+	// a row that holds no text of the book shows none, though a scene's
+	// has characters (#190)
+	if row.Frame.IsRule() {
+		for i := range chars {
+			chars[i] = -1
+		}
+		return chars
+	}
 	for _, m := range row.Marks {
 		if m.Kind != fbutils.Added {
 			continue
