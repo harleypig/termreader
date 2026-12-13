@@ -64,7 +64,7 @@ func TestConvertHTML(t *testing.T) {
 
 		// non-breaking spaces and characters that are not shown
 		{"non-breaking space inside", `<p>5&nbsp;km and&nbsp;&nbsp;more</p>`, []string{"5" + nb + "km and" + nb + nb + "more"}},
-		{"non-breaking spaces at the edges", `<p>&nbsp;&nbsp;indented&nbsp;</p>`, []string{"indented"}},
+		{"non-breaking spaces at the edges", `<p>&nbsp;&nbsp;indented&nbsp;</p>`, []string{"indented" + nb}},
 		{"non-breaking space next to a space", `<p>a&nbsp; b &nbsp;c</p>`, []string{"a b c"}},
 		{"characters that are not shown", "<p>hy\xc2\xadphen, zero\xe2\x80\x8bwidth, \xef\xbb\xbfmark, bell\a, esc\x1b[1m, c1\u0085.</p>",
 			[]string{"hyphen, zerowidth, mark, bell, esc[1m, c1."}},

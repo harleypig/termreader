@@ -27,6 +27,9 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Settings screen: a note of where a value comes from is cut after a whole word, or left out where not even its first word fits, and the selected setting's explanation then begins with it; a setting changed there whose note is left out has a `*` at the end of its row. Before, the note was cut to a stray letter at 33 columns, and at 27 columns nothing showed that a value was changed
 - [*] Settings screen: under the list the explanation takes at most half the rows, so at 27x17 a page of the list is seven rows; before, it was two rows for most settings
 - [*] Settings screen: the selected setting stays on the screen when a notice under the list makes the list shorter; before, at 46x17, it could scroll out of sight
+- [*] Reader: a link to an element of an FB2 book that stands without text after a paragraph of nothing but non-breaking spaces leads to the beginning of the next paragraph; before, it led to a character inside it, the second for one such space
+- [*] An EPUB book keeps the non-breaking spaces at the end of a paragraph in its text, as an FB2 book does, so the two give the same text; the rows shown leave them out in both, so they take no column and never make a row of their own. A place saved in an EPUB book stays where it was
+- [*] Reader: the line where the text of a damaged EPUB book ends, and the message printed when the reader closes, quote the name of the missing or damaged document to as much of its start as fits in 60 columns, then `…`, as every message quotes a name; before, a long name was quoted whole and made the line longer than the screen
 
 ## 0.13.0 (2026-12-06)
 
