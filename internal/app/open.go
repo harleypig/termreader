@@ -102,6 +102,12 @@ type Book struct {
 	looked  [][]fbutils.Mark
 	placed  []fbutils.Placement
 	hidden  []bool
+	// named is the voice of each named style of an FB2 book, from 1
+	// (voices.go); nil where it has none. voicesNote says that the last
+	// spare look is shared by the voices of the book, EPUB or FB2; "" where
+	// it is not.
+	named      map[string]int
+	voicesNote string
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or
@@ -272,6 +278,9 @@ func ReadBookLooks(fileName string, looks bool) (*Book, error) {
 	book := &Book{FileName: fileName, Info: info, format: format, parsed: parsed, damage: damage, toc: contentsOf(toc)}
 	if format == "EPUB" && form != nil {
 		book.setForm(form)
+	}
+	if format == "FB2" {
+		book.setVoices()
 	}
 	return book, nil
 }

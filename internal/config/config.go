@@ -583,6 +583,13 @@ func (e *SettingsFileExistsError) Is(target error) bool {
 	return target == fs.ErrExist
 }
 
+// createFile makes the new file path and opens it to write; it is refused
+// with fs.ErrExist where path is there. A variable so that a test can make
+// it fail.
+var createFile = func(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
+}
+
 // WriteSettingsFile makes the settings file where this configuration reads
 // it, in SettingsDir, with the text of termreader.conf.example: every option
 // commented out, so the file changes nothing until it is edited. The
@@ -598,10 +605,16 @@ func (conf *Config) WriteSettingsFile() (string, error) {
 		return path, fmt.Errorf("cannot write the settings file %s: %w", path, err)
 	}
 
+	// What is there and is no file is named before the open: Windows
+	// refuses to open a directory with "is a directory", not fs.ErrExist.
+	if kind, ok := NotAFile(path); ok {
+		return path, &SettingsFileExistsError{Path: path, Kind: kind}
+	}
+
 	// O_EXCL is what keeps a file that is there from being overwritten,
 	// under either name: SettingsFile names the old one where only it is
 	// there. 0666 is the mode os.Create gives a new file.
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
+	file, err := createFile(path)
 	if errors.Is(err, fs.ErrExist) {
 		// A link that leads nowhere is refused too, as O_EXCL refuses it:
 		// writing through it would make a file wherever it points.

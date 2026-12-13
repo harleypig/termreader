@@ -13,7 +13,11 @@ import (
 // stylesheetKinds are the test books whose looks come from a stylesheet or
 // a style attribute, and so differ with the looks part of readerBookStyles
 // on; every other book looks as it did before the part was built.
-var stylesheetKinds = map[string]bool{"epub-style-example": true, "epub-style-cascade": true, "epub-style-looks": true}
+// epub-voices is one for its fixed-width face; its voices are pinned apart
+// (TestVoicesPins).
+var stylesheetKinds = map[string]bool{
+	"epub-style-example": true, "epub-style-cascade": true, "epub-style-looks": true, "epub-voices": true,
+}
 
 // shownBook formats book as a session with conf shows it at width, and
 // returns its rows and the stretches TextStyles gives them.
@@ -43,13 +47,17 @@ func shownBook(t *testing.T, conf cf.Config, book *Book, width int) ([]fbutils.R
 // marks shown with the part off, or a form that changes a line's text.
 //
 // The layout part is left out of on here: where a paragraph stands is
-// pinned apart (TestLayoutPins).
+// pinned apart (TestLayoutPins). So are the voices, which on draws plain
+// (voice1:plain and the rest): they are pinned apart (TestVoicesPins).
 func TestLooksPins(t *testing.T) {
 	var on, off cf.Config
 	if err := off.SetOption("readerBookStyles = off"); err != nil {
 		t.Fatal(err)
 	}
 	if err := on.SetOption("readerBookStyles = boxes looks"); err != nil {
+		t.Fatal(err)
+	}
+	if err := on.SetOption("readerStyles = " + voicesPlain); err != nil {
 		t.Fatal(err)
 	}
 	for _, kind := range testsupport.Kinds {
@@ -145,7 +153,7 @@ func TestLookOfStyle(t *testing.T) {
 		for _, k := range tt.kinds {
 			want = want.with(k)
 		}
-		if got := lookOfStyle(tt.style); got.kinds != want || got.letters != tt.letters {
+		if got := lookOfStyle(tt.style, 0); got.kinds != want || got.letters != tt.letters {
 			t.Errorf("%+v: %b %d, want %b %d", tt.style, got.kinds, got.letters, want, tt.letters)
 		}
 	}

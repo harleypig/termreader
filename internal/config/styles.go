@@ -20,6 +20,13 @@ import (
 //     strike, and a colour of the text; plain is no look at all. A kind the
 //     list does not name keeps its default look, and of a kind named twice
 //     the last one counts.
+//
+// voice1, voice2 and voice3 are the spare looks of another voice
+// (readerBookStyles' voices part): text a book sets apart by what a
+// terminal cannot show, a colour or a face, takes one of them. They are
+// colours of the terminal, never the book's: what is left to show a
+// difference by where italic is not shown and the attributes are taken by
+// the kinds above and by a search's matches (reverse).
 
 // StyleKind is a kind of text the reader can show in a look of its own.
 // Which marks of a book are shown as which kind is the reader's to say
@@ -46,13 +53,21 @@ const (
 	// drawn in capitals letter for letter, and its default look is plain,
 	// as the capitals already set it apart.
 	StyleSmallCaps
+	// StyleVoice1, StyleVoice2 and StyleVoice3 are the spare looks of
+	// text a book sets apart by a colour or a face alone: the first, the
+	// second and the third such voice the book uses, the third shared by
+	// every voice after it. In the order of the setting's messages they
+	// follow the kinds of the tags.
+	StyleVoice1
+	StyleVoice2
+	StyleVoice3
 
 	// styleKinds is the number of kinds
 	styleKinds
 )
 
 // styleNames are the names of the kinds in the setting, by StyleKind.
-var styleNames = [styleKinds]string{"italic", "bold", "bolditalic", "underline", "struck", "fixed", "smallcaps"}
+var styleNames = [styleKinds]string{"italic", "bold", "bolditalic", "underline", "struck", "fixed", "smallcaps", "voice1", "voice2", "voice3"}
 
 // String returns the name of the kind in the setting.
 func (k StyleKind) String() string {
@@ -131,6 +146,9 @@ var defaultLooks = [styleKinds]Look{
 	StyleUnderline: {Underline: true},
 	StyleStruck:    {Strike: true},
 	StyleFixed:     {Dim: true},
+	StyleVoice1:    {Colour: ColourCyan},
+	StyleVoice2:    {Colour: ColourMagenta},
+	StyleVoice3:    {Colour: ColourGreen},
 }
 
 // DefaultLook returns the look of a kind with readerStyles on and nothing

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -191,4 +192,32 @@ func TestWriteSettingsFileDirectory(t *testing.T) {
 			t.Errorf("left behind: %v", entries)
 		}
 	})
+}
+
+// Goes red if a termreader.conf that is a directory is not called one by
+// WriteSettingsFile where the open refuses it with an error other than
+// fs.ErrExist (#160): Windows refuses it with "is a directory", which -write-
+// config then reported as a file it could not write. The open is made to
+// fail so on every system.
+func TestWriteSettingsFileDirectoryWhateverTheOpenSays(t *testing.T) {
+	saved := createFile
+	t.Cleanup(func() { createFile = saved })
+	createFile = func(path string) (*os.File, error) {
+		return nil, &fs.PathError{Op: "open", Path: path, Err: syscall.EISDIR}
+	}
+
+	dir := t.TempDir()
+	want := filepath.Join(dir, common.CONFIGFILE)
+	if err := os.Mkdir(want, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	path, err := mustInitConfigIn(t, dir).WriteSettingsFile()
+	var exists *SettingsFileExistsError
+	if !errors.As(err, &exists) || exists.Kind != "a directory" || path != want {
+		t.Fatalf("WriteSettingsFile() = %q, %v; want a *SettingsFileExistsError for the directory %s", path, err, want)
+	}
+	if text := "the settings file " + want + " is a directory; it is left as it is"; err.Error() != text {
+		t.Errorf("error %q, want %q", err, text)
+	}
 }
