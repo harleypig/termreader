@@ -53,6 +53,9 @@ type cssRule struct {
 	decls       []decl
 	// text is the selector as written, for where a look came from
 	text string
+	// gen is genBefore or genAfter for a rule of what is added before or
+	// after the element, genNone for one of the element
+	gen byte
 }
 
 // cssImport is an @import of a stylesheet: what it names, read where the
@@ -221,7 +224,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 				continue
 			}
 			sheet.note(sel)
-			sheet.showsFollowing = sheet.showsFollowing || sel.need&needFollow != 0 && showing(decls)
+			sheet.showsFollowing = sheet.showsFollowing || sel.gen == genNone && sel.need&needFollow != 0 && showing(decls)
 			at := len(sheet.rules)
 			last := sel.parts[len(sel.parts)-1]
 			switch {
@@ -236,7 +239,7 @@ func (sheet *cssSheet) read(text string, top bool) {
 			default:
 				sheet.any = append(sheet.any, at)
 			}
-			sheet.rules = append(sheet.rules, cssRule{sel: sel.parts, comb: sel.comb, specificity: sel.spec, decls: decls, text: text})
+			sheet.rules = append(sheet.rules, cssRule{sel: sel.parts, comb: sel.comb, specificity: sel.spec, decls: decls, text: text, gen: sel.gen})
 		}
 	}
 }

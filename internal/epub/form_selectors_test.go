@@ -43,8 +43,8 @@ func TestFormStandardEbooksShape(t *testing.T) {
 		}
 	}
 	passed := fmt.Sprint(table.PassedOver)
-	if !strings.Contains(passed, "core.css 1 selector") || strings.Contains(passed, "could show it") {
-		t.Errorf("passed over %s, want core.css's one selector and no unsure block", passed)
+	if len(table.PassedOver) != 0 {
+		t.Errorf("passed over %s, want nothing", passed)
 	}
 }
 
@@ -77,8 +77,10 @@ func TestParseSelector(t *testing.T) {
 		{`a:has(b:has(c))`, false, true, 0, 0},
 		{`p:nth-last-child(2n of .a)`, false, true, 0, 0},
 		{`a:hover`, false, true, 0, 0},
-		{`p::before`, false, false, 0, 0},
-		{`p + p:after`, false, false, 0, 0},
+		{`p::before`, true, false, 2, 1},
+		{`p + p:after`, true, false, 3, 2},
+		{`p::first-line`, false, false, 0, 0},
+		{`p::before::after`, false, false, 0, 0},
 		{`p..x`, false, true, 0, 0},
 		{`p >`, false, true, 0, 0},
 		{`p:nth-child(2n of .a)`, false, true, 0, 0},

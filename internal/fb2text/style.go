@@ -156,6 +156,54 @@ type Style struct {
 	// "name: value", sorted by name and separated by "; ". It is carried
 	// unresolved, for a front end that wants it.
 	Other string
+	// Before and After are what a stylesheet adds before and after the
+	// element's own content (::before, ::after); they do not pass inward.
+	// On a line, Before is that of the blocks the line begins, the
+	// outermost first, or, where a block that holds no text stands right
+	// before the line, that block as one: its own ::before or ::after, or
+	// else its borders (Generated.Content empty); After is that of the
+	// blocks the line ends, the outermost first. On a line that is no
+	// text (an EmptyLine of an <hr>), the line's look is the element's.
+	Before, After Generated
+}
+
+// Generated is what a stylesheet adds before or after an element, as the
+// book writes it: the text is never changed by it, and drawing it is the
+// front end's to decide.
+type Generated struct {
+	// Content is the value of content as written: one or more strings in
+	// quotes ("\"* * *\"", "\"\"" for none), "none", "normal", or what
+	// the front end may not read (counter(), attr(), url()). Empty is not
+	// said: a block with no text stands for its borders.
+	Content string
+	// Display is the generated box's display: "block" where it is a row of
+	// its own, "" or the book's other word where it is in the line.
+	Display string
+	// Border is its border, top, right, bottom and left.
+	Border [4]Border
+	// Width is its width as written.
+	Width Length
+}
+
+// IsZero tells whether nothing is added.
+func (g Generated) IsZero() bool {
+	return g == Generated{}
+}
+
+// words describes what is added.
+func (g Generated) words() string {
+	var parts []string
+	if g.Content != "" {
+		parts = append(parts, g.Content)
+	}
+	if g.Display != "" {
+		parts = append(parts, "display "+g.Display)
+	}
+	parts = append(parts, borderWords(g.Border)...)
+	if g.Width.Said {
+		parts = append(parts, "width "+g.Width.String())
+	}
+	return strings.Join(parts, " ")
 }
 
 // Hidden tells whether the look leaves its block out of what a reader
@@ -403,6 +451,12 @@ func Overlay(s, over Style) Style {
 	setS(&s.BreakAfter, over.BreakAfter)
 	setS(&s.ListStyle, over.ListStyle)
 	s.Other = MergeOther(s.Other, over.Other)
+	if !over.Before.IsZero() {
+		s.Before = over.Before
+	}
+	if !over.After.IsZero() {
+		s.After = over.After
+	}
 	return s
 }
 
@@ -443,6 +497,17 @@ func MergeOther(a, b string) string {
 		byName[name] = part
 	}
 	return JoinOther(byName)
+}
+
+// OtherValue returns the value of the property name in other, a Style's
+// Other, as the book writes it; "" where it is not there.
+func OtherValue(other, name string) string {
+	for _, part := range strings.Split(other, "; ") {
+		if k, v, ok := strings.Cut(part, ": "); ok && k == name {
+			return v
+		}
+	}
+	return ""
 }
 
 // JoinOther returns the Other value of the properties of byName, each
@@ -652,6 +717,12 @@ func (s Style) words(run Style, against bool) []string {
 	}
 	if s.Other != "" {
 		add(s.Other)
+	}
+	if !s.Before.IsZero() {
+		add("before: " + s.Before.words())
+	}
+	if !s.After.IsZero() {
+		add("after: " + s.After.words())
 	}
 	return out
 }

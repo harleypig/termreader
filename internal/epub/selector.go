@@ -22,8 +22,10 @@ import (
 // compound: a descendant, a child (">"), the element right after ("+") or
 // one after ("~"). Passed over, and counted: a pseudo-class of a reader's
 // act (:hover), :has() of more than one compound, :nth-child(... of ...),
-// and a selector that ends in a pseudo-element (::before), which styles no
-// element.
+// and a selector that ends in a pseudo-element other than ::before and
+// ::after (::first-line), which styles no element. A selector that ends
+// in ::before or ::after (or :before, :after) is read for what it adds
+// before or after the element (selector.gen).
 
 // attrTest is an attribute a compound names: a namespace prefix ("" for
 // none, "*" for any), a name in lower case, and how its value is matched.
@@ -109,15 +111,36 @@ type selector struct {
 	need  int
 	attrs []string
 	has   []*hasArg
+	gen   byte
 }
+
+// What a selector styles: the element, or what is added before or after
+// it (::before, ::after).
+const (
+	genNone byte = iota
+	genBefore
+	genAfter
+	genOther
+)
 
 // parseSelector reads one selector of a list. ok is false for one of a
 // kind the form does not read; styles is false, of such a one, where it
-// ends in a pseudo-element and so styles no element.
+// ends in a pseudo-element and so styles no element. One that ends in
+// ::before or ::after has gen set, and styles false.
 func parseSelector(text string) (sel selector, ok, styles bool) {
 	text = strings.TrimSpace(text)
-	if pseudoElement(text) {
+	gen, rest := pseudoElement(text)
+	switch gen {
+	case genOther:
 		return selector{}, false, false
+	case genBefore, genAfter:
+		sel, ok, _ = parseSelector(rest)
+		if !ok || sel.gen != genNone {
+			return selector{}, false, false
+		}
+		// a pseudo-element counts as an element
+		sel.gen, sel.spec = gen, sel.spec+1
+		return sel, true, false
 	}
 	p := selScan{s: text}
 	for {
@@ -193,20 +216,25 @@ func splitSelectors(list string) []string {
 	return append(out, list[start:])
 }
 
-// pseudoElement tells whether a selector ends in a pseudo-element:
-// "::name", or the four CSS 2 wrote with one colon.
-func pseudoElement(text string) bool {
-	last := text[strings.LastIndexAny(text, " >+~")+1:]
-	if strings.Contains(last, "::") {
-		return true
-	}
-	lower := strings.ToLower(last)
-	for _, old := range []string{":before", ":after", ":first-line", ":first-letter"} {
-		if strings.HasSuffix(lower, old) {
-			return true
+// pseudoElement tells which pseudo-element a selector ends in: genBefore
+// or genAfter for ::before and ::after, genOther for another ("::name",
+// or the two other CSS 2 wrote with one colon), genNone for none; rest is
+// the selector without it.
+func pseudoElement(text string) (gen byte, rest string) {
+	start := strings.LastIndexAny(text, " >+~") + 1
+	last := strings.ToLower(text[start:])
+	for _, g := range []struct {
+		name string
+		gen  byte
+	}{{"::before", genBefore}, {"::after", genAfter}, {":before", genBefore}, {":after", genAfter}} {
+		if strings.HasSuffix(last, g.name) {
+			return g.gen, text[:len(text)-len(g.name)]
 		}
 	}
-	return false
+	if strings.Contains(last, "::") || strings.HasSuffix(last, ":first-line") || strings.HasSuffix(last, ":first-letter") {
+		return genOther, ""
+	}
+	return genNone, text
 }
 
 // selScan reads a selector from s, at i; inHas is true inside :has(),

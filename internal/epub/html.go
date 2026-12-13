@@ -275,6 +275,11 @@ type converter struct {
 	// elements counted ahead (shape.go) from data, the document, shapeScans
 	// how many times, shapeStale tells that it is to be counted again, and
 	// shapeLost that it cannot be had
+	// ruleLine is the look of the <hr> whose empty line is being emitted,
+	// and pendingGen a block with no text that stands before the next line
+	// (fb2text.Style.Before)
+	ruleLine   *formLine
+	pendingGen fb2text.Generated
 	formHas    []*hasArg
 	formOrd    int32
 	data       []byte
@@ -664,7 +669,11 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 		return
 	case "hr":
 		c.flush()
+		if c.form != nil {
+			c.formRule(name, sub, attrs)
+		}
 		c.emit(fb2text.Line{Kind: fb2text.EmptyLine})
+		c.ruleLine = nil
 		return
 	case "tr":
 		c.cellSep, c.rowText = false, false
@@ -1088,6 +1097,10 @@ func (c *converter) emit(line fb2text.Line) {
 		// no empty line at the beginning, after another one, or where the
 		// formatter puts one anyway
 		if last == fb2text.EmptyLine || last == fb2text.SectionStart {
+			// an <hr> after an empty line gives that line its look
+			if last == fb2text.EmptyLine && c.ruleLine != nil {
+				c.lineForm[len(c.lineForm)-1] = *c.ruleLine
+			}
 			return
 		}
 	case fb2text.Title:
@@ -1125,6 +1138,9 @@ func (c *converter) emit(line fb2text.Line) {
 	line.Pictures = c.takeWaiting(line.Pictures)
 	if c.form != nil {
 		l := formLine{}
+		if line.Kind == fb2text.EmptyLine && c.ruleLine != nil {
+			l = *c.ruleLine
+		}
 		if line.Text != "" {
 			l = formLine{style: c.form.look(c.curLine), origins: c.curLineOrigins, stretches: c.lineStretches,
 				breaks: c.curBreaks, text: true}
