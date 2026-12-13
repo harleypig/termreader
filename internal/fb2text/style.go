@@ -1,6 +1,7 @@
 package fb2text
 
 import (
+	"hash/maphash"
 	"sort"
 	"strconv"
 	"strings"
@@ -217,20 +218,36 @@ type Styles struct {
 	Lines      []LineLook
 	PassedOver []PassedOver
 
-	index map[Style]int
+	// index finds a look's number by its hash: keyed by the look itself,
+	// the map held every look a second time beside Table
+	index map[uint64][]int
+	seed  maphash.Seed
 	full  bool
 }
 
 // NewStyles returns an empty table: the empty style alone.
 func NewStyles() *Styles {
-	return &Styles{Table: []Style{{}}, Origins: [][]string{nil}, index: map[Style]int{{}: 0}}
+	return &Styles{Table: []Style{{}}, Origins: [][]string{nil}}
 }
 
 // Intern returns the number of the look s, adding it if it is new, and
 // notes the origins given for it. Past MaxStyles a new look gets 0, and the
 // table is noted full in PassedOver once.
 func (t *Styles) Intern(s Style, origins ...string) int {
-	n, ok := t.index[s]
+	if s == (Style{}) {
+		return 0
+	}
+	if t.index == nil {
+		t.index, t.seed = map[uint64][]int{}, maphash.MakeSeed()
+	}
+	h := maphash.Comparable(t.seed, s)
+	n, ok := 0, false
+	for _, at := range t.index[h] {
+		if t.Table[at] == s {
+			n, ok = at, true
+			break
+		}
+	}
 	if !ok {
 		if len(t.Table)-1 >= MaxStyles {
 			if !t.full {
@@ -243,7 +260,7 @@ func (t *Styles) Intern(s Style, origins ...string) int {
 		n = len(t.Table)
 		t.Table = append(t.Table, s)
 		t.Origins = append(t.Origins, nil)
-		t.index[s] = n
+		t.index[h] = append(t.index[h], n)
 	}
 	if n == 0 {
 		return 0
