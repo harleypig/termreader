@@ -9,6 +9,15 @@ import (
 // input is long: four times the input is about four times the time, and
 // work that costs the square of its input takes about sixteen times. The
 // room between them is for a runner whose timing is noisy.
+//
+// What it cannot see is quadratic work that is cheap for each step beside
+// linear work that is not: the ratio of the whole stays under the bound
+// while the cheap part grows with the square. The table of contents of an
+// EPUB is the case found (#214): walking up the parents of each entry, or
+// copying the open items for each one, stays green in the book's own test.
+// Such a step is measured alone, by the bytes it allocates where it
+// allocates and against a same-sized input it does no extra work on where
+// it does not (internal/epub, contents_cost_test.go).
 const LinearBound = 9
 
 // Growth tells how the cost of some work grows with its input, whatever the
