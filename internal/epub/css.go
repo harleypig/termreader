@@ -897,8 +897,9 @@ func readBorder(name, s string) []decl {
 
 // readFont reads the font shorthand: a style, small capitals and a weight
 // in any order, then a size (with a line height after a slash, carried as
-// line-height on its own is) and the faces. What is not given is set to normal, as the shorthand
-// does; one without a size or faces is not read.
+// line-height on its own is) and the faces. What is not given is set to
+// normal, the line height with the rest, as the shorthand does; one
+// without a size or faces is not read.
 func readFont(value string) []decl {
 	words := fieldsOutside(value)
 	slant, caps, weight := "upright", "normal", "400"
@@ -935,11 +936,12 @@ func readFont(value string) []decl {
 			}
 			out := []decl{{key: "slant", val: slant}, {key: "caps", val: caps}, {key: "weight", val: weight},
 				{key: "size", val: l}, {key: "face", val: faces}}
-			if slash {
-				// carried where line-height on its own is, outside the form
-				out = append(out, decl{key: "other:line-height", val: height})
+			// carried where line-height on its own is, outside the form;
+			// the shorthand sets it to normal where it says none
+			if !slash {
+				height = "normal"
 			}
-			return out
+			return append(out, decl{key: "other:line-height", val: height})
 		}
 	}
 	return nil

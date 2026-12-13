@@ -952,12 +952,33 @@ func applyDecl(s *fb2text.Style, d decl, parent *fb2text.Style) {
 	case str != nil:
 		*str = d.val
 	case length != nil:
-		if l, ok := parseLength(d.val); ok {
-			*length = l
-		} else {
-			*length = fb2text.Length{Unit: d.val, Said: true}
+		l, ok := parseLength(d.val)
+		switch {
+		case !ok:
+			l = fb2text.Length{Unit: d.val, Said: true}
+		case d.key == "size" && parent != nil:
+			l = compoundSize(l, parent.Size)
 		}
+		*length = l
 	}
+}
+
+// compoundSize returns a font size in em or percent as a size in the unit
+// of the size around it, as CSS computes it: 0.5em in 2em is 1em, 50% in
+// 12px is 6px. A size around that is not said, a word or of two units
+// leaves it as written.
+func compoundSize(l, around fb2text.Length) fb2text.Length {
+	factor := l.Num
+	switch {
+	case l.Unit == "%":
+		factor /= 100
+	case l.Unit != "em":
+		return l
+	}
+	if !around.Said || around.Percent != 0 || !lengthUnits[around.Unit] {
+		return l
+	}
+	return fb2text.Length{Num: around.Num * factor, Unit: around.Unit, Said: true}
 }
 
 // initialWords are the initial values of the properties held as words,

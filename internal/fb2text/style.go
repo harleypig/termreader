@@ -109,8 +109,10 @@ type Style struct {
 	// Face is the faces named, in their letter case and without their
 	// quotes, joined by ", ": "monospace", "Iowan Old Style, serif".
 	Face string
-	// Size is the size of the text as the book writes it, relative to the
-	// text around it where the book gives it so ("0.8em", "smaller").
+	// Size is the size of the text as the book writes it ("0.8em",
+	// "smaller", "12px"). A size in em or percent is compounded with the
+	// size around it, as CSS computes it: 0.5em inside 2em is "1em", so
+	// that an em is the book's text where every size around is in em.
 	Size Length
 
 	// Background is the colour behind the text, as Color.
