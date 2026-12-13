@@ -358,15 +358,11 @@ func OnlySavedRecord(t *testing.T, confDir string) SavedRecord {
 	return records[0]
 }
 
-// PutBook copies a book from testdata to the given path, which may be in a
-// directory that does not exist yet, and returns the path.
+// PutBook writes the sample book name (see sampleFB2Book) to the given path,
+// which may be in a directory that does not exist yet, and returns the path.
 func PutBook(t *testing.T, name, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(testdataPath(name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return testsupport.WriteFile(t, path, data)
+	return testsupport.WriteFile(t, path, sampleFB2Book(t, name))
 }
 
 // PutZip writes a zip archive with the given files, name and content in
@@ -382,14 +378,11 @@ func PutGzip(t *testing.T, path, content string) string {
 	return testsupport.WriteFile(t, path, testsupport.Gzip(t, []byte(content)))
 }
 
-// TestdataText returns the content of a file in testdata.
+// TestdataText returns the content of the sample book name (see
+// sampleFB2Book), for a test that packs it or cuts it.
 func TestdataText(t *testing.T, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(testdataPath(name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
+	return string(sampleFB2Book(t, name))
 }
 
 // CopyBinary copies the program under test into a directory and returns the

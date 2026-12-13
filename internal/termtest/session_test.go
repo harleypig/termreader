@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // How long to wait for something to appear on the screen, and how often to
@@ -590,33 +592,26 @@ func (s *Session) LibraryRecords() []string {
 	return names
 }
 
-// testdataPath returns the path of the test file name. The two books that
-// the tests of the parser read as well are kept once, in the testdata of
-// internal/fb2text (#52): english.fb2, and russian.fb2, which the tests here
-// call platform-russian.fb2. Every other book of these tests is built when
-// it runs (books_test.go, #129), and none is kept in testdata here: a name
-// that is neither of the two is a file that is not there.
-func testdataPath(name string) string {
+// sampleFB2Book returns the content of the sample book name, built when the
+// test runs (#129): english.fb2 is testsupport.EnglishBook, and
+// platform-russian.fb2 is testsupport.RussianBook. They are the books of the
+// golden files of internal/fb2text, so the rows a test here pins are the
+// rows a reviewer reads there. No other name is a sample book.
+func sampleFB2Book(t *testing.T, name string) []byte {
+	t.Helper()
 	switch name {
 	case "english.fb2":
-		return filepath.Join("..", "fb2text", "testdata", "english.fb2")
+		return testsupport.EnglishBook()
 	case "platform-russian.fb2":
-		return filepath.Join("..", "fb2text", "testdata", "russian.fb2")
+		return testsupport.RussianBook()
 	}
-	return filepath.Join("testdata", name)
+	t.Fatalf("no sample book %q: the sample books are english.fb2 and platform-russian.fb2", name)
+	return nil
 }
 
-// Book copies a test book (see testdataPath) into the directory of the
-// session and returns its path there.
+// Book writes a sample book (see sampleFB2Book) into the directory of the
+// session under its name and returns its path there.
 func Book(t *testing.T, dir, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(testdataPath(name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return testsupport.WriteFile(t, filepath.Join(dir, name), sampleFB2Book(t, name))
 }

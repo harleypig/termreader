@@ -111,7 +111,7 @@ func openReader(t *testing.T, b testsupport.Book, opts readerOptions) *readerVie
 	})
 }
 
-// openTestdata is openReader with a book from testdata (testdataPath).
+// openTestdata is openReader with a sample book (sampleFB2Book).
 func openTestdata(t *testing.T, name string, opts readerOptions) *readerView {
 	t.Helper()
 	return openReaderWith(t, name, opts, func(dir string) string {
