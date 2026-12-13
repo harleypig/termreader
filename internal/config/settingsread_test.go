@@ -124,33 +124,6 @@ func TestProblemsQuoteNamesAndValuesCut(t *testing.T) {
 	}
 }
 
-// A quoted line is cut to maxQuoted columns of a terminal, between two
-// characters as the terminal draws them (#160): it was cut after
-// maxQuoted characters, so a wide letter took two columns of the count's
-// one, and a letter could lose its combining mark at the cut.
-//
-// Goes red if the cut counts characters or bytes rather than columns, if
-// it parts a mark from its letter, or if a text that fits is cut.
-func TestShortenedByColumns(t *testing.T) {
-	const mark = "́"
-	for _, c := range []struct {
-		name, text, want string
-	}{
-		{"fits", strings.Repeat("a", maxQuoted), strings.Repeat("a", maxQuoted)},
-		{"one column over", strings.Repeat("a", maxQuoted+1), strings.Repeat("a", maxQuoted) + "…"},
-		{"wide letters", strings.Repeat("中", maxQuoted), strings.Repeat("中", maxQuoted/2) + "…"},
-		{"a wide letter across the bound", "a" + strings.Repeat("中", maxQuoted), "a" + strings.Repeat("中", (maxQuoted-1)/2) + "…"},
-		{"combining marks", "x" + strings.Repeat("e"+mark, maxQuoted), "x" + strings.Repeat("e"+mark, maxQuoted-1) + "…"},
-		{"marks that fit", strings.Repeat("e"+mark, maxQuoted), strings.Repeat("e"+mark, maxQuoted)},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if got := shortened(c.text); got != c.want {
-				t.Errorf("shortened(%q)\n= %q\nwant %q", c.text, got, c.want)
-			}
-		})
-	}
-}
-
 // The read of the settings at start and the settings screen's are tried
 // again while the file is refused as in use, as the save's read is (#160):
 // Windows can refuse to open the file while another process replaces it.

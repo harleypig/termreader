@@ -862,22 +862,13 @@ func unlistedText(n int) string {
 }
 
 // maxQuoted is the most columns of a terminal a message quotes of a line.
-const maxQuoted = 60
+const maxQuoted = fb2text.MaxQuoted
 
-// shortened returns s cut to the characters, as the terminal draws them
-// (fb2text.TerminalCells), that fit in maxQuoted columns, with "…" after
-// them where it was cut: a line can be 64 KiB long (maxSettingsLine).
+// shortened returns s cut to fit in maxQuoted columns of a terminal, with
+// "…" after it where it was cut (fb2text.Shortened): a line can be 64 KiB
+// long (maxSettingsLine).
 func shortened(s string) string {
-	cells := 0
-	for i := 0; i < len(s); {
-		size, w := fb2text.TerminalCells(s[i:])
-		if cells+w > maxQuoted {
-			return s[:i] + "…"
-		}
-		cells += w
-		i += size
-	}
-	return s
+	return fb2text.Shortened(s)
 }
 
 // maxSettingsLine is the most bytes of a line of the settings file, its line
