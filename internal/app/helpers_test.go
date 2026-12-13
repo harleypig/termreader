@@ -236,7 +236,8 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 		LastName:  "Doe",
 		Title:     "Sample Book",
 		Sequence:  "Samples",
-		// the sample book is number 1 of its series (sampleFB2)
+		// the sample book is number 1 of its series
+		// (testsupport.SampleFB2)
 		SequenceNumber: "1",
 		Language:       "en",
 		Genre:          "sf",
@@ -272,6 +273,22 @@ func numberedParagraphs(name string, n int) []string {
 		out[i] = fmt.Sprintf("%s, paragraph %d.", name, i+1)
 	}
 	return out
+}
+
+// ncxEPUB writes an EPUB called name, by Jane Doe with the title title,
+// whose documents ch1.xhtml and on have the given bodies and whose table of
+// contents is an NCX of points (testsupport.NavPoint), and returns its
+// path.
+func ncxEPUB(t *testing.T, name, title string, points []string, bodies ...string) string {
+	t.Helper()
+	names := make([]string, len(bodies))
+	files := []testsupport.File{testsupport.Text("toc.ncx", testsupport.NCX(title, points...))}
+	for i, body := range bodies {
+		names[i] = fmt.Sprintf("ch%d.xhtml", i+1)
+		files = append(files, testsupport.Text(names[i], epubPage(body)))
+	}
+	metadata := `<dc:title>` + title + `</dc:title><dc:creator>Jane Doe</dc:creator>`
+	return testsupport.TempFile(t, name, testsupport.OEBPS(t, testsupport.PackageWithNCX(metadata, "toc.ncx", names...), files...))
 }
 
 // writeArchive creates a zip archive with the given files, name and content

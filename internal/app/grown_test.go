@@ -64,68 +64,26 @@ func (b serial) edited() serial {
 	return c
 }
 
-func (b serial) fb2() []byte {
-	var body strings.Builder
-	body.WriteString("<section>\n")
-	for _, p := range b.front {
-		fmt.Fprintf(&body, "<p>%s</p>\n", p)
-	}
-	body.WriteString("</section>\n")
+// book returns the serial as a book called Serial: the front page as a
+// section without a title, then a section for each chapter, "Chapter 1"
+// and on.
+func (b serial) book() testsupport.Book {
+	sections := []testsupport.Section{{Paragraphs: b.front}}
 	for i, ch := range b.chapters {
-		fmt.Fprintf(&body, "<section><title><p>Chapter %d</p></title>\n", i+1)
-		for _, p := range ch {
-			fmt.Fprintf(&body, "<p>%s</p>\n", p)
-		}
-		body.WriteString("</section>\n")
+		sections = append(sections, testsupport.Section{Title: fmt.Sprintf("Chapter %d", i+1), Paragraphs: ch})
 	}
-	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Serial</book-title></title-info></description>
-<body>
-` + body.String() + `</body></FictionBook>
-`)
-}
-
-func (b serial) epub(t *testing.T) []byte {
-	t.Helper()
-	var manifest, spine strings.Builder
-	files := []string{"mimetype", "application/epub+zip", "META-INF/container.xml", epubContainer}
-
-	var front strings.Builder
-	for _, p := range b.front {
-		fmt.Fprintf(&front, "<p>%s</p>", p)
-	}
-	docs := []string{front.String()}
-	for i, ch := range b.chapters {
-		var doc strings.Builder
-		fmt.Fprintf(&doc, "<h1>Chapter %d</h1>", i+1)
-		for _, p := range ch {
-			fmt.Fprintf(&doc, "<p>%s</p>", p)
-		}
-		docs = append(docs, doc.String())
-	}
-	for i, doc := range docs {
-		fmt.Fprintf(&manifest, `<item id="d%d" href="d%d.xhtml" media-type="application/xhtml+xml"/>`, i, i)
-		fmt.Fprintf(&spine, `<itemref idref="d%d"/>`, i)
-		files = append(files, fmt.Sprintf("OEBPS/d%d.xhtml", i), epubPage(doc))
-	}
-	opf := `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Serial</dc:title></metadata>
-  <manifest>` + manifest.String() + `</manifest>
-  <spine>` + spine.String() + `</spine>
-</package>`
-	files = append(files, "OEBPS/content.opf", opf)
-	return testsupport.Zip(t, files...)
+	return testsupport.Book{Title: "Serial", Sections: sections}
 }
 
 // write writes the serial as a book of the format, "FB2" or "EPUB", to
 // path, with the time of the file set to at.
 func (b serial) write(t *testing.T, format, path string, at time.Time) {
 	t.Helper()
-	content := b.fb2()
+	// The FB2 book is Doe's; the EPUB names no author.
+	book := b.book()
+	content := testsupport.FB2(t, doeBook(book.Title, book.Sections...))
 	if format == "EPUB" {
-		content = b.epub(t)
+		content = testsupport.EPUB(t, book)
 	}
 	if err := os.WriteFile(path, content, 0o644); err != nil {
 		t.Fatal(err)
