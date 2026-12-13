@@ -1,11 +1,10 @@
 package app
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // Edges of the current entry and of going to an entry (issue #166) that
@@ -15,28 +14,22 @@ import (
 // section A.1, then more text of its own after A.1; then Chapter B.
 func afterNestedBook(t *testing.T) string {
 	t.Helper()
+	e := testsupport.Elem
 	paras := func(name string, n int) string {
 		var b strings.Builder
-		for i := range n {
-			fmt.Fprintf(&b, "<p>%s, paragraph %d.</p>\n", name, i+1)
+		for _, p := range numberedParagraphs(name, n) {
+			b.WriteString(e("p", p))
 		}
 		return b.String()
 	}
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Nested</book-title></title-info></description>
-<body>
-<section><title><p>Chapter A</p></title>` + paras("A before", 10) +
-		`<section><title><p>Section A.1</p></title>` + paras("A.1", 10) + `</section>` +
-		paras("A after", 10) + `</section>
-<section><title><p>Chapter B</p></title>` + paras("B", 10) + `</section>
-</body></FictionBook>
-`
-	path := filepath.Join(t.TempDir(), "nested.fb2")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return testsupport.TempFile(t, "nested.fb2", testsupport.FictionBook(
+		e("description", e("title-info", e("author", e("last-name", "Doe")), e("book-title", "Nested"))),
+		testsupport.FB2Body("",
+			testsupport.FB2Section("", e("title", e("p", "Chapter A")), paras("A before", 10),
+				testsupport.FB2Section("", e("title", e("p", "Section A.1")), paras("A.1", 10)),
+				paras("A after", 10)),
+			testsupport.FB2Section("", e("title", e("p", "Chapter B")), paras("B", 10))),
+	))
 }
 
 // Text of a section after a section nested in it is still in the nested

@@ -52,19 +52,11 @@ func runWith(t *testing.T, uiErr error, args ...string) (code int, stderr string
 	return code, out.String(), ui
 }
 
-// sampleBook copies a book into dir and returns its path.
+// sampleBook writes the sample book (testsupport.SampleFB2) into dir and
+// returns its path.
 func sampleBook(t *testing.T, dir string) string {
 	t.Helper()
-	return testsupport.WriteFile(t, filepath.Join(dir, "sample.fb2"), readSample(t))
-}
-
-func readSample(t *testing.T) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "internal", "app", "testdata", "sample.fb2"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
+	return testsupport.WriteFile(t, filepath.Join(dir, "sample.fb2"), testsupport.SampleFB2())
 }
 
 // osReason is the text the operating system gives for path, as it is shown
@@ -208,7 +200,7 @@ func TestRunBookCannotBeRead(t *testing.T) {
 			name: "damaged book without text",
 			make: func(t *testing.T, dir, _ string) (string, string) {
 				// cut off inside the description, before any text
-				book := string(readSample(t))
+				book := string(testsupport.SampleFB2())
 				path := testsupport.WriteFile(t, filepath.Join(dir, "damaged.fb2"), []byte(book[:strings.Index(book, "</book-title>")]))
 				return path, path
 			},
