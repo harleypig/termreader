@@ -356,6 +356,7 @@ func (s *Session) setBook(book *Book, width int) error {
 
 	s.book = *book
 	s.lines, s.width = lines, width
+	s.back = nil
 	if book.damage != nil {
 		s.failures = append(s.failures, book.damage)
 	}
