@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // Links shown in rows that are indented, centred or set to the right, and
@@ -17,20 +18,18 @@ import (
 // returns the name of its file.
 func indentedLinksBook(t *testing.T) string {
 	t.Helper()
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
-<description><title-info><book-title>E</book-title></title-info></description>
-<body><section><epigraph><p>An epigraph with <a l:href="https://epi.example/long/path">a link</a> in it.</p></epigraph>
-<p>Text.</p>
-<subtitle>A subtitle with <a l:href="https://sub.example/long/path">a link</a> in it</subtitle>
-<poem><stanza><v>A verse</v></stanza><text-author>An author with <a l:href="https://au.example/long/path">a link</a> in it</text-author></poem>
-<p>Spaces in <a l:href="https://sp.example/a b  c d e f g h">an address</a> are kept as they are.</p>
-</section></body></FictionBook>`
-	path := filepath.Join(t.TempDir(), "e.fb2")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	e := testsupport.Elem
+	return testsupport.TempFile(t, "e.fb2", testsupport.FictionBook(
+		e("description", e("title-info", e("book-title", "E"))),
+		testsupport.FB2Body("", testsupport.FB2Section("",
+			e("epigraph", e("p", "An epigraph with ", testsupport.Link("https://epi.example/long/path", "a link"), " in it.")),
+			e("p", "Text."),
+			e("subtitle", "A subtitle with ", testsupport.Link("https://sub.example/long/path", "a link"), " in it"),
+			e("poem", e("stanza", e("v", "A verse")),
+				e("text-author", "An author with ", testsupport.Link("https://au.example/long/path", "a link"), " in it")),
+			e("p", "Spaces in ", testsupport.Link("https://sp.example/a b  c d e f g h", "an address"), " are kept as they are."),
+		)),
+	))
 }
 
 // The copy key copies a link of an indented, centred or right-set line
