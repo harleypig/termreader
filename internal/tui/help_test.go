@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/harleypig/termreader/internal/app"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The keys on the screen (#112): every key the help lists does what the help
@@ -176,6 +177,29 @@ func keyChecks() map[app.KeyView]map[string]keyCheck {
 				if !strings.HasPrefix(s.display.book.title, "[25%]") || s.display.book.top == 50 {
 					t.Errorf("%s 25 Enter shows %q at line %d, want [25%%]", key, s.display.book.title, s.display.book.top)
 				}
+			},
+			// Tab the first link, Shift+Tab the last (#289)
+			"choose the next link, the link before": func(t *testing.T, key string) {
+				s := linksAt(t, 80, 24, "")
+				s.pressShown(key)
+				want := map[string]string{"Tab": testsupport.LinkNote, "Shift+Tab": testsupport.LinkNowhere}[key]
+				if got := s.chosenText(); got != want {
+					t.Errorf("%s chooses %q, want %q", key, got, want)
+				}
+			},
+			"follow the chosen link": func(t *testing.T, key string) {
+				s := linksAt(t, 80, 24, "")
+				s.press("Tab")
+				s.pressShown(key)
+				if !s.shows(testsupport.LinkedNote) {
+					t.Errorf("%s on the note's mark shows %q, want the note", key, s.text())
+				}
+			},
+			"go back to the place before the last jump": func(t *testing.T, key string) {
+				s := linksAt(t, 80, 24, "")
+				s.press("Tab", "Enter")
+				s.pressShown(key)
+				s.wantAt(0)
 			},
 			"open the settings": func(t *testing.T, key string) {
 				s := readerAt(t)
@@ -503,9 +527,9 @@ func TestEveryKeyOfTheHelp(t *testing.T) {
 // and what they do at the right, in the terminal's own colours, and over
 // the whole screen.
 //
-// The first case is a terminal where all of it fits: 80x31, 29 rows of
+// The first case is a terminal where all of it fits: 80x34, 32 rows of
 // text, so it has to grow once the reader's help (its keys, an empty row
-// and the version) takes more than 29 rows. It is not 80x24, because the
+// and the version) takes more than 32 rows. It is not 80x24, because the
 // help is not held to 24 rows (issue #160): what does not fit scrolls,
 // which the second case checks at 80 columns in a terminal exactly one row
 // too short for the help, a height it takes from the help itself.
@@ -516,7 +540,7 @@ func TestEveryKeyOfTheHelp(t *testing.T) {
 // does not count the rows when they do not fit, or if a row cannot be
 // reached by scrolling.
 func TestHelpScreen(t *testing.T) {
-	const cols, rows = 80, 31
+	const cols, rows = 80, 34
 	s := openBook(t, bookOptions{cols: cols, rows: rows})
 	s.press("Down", "h")
 	s.checkFrame(cols, rows)

@@ -37,6 +37,10 @@ const (
 	// (issue #175): the colours of the text in reverse video, which is
 	// visible whatever they are.
 	lookMatch
+	// lookLink is the look of the chosen link of the reader (issue #289):
+	// the colours of the text in reverse video and underlined, which shows
+	// whatever they are, and apart from a match of the search.
+	lookLink
 
 	// lookCount is the number of the looks above. The looks after them are
 	// those of the styles of the text of a book (#191), a look for each
@@ -92,6 +96,7 @@ func newCanvas(width, height int, count ansi.Method, text ansi.Style) *canvas {
 	c.styles[lookSelected] = ansi.Style{}.Reverse(true)
 	c.styles[lookBookTitle] = ansi.Style{}.Bold().ForegroundColor(ansi.Green)
 	c.styles[lookMatch] = slices.Clone(text).Reverse(true)
+	c.styles[lookLink] = slices.Clone(text).Reverse(true).Underline(true)
 
 	return c
 }

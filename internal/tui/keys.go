@@ -356,6 +356,43 @@ func readerPercentOf(key tea.Key) (typed string, ok bool) {
 	return "", false
 }
 
+// linkKey is what a key does with the links of the book in the reader
+// (follow.go, issue #289).
+type linkKey int
+
+const (
+	// linkNone is every key that does nothing with links.
+	linkNone linkKey = iota
+	// linkNext and linkPrevious choose the next link on the screen and the
+	// one before: Tab and Shift+Tab.
+	linkNext
+	linkPrevious
+	// linkFollow follows the chosen link: Enter.
+	linkFollow
+	// linkBack goes back to the place before the last jump: Backspace.
+	linkBack
+)
+
+// readerLinkOf returns what a key does with the links in the reader: Tab,
+// Shift+Tab, Enter and Backspace, the last two as appKey knows them, so
+// Ctrl+H, which some terminals send for Backspace, goes back too.
+func readerLinkOf(key tea.Key) linkKey {
+	held := heldWith(key)
+	switch {
+	case key.Code == tea.KeyTab && held == 0:
+		return linkNext
+	case key.Code == tea.KeyTab && held == tea.ModShift:
+		return linkPrevious
+	}
+	switch known, _ := appKey(key); known {
+	case app.KeyEnter:
+		return linkFollow
+	case app.KeyBackspace:
+		return linkBack
+	}
+	return linkNone
+}
+
 // isRedraw tells whether a key is Ctrl+L, which draws the whole screen again
 // in every view: the usual cure for a screen that something else has written
 // over.

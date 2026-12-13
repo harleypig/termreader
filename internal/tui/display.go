@@ -109,6 +109,10 @@ type display struct {
 	// matches and its notice (search.go, issue #175).
 	search searchState
 
+	// link is the chosen link of the reader and the notice about links
+	// (follow.go, issue #289).
+	link linkState
+
 	// settings is the settings screen while settingsOpen is set
 	// (settings.go, issue #168). settingsNotice is what the bottom line of
 	// the reader says after a save from it, until the next key, move of the
@@ -265,6 +269,7 @@ func (d display) withoutNotices(msg tea.Msg) display {
 	case tea.WindowSizeMsg, tea.KeyPressMsg, tea.PasteMsg, tea.MouseWheelMsg, tea.MouseClickMsg:
 		d.copied = false
 		d.search.notice = ""
+		d.link.notice = ""
 		d.noContents = false
 		d.settingsNotice = pathNotice{}
 	}

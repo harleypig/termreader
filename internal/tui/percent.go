@@ -32,5 +32,9 @@ func (d display) jumped() display {
 		d.search.notice = err.Error()
 		return d
 	}
-	return d.scrolled(line - d.book.top)
+	// a jump: Backspace comes back (#289)
+	from := d.session.JumpFrom()
+	d = d.scrolled(line - d.book.top)
+	d.session.Jumped(from)
+	return d
 }

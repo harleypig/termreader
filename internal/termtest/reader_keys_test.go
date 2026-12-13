@@ -320,7 +320,9 @@ func TestReaderOtherKeysDoNothing(t *testing.T) {
 	// and the keys of the help (keys_help_test.go). Ctrl+L draws the screen
 	// again and moves nothing.
 	keys := []string{
-		"Left", "Right", "Enter", "Tab", "BTab", "Escape", "BSpace", "DC", "IC",
+		// Enter, Tab, Shift+Tab and Backspace choose and follow links and
+		// go back (#289)
+		"Left", "Right", "Escape", "DC", "IC",
 		"F3", "F4", "F5", "F10", "F12",
 		"l", "p", "x", "z",
 		// a digit and . open the line of a percentage (#283)

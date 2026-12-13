@@ -130,6 +130,11 @@ type Session struct {
 	foldedOf *fbutils.Line
 	fold     runeFolder
 
+	// back are the places the reader left by a jump, the last one last
+	// (follow.go, issue #289): GoBack goes to it. They are those of the
+	// open book, and a book that is set (setBook) starts with none.
+	back []common.Place
+
 	// failures are what could not be saved while the display was there:
 	// a book that could not be added to the library when it was opened, the
 	// progress of a book that was replaced by another one from the library.

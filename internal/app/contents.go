@@ -107,13 +107,15 @@ func (s *Session) isSectionRow(row int) bool {
 // the place is saved as after any move, and a book whose last line is on
 // the screen then is read to its end. The entry's place is the place the
 // book is read at from then on, so the same text stays at the top at every
-// width. An index outside Contents leaves the reader where it is.
+// width. An index outside Contents leaves the reader where it is. It is a
+// jump: the place it leaves is kept for GoBack (issue #289).
 func (s *Session) GoToEntry(index int) BookView {
 	toc := s.book.toc.entries
 	if index < 0 || index >= len(toc) || len(s.lines) == 0 {
 		return s.view()
 	}
 
+	from := s.JumpFrom()
 	place := toc[index].place
 	position := fbutils.RowOf(s.lines, place.Paragraph, place.Offset)
 	s.goneTo, s.goneToPending, s.entryHeld = index, true, false
@@ -125,6 +127,7 @@ func (s *Session) GoToEntry(index int) BookView {
 		s.moved, s.movedAt = true, s.now()
 	}
 	s.position, s.place = position, place
+	s.Jumped(from)
 	return s.view()
 }
 
