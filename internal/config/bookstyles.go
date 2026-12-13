@@ -18,7 +18,9 @@ import (
 //   - the expressive form, a list of the parts to take, separated by spaces
 //     or commas: boxes (an author's note in a frame, as readerBoxes), looks
 //     (the looks of stretches of text: slant, weight, lines, fixed-width
-//     face, small capitals and changed letters) and layout (where a
+//     face, small capitals, changed letters, and another voice: text set
+//     apart by a colour or a face in a spare look of readerStyles) and
+//     layout (where a
 //     paragraph stands: centred or set right, set in from the sides, its
 //     first row's indent, rows of space above and below it, a line at one
 //     side, page breaks and lines kept as written) and hidden (a block the

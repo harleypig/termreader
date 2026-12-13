@@ -25,9 +25,9 @@ import (
 //   - Highlighted: the look a highlight would take, reverse video, is how
 //     the matches of a search are shown.
 //   - Styled, FB2's named <style>: a name says that the text is different,
-//     not how. It is the FB2 counterpart of a class of an EPUB, and is to
-//     get one of the spare looks the styles of a stylesheet get, the same
-//     look for the same name through the book (#191, with #190).
+//     not how. With the looks part of readerBookStyles on it gets one of
+//     the spare looks a colour or a face of a stylesheet gets, the same
+//     look for the same name through the book (voices.go).
 var markStyles = map[fbutils.MarkKind]cf.StyleKind{
 	fbutils.Emphasised: cf.StyleItalic,
 	fbutils.Italic:     cf.StyleItalic,
@@ -121,20 +121,29 @@ func (s *Session) TextStyles(top, rows int) [][]Styled {
 			styles[row-top] = shown
 			continue
 		}
-		styles[row-top] = rowStyles(marks, s.conf.Styles)
+		var named map[string]int
+		if s.conf.BookStyles.Looks() {
+			named = s.book.named
+		}
+		styles[row-top] = rowStyles(marks, s.conf.Styles, named)
 	}
 	return styles
 }
 
 // rowStyles returns the stretches of a row whose marks are marks, as
-// TextStyles gives them, with the looks of styles.
-func rowStyles(marks []fbutils.RowMark, styles cf.Styles) []Styled {
+// TextStyles gives them, with the looks of styles; named gives the voice
+// of each named style shown in a spare look, nil for none.
+func rowStyles(marks []fbutils.RowMark, styles cf.Styles, named map[string]int) []Styled {
 	// where each mark that is shown begins and ends, in the order of the
 	// row: one pass over them then knows how many marks of each kind are
 	// open between two of these places
 	var edges []styleEdge
 	for _, m := range marks {
-		if style, ok := markStyles[m.Kind]; ok && m.Start < m.End {
+		style, ok := markStyles[m.Kind]
+		if voice := named[m.Name]; m.Kind == fbutils.Styled && voice > 0 {
+			style, ok = voiceKind(voice), true
+		}
+		if ok && m.Start < m.End {
 			edges = append(edges, styleEdge{m.Start, style, 1}, styleEdge{m.End, style, -1})
 		}
 	}

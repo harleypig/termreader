@@ -83,12 +83,12 @@ func TestRowStylesCompose(t *testing.T) {
 		if err := conf.SetOption("readerStyles=" + tt.setting); err != nil {
 			t.Fatal(err)
 		}
-		got := shownStyles(text, rowStyles(marks, conf.Styles))
+		got := shownStyles(text, rowStyles(marks, conf.Styles, nil))
 		if !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: %q, want %q", tt.setting, got, tt.want)
 		}
 	}
-	if rowStyles(nil, cf.Styles{}) != nil || rowStyles(marks[5:], cf.Styles{}) != nil {
+	if rowStyles(nil, cf.Styles{}, nil) != nil || rowStyles(marks[5:], cf.Styles{}, nil) != nil {
 		t.Error("a row with no mark that is shown has stretches")
 	}
 }
@@ -129,7 +129,7 @@ func TestTextStylesEveryKind(t *testing.T) {
 	}{
 		{"fb2-styles", "Plain thought loud still then bold, gone slanted gone x = 1 H2O E=mc2 over the radio end", []string{
 			"thought |italic", "loud|bold+italic", " still|italic", "bold|bold", "gone |strike",
-			"slanted gone|italic+strike", "x = |dim", "1|bold+dim",
+			"slanted gone|italic+strike", "x = |dim", "1|bold+dim", "over the radio|cyan",
 		}},
 		{"epub-styles", "Plain em b in em and i and strong and u s in u strike del ins in del code i in code tt kbd samp cite H2O x2 small mark end", []string{
 			"em |italic", "b in em|bold+italic", "i|italic", "strong|bold", "u |underline", "s in u|underline+strike",
@@ -257,7 +257,7 @@ func TestRowStylesGrowth(t *testing.T) {
 		for i := range marks {
 			marks[i] = fbutils.RowMark{Start: i % 40, End: 80 - i%40, Kind: kinds[i%len(kinds)]}
 		}
-		return func() { rowStyles(marks, cf.Styles{}) }
+		return func() { rowStyles(marks, cf.Styles{}, nil) }
 	})
 	if growth > testsupport.LinearBound {
 		t.Errorf("4 times the marks took %.1f times as long, want at most %d", growth, testsupport.LinearBound)
