@@ -97,3 +97,40 @@ func TestFormGeneratedInline(t *testing.T) {
 		t.Errorf("added before, by stretch: %v", got)
 	}
 }
+
+// Standard Ebooks' per-book stylesheets draw scene lines with ::before on
+// selectors core.css does not have: one block after a block of its kind
+// (a diary's entries), and a paragraph after another in a section of a
+// kind (a colophon). The shapes are written here, no book's copied: an
+// attribute on epub:type, "+" between two compounds of one, and a
+// descendant before "p + p", each ending in ::before.
+//
+// Falsifiers: the ::before given to the first block or paragraph of the
+// run (the "+" read without its left side), to a paragraph outside the
+// section, or passed over.
+func TestFormStandardEbooksLocalShape(t *testing.T) {
+	css := `blockquote[epub|type~="z3998:journal-entry"] + blockquote[epub|type~="z3998:journal-entry"]::before {
+	border-top: 1px solid; content: ""; display: block; height: 0; margin: 1.5em auto; width: 25%;
+}
+section[epub|type~="afterword"] p + p::before {
+	border-top: 1px solid; content: ""; display: block; margin: auto auto 1em auto; width: 25%;
+}`
+	lines, table := styledForm(t, styledBook(t, css,
+		`<blockquote epub:type="z3998:journal-entry"><p>Entry one.</p></blockquote>
+<blockquote epub:type="z3998:journal-entry"><p>Entry two.</p></blockquote>
+<section epub:type="afterword"><p>Note one.</p><p>Note two.</p></section>
+<p>Outside one.</p><p>Outside two.</p>`))
+	if len(table.PassedOver) != 0 {
+		t.Errorf("passed over %v", table.PassedOver)
+	}
+	for text, lined := range map[string]bool{
+		"Entry one.": false, "Entry two.": true, "Note one.": false, "Note two.": true,
+		"Outside one.": false, "Outside two.": false,
+	} {
+		s, _ := lineLook(t, lines, table, text)
+		b := s.Before
+		if got := b.Content == `""` && b.Display == "block" && b.Border[0].Style == "solid" && b.Width.String() == "25%"; got != lined {
+			t.Errorf("%q: before %+v, want a line %v", text, b, lined)
+		}
+	}
+}
