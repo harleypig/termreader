@@ -43,8 +43,11 @@ type MissingFileError struct {
 	Name string
 }
 
+// Error quotes the name to as much of its start as fits in
+// fb2text.MaxQuoted columns: a damaged book's notice says it, and a book can
+// name a document with a name of any length.
 func (e *MissingFileError) Error() string {
-	return "the EPUB lacks the document " + e.Name
+	return "the EPUB lacks the document " + fb2text.Shortened(e.Name)
 }
 
 // The largest package file, document and sum of all documents that are read,
@@ -55,8 +58,10 @@ var (
 	maxBookSize     int64 = 256 << 20
 )
 
+// damaged returns err of the file name in the archive as the damage of the
+// book, the name quoted as MissingFileError quotes one.
 func damaged(name string, err error) error {
-	return &fb2text.DamagedError{Err: fmt.Errorf("%s: %w", name, err)}
+	return &fb2text.DamagedError{Err: fmt.Errorf("%s: %w", fb2text.Shortened(name), err)}
 }
 
 // ParseBook reads an EPUB file and returns its description and its text as

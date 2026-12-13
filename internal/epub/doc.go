@@ -101,7 +101,8 @@
 // is one space, also across the borders of inline elements ("<em>a</em>
 // <strong>b</strong>" keeps its space), and there is none at the beginning
 // or the end of a paragraph. A non-breaking space inside a paragraph stays
-// what it is. Soft hyphens, zero-width spaces and control characters are
+// what it is, and so do those at its end, as in an FB2 book; those at its
+// beginning are left out. Soft hyphens, zero-width spaces and control characters are
 // removed. Nothing else is: whatever characters the text of a book consists
 // of, curly brackets included, is its text.
 //

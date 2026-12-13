@@ -73,3 +73,25 @@ func cellsOf(text string, m measure) int {
 	}
 	return cells
 }
+
+// MaxQuoted is the most columns of a terminal a message quotes of a name or
+// a value it was given.
+const MaxQuoted = 60
+
+// Shortened returns s cut to the characters, as the terminal draws them
+// (TerminalCells), that fit in MaxQuoted columns, with "…" after them where
+// it was cut: so a name a message quotes, which may be as long as anything
+// a file holds, keeps the message to a line or two, and a letter keeps its
+// combining marks.
+func Shortened(s string) string {
+	cells := 0
+	for i := 0; i < len(s); {
+		size, w := TerminalCells(s[i:])
+		if cells+w > MaxQuoted {
+			return s[:i] + "…"
+		}
+		cells += w
+		i += size
+	}
+	return s
+}
