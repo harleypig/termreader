@@ -17,26 +17,20 @@ import (
 
 // Which parser reads a file is decided by what is in the file, in ReadBook.
 
-const epubContainer = `<?xml version="1.0"?>
-<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
-</container>`
+// epubBook is the description of the sample EPUB, whose two chapters a
+// test gives (writeEPUB); epubInfo is what a reader gives of it.
+var epubBook = testsupport.Book{
+	Title:    "An EPUB Sample",
+	Authors:  []testsupport.Author{{First: "Richard", Last: "Roe"}},
+	Language: "en", Genre: "Samples", Sequence: "EPUB Samples",
+}
 
-const epubPackage = `<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
-    <dc:title>An EPUB Sample</dc:title>
-    <dc:creator opf:file-as="Roe, Richard">Richard Roe</dc:creator>
-    <dc:language>en</dc:language>
-    <dc:subject>Samples</dc:subject>
-    <meta name="calibre:series" content="EPUB Samples"/>
-  </metadata>
-  <manifest>
-    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
-    <item id="ch2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
-  </manifest>
-  <spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>
-</package>`
+// epubContainer names OEBPS/content.opf as the package file of an EPUB.
+var epubContainer = testsupport.Container("OEBPS/content.opf")
+
+// epubPackage is the package file of the sample EPUB: its description,
+// and the documents ch1.xhtml and ch2.xhtml in reading order.
+var epubPackage = testsupport.PackageOf(testsupport.OPFMetadata(epubBook), "ch1.xhtml", "ch2.xhtml")
 
 var epubInfo = fbutils.BookInfo{
 	FirstName: "Richard", LastName: "Roe", Title: "An EPUB Sample",

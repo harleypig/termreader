@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -513,7 +514,8 @@ func TestReadBookNotABook(t *testing.T) {
 		{"other XML", []byte(`<?xml version="1.0"?><list/>`), true},
 		{"FB2 without text", []byte(`<FictionBook><description><title-info><book-title>T</book-title></title-info></description></FictionBook>`), false},
 		{"EPUB without text", testsupport.Zip(t, epubParts("", "")...), false},
-		{"packed FB2 cut before its text", testsupport.Zip(t, "a.fb2", string(sample[:len(sample)/4])), false},
+		// cut in its description, before the last name of the author
+		{"packed FB2 cut before its text", testsupport.Zip(t, "a.fb2", string(sample[:bytes.Index(sample, []byte("<last-name>"))])), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

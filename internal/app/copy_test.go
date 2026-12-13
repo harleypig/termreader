@@ -1,10 +1,10 @@
 package app
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The text the copy key of the reader copies (issue #147).
@@ -17,19 +17,10 @@ const copyParagraph = "The quick brown fox jumps over the lazy dog, and then it 
 // second section, and returns the name of its file.
 func copyBook(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "copy.fb2")
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Copy</book-title></title-info></description>
-<body><section><title><p>Chapter One</p></title>
-<p>` + copyParagraph + `</p>
-<p>Short.</p>
-</section><section><p>Second section.</p></section></body></FictionBook>
-`
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return fb2Book(t, "copy.fb2", doeBook("Copy",
+		testsupport.Section{Title: "Chapter One", Paragraphs: []string{copyParagraph, "Short."}},
+		testsupport.Section{Paragraphs: []string{"Second section."}},
+	))
 }
 
 // copySession shows the book of copyBook in a reader width characters wide.

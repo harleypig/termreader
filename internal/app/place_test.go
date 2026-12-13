@@ -9,6 +9,7 @@ import (
 
 	"github.com/harleypig/termreader/internal/common"
 	cf "github.com/harleypig/termreader/internal/config"
+	"github.com/harleypig/termreader/internal/testsupport"
 )
 
 // The tests of the place in a book that means the same text at every width
@@ -21,24 +22,12 @@ import (
 // same text at another width. It returns the name of the file.
 func unevenBook(t *testing.T) string {
 	t.Helper()
-	var body strings.Builder
-	body.WriteString("<p>" + strings.Repeat("A long paragraph that wraps into many rows. ", 60) + "</p>\n")
+	paragraphs := []string{strings.Repeat("A long paragraph that wraps into many rows. ", 60)}
 	for i := range 60 {
-		fmt.Fprintf(&body, "<p>Short paragraph %d.</p>\n", i+1)
+		paragraphs = append(paragraphs, fmt.Sprintf("Short paragraph %d.", i+1))
 	}
-	body.WriteString("<p>" + strings.Repeat("Another long one, at the end of the book. ", 40) + "</p>\n")
-
-	path := filepath.Join(t.TempDir(), "uneven.fb2")
-	content := `<?xml version="1.0" encoding="UTF-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
-<description><title-info><author><last-name>Doe</last-name></author><book-title>Uneven</book-title></title-info></description>
-<body><section>
-` + body.String() + `</section></body></FictionBook>
-`
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	paragraphs = append(paragraphs, strings.Repeat("Another long one, at the end of the book. ", 40))
+	return fb2Book(t, "uneven.fb2", doeBook("Uneven", testsupport.Section{Paragraphs: paragraphs}))
 }
 
 // startAt does what main and the display do to show a book, in a reader
