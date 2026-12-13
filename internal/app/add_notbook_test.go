@@ -32,8 +32,8 @@ func TestAddBooksNoBookOrDamaged(t *testing.T) {
 
 	// Where a cut falls in the sample book, found in its bytes: marker,
 	// and plus bytes after it. Each element of the book begins a line of
-	// its own (sampleFB2), so the line a cut is on, which the errors name,
-	// does not move with the bytes before it.
+	// its own (testsupport.SampleFB2), so the line a cut is on, which the
+	// errors name, does not move with the bytes before it.
 	at := func(marker string, plus int) int {
 		t.Helper()
 		i := bytes.Index(sample, []byte(marker))

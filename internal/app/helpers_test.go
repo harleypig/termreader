@@ -236,7 +236,8 @@ func checkSampleInfo(t *testing.T, info fbutils.BookInfo) {
 		LastName:  "Doe",
 		Title:     "Sample Book",
 		Sequence:  "Samples",
-		// the sample book is number 1 of its series (sampleFB2)
+		// the sample book is number 1 of its series
+		// (testsupport.SampleFB2)
 		SequenceNumber: "1",
 		Language:       "en",
 		Genre:          "sf",
