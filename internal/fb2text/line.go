@@ -126,6 +126,16 @@ type Line struct {
 	// subtitle, a list item. FormatBook reads it only to centre a subtitle
 	// and to set an author's line to the right (see Paragraph).
 	Block Block
+	// Begins tells that the line holds the first text of an item of a list
+	// (EPUB <li>), and of which kind of list; NotItem for every other line,
+	// an item's later paragraphs included. Number is that item's number in
+	// its list: the list's start (EPUB <ol start>), else 1, counted on by
+	// one for each item, in a list of either kind; 0 where Begins is
+	// NotItem. The text holds no marker: FormatLayout draws one before it
+	// (ItemMarker, Layout.ListStyle). Both lie in the padding after Block,
+	// so a line is no larger for them.
+	Begins ListKind
+	Number int32
 	// List and Item tell which list and which item of it the line stands
 	// in, where a parser knows lists (EPUB <ul>, <ol> and <li>): List
 	// numbers the outermost list open at the line, so that a list nested in
@@ -259,6 +269,32 @@ func (b Block) String() string {
 	return fmt.Sprintf("block %d", uint8(b))
 }
 
+// ListKind is the kind of list a line begins an item of (Line.Begins).
+type ListKind uint8
+
+// The kinds of list.
+const (
+	// NotItem is a line that begins no item of a list.
+	NotItem ListKind = iota
+	// Unordered is a list whose items are marked alike: EPUB <ul>.
+	Unordered
+	// Ordered is a list whose items are numbered: EPUB <ol>.
+	Ordered
+)
+
+// String returns the name of the kind of list.
+func (k ListKind) String() string {
+	switch k {
+	case NotItem:
+		return "no item"
+	case Unordered:
+		return "unordered"
+	case Ordered:
+		return "ordered"
+	}
+	return fmt.Sprintf("list %d", uint8(k))
+}
+
 // Place is a place in the lines of a book: the line, as an index of the
 // lines a parser returns, and the character of its Text, counted in runes
 // from 0, as Row counts them.
@@ -329,11 +365,26 @@ const (
 	Highlighted
 	// Styled is an FB2 <style>, whose name is the Mark's Name.
 	Styled
+	// Quoted is a quotation in the line: EPUB <q>. The text holds no
+	// quotation marks; FormatLayout draws them around it (drawn.go).
+	Quoted
+	// Cell is the text of a table cell in its line, where a cell with text
+	// of its row comes before it: EPUB <td>, <th>. A row's first cell with
+	// text is not marked, so a Cell mark is where two cells meet. The text
+	// holds one space between two cells of a line and no bar; FormatLayout
+	// draws one before the mark (drawn.go).
+	Cell
 	// Added is no mark of the book, and no parser sets it: it is the kind
 	// of a RowMark on the characters FormatLayout adds to a row that the
 	// book does not have, the brackets and the address of a link shown
 	// with its address (Layout.Links, #193).
 	Added
+	// Drawn is no mark of the book either, and no parser sets it: it is
+	// the kind of a RowMark on the characters FormatLayout draws for what
+	// a line or a mark says, a list's marker (Line.Begins), the bar
+	// between two cells (Cell) and the quotation marks of a quotation
+	// (Quoted). Unlike Added they are not copied with the text (#190).
+	Drawn
 )
 
 // String returns the name of the kind.
@@ -369,8 +420,14 @@ func (k MarkKind) String() string {
 		return "highlighted"
 	case Styled:
 		return "styled"
+	case Quoted:
+		return "quoted"
+	case Cell:
+		return "cell"
 	case Added:
 		return "added"
+	case Drawn:
+		return "drawn"
 	}
 	return fmt.Sprintf("mark %d", uint8(k))
 }
@@ -460,6 +517,9 @@ func (l Line) GoString() string {
 	}
 	if l.List != 0 || l.Item != 0 {
 		fmt.Fprintf(&out, " list %d item %d", l.List, l.Item)
+	}
+	if l.Begins != NotItem {
+		fmt.Fprintf(&out, " begins %v %d", l.Begins, l.Number)
 	}
 	if l.Break {
 		out.WriteString(" break")

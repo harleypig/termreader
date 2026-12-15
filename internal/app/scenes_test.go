@@ -123,9 +123,10 @@ func TestScenesDrawn(t *testing.T) {
 		{rule(20), fbutils.SceneAbove},
 		{"  A paragraph with a short line above", fbutils.NoFrame},
 		{"it.", fbutils.NoFrame},
-		{"  " + testsupport.ScenesUnder, fbutils.NoFrame},
+		// the quotation marks of a <q> are drawn (#190)
+		{`  A paragraph with a "line" under it.`, fbutils.NoFrame},
 		{rule(40), fbutils.SceneBelow},
-		{"  " + testsupport.ScenesInline, fbutils.NoFrame},
+		{`  "Said" this, with a label before it.`, fbutils.NoFrame},
 		{"  The last paragraph, whose line after", fbutils.NoFrame},
 		{"it is not drawn.", fbutils.NoFrame},
 	}

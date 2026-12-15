@@ -157,7 +157,8 @@ func TestConvertHTML(t *testing.T) {
 			[]string{"1. Extracts", "{{epi}}a", "{{epi}}b", "{{epi}}c", "d"}},
 
 		// q
-		{"q", `<p>She said <q>hello <q>you</q> </q> and left. <q></q></p>`, []string{`She said "hello "you"" and left. ""`}},
+		// an empty quotation has no text to mark, so nothing is drawn for it
+		{"q", `<p>She said <q>hello <q>you</q> </q> and left. <q></q></p>`, []string{`She said "hello "you"" and left.`}},
 
 		// what leaves nothing
 		{"head, script and style", `<html><head><title>T</title><style>p { color: red }</style><script>var a = "<p>x</p>";</script></head>` +

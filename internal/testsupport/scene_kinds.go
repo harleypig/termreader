@@ -25,10 +25,10 @@ const (
 	ScenesAfterRule = "A new scene, after a short line."
 	ScenesAfterMark = "Another, after three stars."
 	ScenesLined     = "A paragraph with a short line above it."
-	ScenesUnder     = "A paragraph with a \"line\" under it."
-	// ScenesInline is read with the quotation marks the reader puts
-	// around a <q>
-	ScenesInline = "\"Said\" this, with a label before it."
+	// ScenesUnder and ScenesInline are read without the quotation marks
+	// the reader draws around a <q> (#190), "line" and "Said"
+	ScenesUnder  = "A paragraph with a line under it."
+	ScenesInline = "Said this, with a label before it."
 	ScenesLast   = "The last paragraph, whose line after it is not drawn."
 )
 

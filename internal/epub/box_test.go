@@ -29,7 +29,7 @@ func boxLines(t *testing.T, data []byte) string {
 	t.Helper()
 	_, lines := mustParse(t, data)
 	out := make([]string, len(lines))
-	for i, l := range lines {
+	for i, l := range drawn(lines) {
 		out[i] = l.String()
 	}
 	return strings.Join(out, "\n")

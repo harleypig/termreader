@@ -297,10 +297,11 @@ const (
 		"<ol><li><p>First step.</p><p>Its second paragraph.</p></li><li>Second step.</li></ol>\n"
 )
 
-// listsItems are the lines of listsHTML.
+// listsItems are the lines of listsHTML: the text of each, without the
+// marker the reader draws before an item's first line (#190).
 var listsItems = []string{
-	"- Apples", "- Stone fruit", "- Plums", "- Cherries", "- Grapes",
-	"1. First step.", "Its second paragraph.", "2. Second step.",
+	"Apples", "Stone fruit", "Plums", "Cherries", "Grapes",
+	"First step.", "Its second paragraph.", "Second step.",
 }
 
 // The paragraph of the kinds of styles (#191): every tag of a style of

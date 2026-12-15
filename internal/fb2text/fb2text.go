@@ -1045,9 +1045,9 @@ func parseBook(fileName string, parseBody bool, toc *contentsBuilder) (BookInfo,
 
 // epiMaxWidth returns the width of the longest line of the epigraph that
 // begins at lineStart. An epigraph ends where a box begins or ends, as its
-// rows there have another width. links are Layout.Links: a line is as wide
-// as it is shown.
-func epiMaxWidth(parsed []Line, lineStart int, links func(int) []Link) int {
+// rows there have another width. additions are Layout.additions: a line is
+// as wide as it is shown.
+func epiMaxWidth(parsed []Line, lineStart int, additions func([]Line, int) ([]addition, rune)) int {
 	maxWidth := 0
 	ll := len(parsed)
 	first := lineStart
@@ -1063,10 +1063,8 @@ func epiMaxWidth(parsed []Line, lineStart int, links func(int) []Link) int {
 		}
 
 		text := line.Text
-		if links != nil {
-			if adds, _ := linkAdditions(text, links(lineStart)); len(adds) > 0 {
-				text = withAdditions(text, adds)
-			}
+		if adds, _ := additions(parsed, lineStart); len(adds) > 0 {
+			text = withAdditions(text, adds)
 		}
 		if w := cellsOf(text, TerminalCells); w > maxWidth {
 			maxWidth = w
@@ -1208,6 +1206,15 @@ type Layout struct {
 	// sides, and the After of the last line shown, are not drawn. The
 	// lines are not changed, and no place moves.
 	Scenes func(line int) (s Scenes, ok bool)
+	// ListStyle, where not nil, gives for a line that begins an item of a
+	// list (Line.Begins) by its index the list style a book asks for (CSS
+	// list-style-type, "decimal", "none"), where ok is true; ItemMarker
+	// says what each draws. Without it, or where ok is false, each item has
+	// the reader's own marker. What is drawn for a line, its list's marker,
+	// the bar between two cells of a table and the quotation marks of a
+	// quotation (drawn.go), is drawn whatever the layout; the lines are not
+	// changed, and the places of the rows are those of the book's own text.
+	ListStyle func(line int) (style string, ok bool)
 }
 
 // FormatLayout is FormatRows with the space between paragraphs and the
@@ -1315,7 +1322,7 @@ func FormatLayout(parsed []Line, layout Layout) ([]Row, error) {
 		if layout.Scenes != nil {
 			scenes, _ = layout.Scenes(ind)
 		}
-		rows := formatLine(parsed, ind, marks, layout.Links, here, width, justify, len(formatted) > 0, &inEpi, &epiWidth)
+		rows := formatLine(parsed, ind, marks, layout.additions, here, width, justify, len(formatted) > 0, &inEpi, &epiWidth)
 		if line.Kind == EmptyLine && len(rows) == 1 && !scenes.Here.IsZero() {
 			rows[0].Text = scenes.Here.row(width)
 		}
@@ -1407,22 +1414,27 @@ func bookSpace(parsed []Line, ind int, before, here *Placement) int {
 
 // formatLine returns the rows of the line ind of parsed for the width
 // maxWidth, as FormatRows describes them, each with its Line and Offset set,
-// and marks cut to them; links are Layout.Links, and pl the line's
+// and marks cut to them; additions are Layout.additions, and pl the line's
 // placement, nil for none (Layout.Place). notFirst tells that rows come
 // before them; inEpi and epiWidth carry whether an epigraph is being
 // formatted, and the width of its longest line, from one line to the next.
-func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, pl *Placement, maxWidth int, justify, notFirst bool, inEpi *bool, epiWidth *int) []Row {
+func formatLine(parsed []Line, ind int, marks []Mark, additions func([]Line, int) ([]addition, rune), pl *Placement, maxWidth int, justify, notFirst bool, inEpi *bool, epiWidth *int) []Row {
 	line := parsed[ind]
-	// the text the rows show: the line's own, or with the addresses of
-	// links put into it, which are marked
-	var adds []addition
-	var glue rune
-	if links != nil {
-		adds, glue = linkAdditions(line.Text, links(ind))
-	}
+	// the text the rows show: the line's own, or with what is drawn for it
+	// and the addresses of links put into it, which are marked; where the
+	// book's lines break moves with them
+	adds, glue := additions(parsed, ind)
 	if len(adds) > 0 {
 		line.Text = withAdditions(line.Text, adds)
 		marks = marksWithAdditions(marks, adds)
+		if pl != nil && len(pl.Breaks) > 0 {
+			moved := *pl
+			moved.Breaks = make([]int, len(pl.Breaks))
+			for k, b := range pl.Breaks {
+				moved.Breaks[k] = shiftedByte(b, adds, false)
+			}
+			pl = &moved
+		}
 	}
 
 	// the rows of the line, each with its Offset set, and where each is in
@@ -1453,7 +1465,7 @@ func formatLine(parsed []Line, ind int, marks []Mark, links func(int) []Link, pl
 	case Epigraph, EpigraphAuthor:
 		if !*inEpi {
 			*inEpi = true
-			*epiWidth = epiMaxWidth(parsed, ind, links)
+			*epiWidth = epiMaxWidth(parsed, ind, additions)
 		}
 
 		s := line.Text

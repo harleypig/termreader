@@ -284,9 +284,10 @@ func rowMarks(row fbutils.Row, text []rune, found [][2]int) []bool {
 	}
 
 	// a space the formatting added between two marked characters of one
-	// match is marked with them; a link's address is not
+	// match is marked with them; a link's address is not, nor what is
+	// drawn for the book, a list's marker or the bar between two cells
 	for i := range chars {
-		if chars[i] >= 0 || chars[i] == addedChar {
+		if chars[i] >= 0 || chars[i] == addedChar || chars[i] == drawnChar {
 			continue
 		}
 		before, after := -1, -1
@@ -312,10 +313,17 @@ func rowMarks(row fbutils.Row, text []rune, found [][2]int) []bool {
 // the book: the brackets and the address of a link (links.go).
 const addedChar = -2
 
+// drawnChar is what rowChars gives a character of a row that is drawn for
+// what the book says and is no text of it: a list's marker, the bar
+// between two cells of a table, the quotation marks of a quotation
+// (fbutils.Drawn). Unlike a link's address it is not copied.
+const drawnChar = -3
+
 // rowChars returns for each character of the text of row the character of
 // text, the text of its line, that it shows, or -1 for a space the
 // formatting added: to indent, centre or shift the row, or to justify it,
-// and addedChar for a character of a link's address (fbutils.Added). The
+// addedChar for a character of a link's address (fbutils.Added), and
+// drawnChar for one drawn for the book (fbutils.Drawn). The
 // row shows the text from its Offset on as it is, but for those and for
 // the spaces where a row ends, which are in no row. A row that begins
 // inside an address has its Offset on the character after the link's
@@ -333,23 +341,28 @@ func rowChars(row fbutils.Row, text []rune) []int {
 		return chars
 	}
 	for _, m := range row.Marks {
-		if m.Kind != fbutils.Added {
+		char := addedChar
+		switch m.Kind {
+		case fbutils.Added:
+		case fbutils.Drawn:
+			char = drawnChar
+		default:
 			continue
 		}
 		for k := max(m.Start, 0); k < min(m.End, len(chars)); k++ {
-			chars[k] = addedChar
+			chars[k] = char
 		}
 	}
 	at := row.Offset
 	lead := false
 	for i, r := range shown {
 		if r != ' ' {
-			lead = chars[i] == addedChar
+			lead = chars[i] == addedChar || chars[i] == drawnChar
 			break
 		}
 	}
 	for i, r := range shown {
-		if chars[i] == addedChar {
+		if chars[i] == addedChar || chars[i] == drawnChar {
 			lead = false
 			continue
 		}

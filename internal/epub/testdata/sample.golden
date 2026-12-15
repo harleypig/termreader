@@ -8,11 +8,11 @@ epigraph |A short epigraph.|
 epigraph author |Its Author|
 section
 title |Contents|
-paragraph |1. Chapter One|
-paragraph |2. Chapters Two and Three|
-paragraph |1. Chapter Two|
-paragraph |2. Chapter Three|
-paragraph |3. Глава четвёртая|
+paragraph |Chapter One|
+paragraph |Chapters Two and Three|
+paragraph |Chapter Two|
+paragraph |Chapter Three|
+paragraph |Глава четвёртая|
 section
 title |Chapter One|
 epigraph |An epigraph that is so long that it cannot fit into a single line of a narrow terminal and therefore has to be wrapped onto several lines.|
@@ -28,21 +28,21 @@ paragraph |First line of a poem,|
 paragraph |second line of a poem.|
 paragraph |A quotation inside the text, which is an ordinary paragraph.|
 paragraph |Quoted Person|
-paragraph |He said "quoted words" and left.|
+paragraph |He said quoted words and left.|
 section
 title |Chapter Two|
 title |Lists and a Table|
 paragraph |Things to take:|
-paragraph |- a book|
-paragraph |- a good terminal| [4:8 "good"]
-paragraph |3. with colours|
-paragraph |4. with at least twenty columns, since anything narrower than that cannot show a book at all|
-paragraph |- patience|
+paragraph |a book|
+paragraph |a good terminal| [2:6 "good"]
+paragraph |with colours|
+paragraph |with at least twenty columns, since anything narrower than that cannot show a book at all|
+paragraph |patience|
 paragraph |and more patience|
 paragraph |What is read|
-paragraph |Format | Since|
-paragraph |FB2 | the beginning|
-paragraph |EPUB | issue 84|
+paragraph |Format Since|
+paragraph |FB2 the beginning|
+paragraph |EPUB issue 84|
 paragraph |Spine|
 paragraph |The reading order of a book.|
 paragraph |func main() {|

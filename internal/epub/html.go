@@ -2,6 +2,7 @@ package epub
 
 import (
 	"bytes"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,7 +24,6 @@ const (
 	fEpiAuth
 	fPre
 	fList
-	fQuote
 	fBox
 	fMark
 	fLink
@@ -58,6 +58,7 @@ var markTags = map[string]fb2text.MarkKind{
 	"code": fb2text.Code, "tt": fb2text.Code, "kbd": fb2text.Code,
 	"samp": fb2text.Code, "sub": fb2text.Subscript, "sup": fb2text.Superscript,
 	"cite": fb2text.Cited, "small": fb2text.Small, "mark": fb2text.Highlighted,
+	"q": fb2text.Quoted,
 }
 
 // maxOpen is how many marks, and how many links, may be open at once and
@@ -180,10 +181,14 @@ type converter struct {
 	links     []fb2text.Link
 	openLinks []openLink
 	// The block the line came from, and its list and item, known when its
-	// first character is, and whether a line break ends it.
+	// first character is, and whether a line break ends it. begins and
+	// number are the item the line begins, if it does (fb2text.Line.Begins,
+	// Number).
 	block      fb2text.Block
 	list, item int
 	endBreak   bool
+	begins     fb2text.ListKind
+	number     int32
 	// note is the id of the outermost open note, empty outside one.
 	note string
 	// pictures are those after text of the line, InLine; waiting those
@@ -194,12 +199,17 @@ type converter struct {
 	// The line has nothing but non-breaking spaces: an empty line.
 	blank bool
 	// A table cell began after text of its row: a separator is owed before
-	// the next text, " | " in the line or "| " at the start of one, where a
-	// block in the cell has begun a line (only inside a row). rowText tells
-	// that the open row has text.
+	// the next text, a space in the line, and the cell's text is marked
+	// (fb2text.Cell) there or at the start of a line, where a block in the
+	// cell has begun one (only inside a row). rowText tells that the open
+	// row has text, and cellAt is the index in marks plus one of the Cell
+	// mark of the line that is open, 0 for none.
 	cellSep, rowText bool
-	// The marker of the list item that has no text yet.
-	marker string
+	cellAt           int
+	// The list item that has no text yet, and its number: what the line
+	// that holds its first text begins (fb2text.Line.Begins).
+	itemKind   fb2text.ListKind
+	itemNumber int32
 	// Right after <pre>: a line break here is not a line.
 	preStart bool
 
@@ -526,12 +536,8 @@ func (c *converter) pop() {
 		return
 	}
 
-	if e.flags&fQuote != 0 {
-		// the mark belongs to the word before it
-		spaces, nbsp := c.spaces, c.nbsp
-		c.spaces, c.nbsp = 0, 0
-		c.put('"')
-		c.spaces, c.nbsp = spaces, nbsp
+	if e.name == "td" || e.name == "th" {
+		c.endCell()
 	}
 	if blockTags[e.name] {
 		c.flush()
@@ -588,10 +594,10 @@ func (c *converter) pop() {
 	}
 	if e.flags&fList != 0 {
 		c.lists = c.lists[:len(c.lists)-1]
-		c.marker = ""
+		c.itemKind = fb2text.NotItem
 	}
 	if e.name == "li" {
-		c.marker = ""
+		c.itemKind = fb2text.NotItem
 	}
 }
 
@@ -732,14 +738,16 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 		}
 		c.lists = append(c.lists, l)
 	case name == "li":
-		c.marker = "- "
-		if n := len(c.lists); n > 0 && c.lists[n-1].ordered {
-			c.marker = strconv.Itoa(c.lists[n-1].next) + ". "
-			c.lists[n-1].next++
+		// an item outside a list is one of a list of its own
+		c.itemKind, c.itemNumber = fb2text.Unordered, 1
+		if n := len(c.lists); n > 0 {
+			l := &c.lists[n-1]
+			if l.ordered {
+				c.itemKind = fb2text.Ordered
+			}
+			c.itemNumber = int32(min(max(l.next, math.MinInt32), math.MaxInt32))
+			l.next++
 		}
-	case name == "q":
-		flags |= fQuote
-		c.put('"')
 	}
 
 	if c.note == "" && attrs["id"] != "" && isNote(attrs) {
@@ -922,11 +930,9 @@ func (c *converter) text(s string) {
 // waiting for one.
 func (c *converter) put(r rune) {
 	inRow := c.open["tr"] > 0
+	cell := c.cellSep && (c.hasText || inRow)
 	if !c.hasText {
 		c.hasText = true
-		if c.cellSep && inRow {
-			c.cur.WriteString("| ")
-		}
 		c.cellSep = false
 		switch {
 		case c.title > 0:
@@ -938,8 +944,10 @@ func (c *converter) put(r rune) {
 		default:
 			c.kind = fb2text.Paragraph
 		}
-		c.cur.WriteString(c.marker)
-		c.marker = ""
+		if c.itemKind != fb2text.NotItem {
+			c.begins, c.number = c.itemKind, c.itemNumber
+			c.itemKind = fb2text.NotItem
+		}
 		c.block = c.blockOf()
 		if n := len(c.stack); n > 0 {
 			c.list, c.item = c.stack[n-1].list, c.stack[n-1].item
@@ -949,13 +957,13 @@ func (c *converter) put(r rune) {
 		}
 	}
 
-	formSpaces := c.form != nil && !c.cellSep && (c.spaces > 0 || c.nbsp > 0)
+	formSpaces := c.form != nil && (c.cellSep || c.spaces > 0 || c.nbsp > 0)
 	if formSpaces {
 		c.formSpace()
 	}
 	switch {
 	case c.cellSep:
-		c.cur.WriteString(" | ")
+		c.cur.WriteByte(' ')
 	case c.spaces > 0:
 		if c.formBreak {
 			c.curBreaks = append(c.curBreaks, c.cur.Len())
@@ -973,6 +981,11 @@ func (c *converter) put(r rune) {
 		c.stretchEnd = c.cur.Len()
 	}
 	c.rowText = c.rowText || inRow
+	if cell {
+		c.endCell()
+		c.cellAt = len(c.marks) + 1
+		c.marks = append(c.marks, fb2text.Mark{Span: fb2text.Span{Start: c.cur.Len()}, Kind: fb2text.Cell})
+	}
 	if c.em > 0 && !c.emOpen {
 		c.emOpen, c.emStart = true, c.cur.Len()
 	}
@@ -995,6 +1008,15 @@ func (c *converter) put(r rune) {
 	c.cur.WriteRune(r)
 	c.stretchEnd = c.cur.Len()
 	c.putDepth = len(c.stack)
+}
+
+// endCell ends the Cell mark of the line that is open, if one is, at the
+// text there is.
+func (c *converter) endCell() {
+	if c.cellAt > 0 {
+		c.marks[c.cellAt-1].End = c.cur.Len()
+		c.cellAt = 0
+	}
 }
 
 // blockKinds are the elements that make a kind of block, and the kind.
@@ -1030,6 +1052,7 @@ func (c *converter) flush() {
 		if c.emOpen {
 			c.endEmphasis()
 		}
+		c.endCell()
 		// a mark that goes on past the line goes on in the next one
 		for i := range c.openMarks {
 			if at := c.openMarks[i].at; at >= 0 {
@@ -1059,7 +1082,8 @@ func (c *converter) flush() {
 		}
 		c.lineStretches = c.takeStretches()
 		c.emit(fb2text.Line{Kind: c.kind, Text: c.cur.String(), Emphasis: c.emphasis, Marks: c.marks, Links: c.links,
-			Block: c.block, List: c.list, Item: c.item, Break: c.endBreak, Pictures: c.pictures})
+			Block: c.block, Begins: c.begins, Number: c.number, List: c.list, Item: c.item, Break: c.endBreak,
+			Pictures: c.pictures})
 	case c.blank:
 		c.emit(fb2text.Line{Kind: fb2text.EmptyLine})
 	}
@@ -1068,6 +1092,7 @@ func (c *converter) flush() {
 	c.counted, c.runes = 0, 0
 	c.emphasis, c.marks, c.links, c.pictures = nil, nil, nil, nil
 	c.block, c.list, c.item, c.endBreak = fb2text.PlainBlock, 0, 0, false
+	c.begins, c.number, c.cellAt = fb2text.NotItem, 0, 0
 	// a separator owed stays for the line the cell's text goes on in
 	c.hasText, c.emOpen, c.blank = false, false, false
 	c.spaces, c.nbsp = 0, 0
@@ -1188,9 +1213,6 @@ func (c *converter) findID(name string, attrs map[string]string) {
 // picture of a long paragraph cost their square (#195).
 func (c *converter) nextOffset() int {
 	if !c.hasText {
-		if c.cellSep && c.open["tr"] > 0 {
-			return len("| ")
-		}
 		return 0
 	}
 	c.runes += utf8.RuneCountInString(c.cur.String()[c.counted:])
@@ -1198,7 +1220,7 @@ func (c *converter) nextOffset() int {
 	offset := c.runes
 	switch {
 	case c.cellSep:
-		offset += len(" | ")
+		offset++
 	case c.spaces > 0:
 		offset += c.spaces
 	default:
