@@ -4,6 +4,10 @@ The newest version first; the lines of a version in the order the changes were m
 
 ## Unreleased
 
+## 0.14.1 (2026-12-15)
+
+- [*] `termreader -h` and the README no longer say the reader shows only some of what `-styles` prints and not the rest yet: `readerBookStyles` says which of it the reader takes. `-h` gives the bottom line of `-show-passed-over` in the order it is written, how many were passed over, then the first; before, it said the first, then how many
+
 ## 0.14.0 (2026-12-15)
 
 - [*] Reader: a page key, half-page key or a click that turns the page never leaves an empty row between paragraphs at the top of the screen: moving on it goes to the row of text after the space; moving back it goes to the row of text before the space, or after it where going back that far would leave a row of text on neither screen, so the key then moves a row or two less than a page; and the counter of screens counts the presses as the keys now make them; before, the top row could be the empty row. The line keys and the wheel still stop on it
