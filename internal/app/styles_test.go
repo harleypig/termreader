@@ -26,8 +26,11 @@ func TestMarkStylesTable(t *testing.T) {
 		fbutils.Code:      "fixed",
 		fbutils.Subscript: "plain", fbutils.Superscript: "plain", fbutils.Small: "plain",
 		fbutils.Highlighted: "plain", fbutils.Styled: "plain",
-		// what the reader adds to show a link's address is plain text
-		fbutils.Added: "plain",
+		// what the reader adds to show a link's address is plain text, and
+		// so are what it draws for a quotation, a cell and a list's item
+		// and the marks it draws them for (#190)
+		fbutils.Added: "plain", fbutils.Drawn: "plain",
+		fbutils.Quoted: "plain", fbutils.Cell: "plain",
 	}
 	kinds := 0
 	for k := fbutils.MarkKind(1); !strings.HasPrefix(k.String(), "mark "); k++ {

@@ -2,6 +2,9 @@ package epub
 
 import (
 	"bytes"
+	"cmp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -103,9 +106,77 @@ func checkLines(t *testing.T, got []fb2text.Line, want ...string) {
 	sameLines(t, got, lns(want...))
 }
 
+// sameLines compares lines as the reader draws them (drawn) with the lines
+// that are expected: the tests were written when the text held what is
+// drawn now, and pin that the screen did not change with #190. What the
+// text itself holds is pinned where it is the subject (block_test.go,
+// cell_test.go).
 func sameLines(t *testing.T, got, want []fb2text.Line) {
 	t.Helper()
+	got = drawn(got)
 	if show(got) != show(want) {
 		t.Errorf("lines:\n%swant:\n%s", show(got), show(want))
 	}
+}
+
+// drawn returns lines as the reader draws their text by default, written
+// here apart from fb2text so that a fault there cannot reach this oracle:
+// "| " before the text of a cell that follows another of its row, "- " or
+// the number and a dot before the first text of a list's item, and straight
+// quotation marks around a quotation (#190). The emphasised parts move
+// with the text and take in none of it.
+func drawn(lines []fb2text.Line) []fb2text.Line {
+	type put struct {
+		at, order int
+		text      string
+	}
+	out := make([]fb2text.Line, len(lines))
+	for i, l := range lines {
+		var puts []put
+		switch l.Begins {
+		case fb2text.Unordered:
+			puts = append(puts, put{0, 2, "- "})
+		case fb2text.Ordered:
+			puts = append(puts, put{0, 2, strconv.Itoa(int(l.Number)) + ". "})
+		}
+		for _, m := range l.Marks {
+			switch m.Kind {
+			case fb2text.Cell:
+				puts = append(puts, put{m.Start, 1, "| "})
+			case fb2text.Quoted:
+				puts = append(puts, put{m.Start, 3, `"`}, put{m.End, 0, `"`})
+			}
+		}
+		slices.SortStableFunc(puts, func(a, b put) int {
+			if c := cmp.Compare(a.at, b.at); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.order, b.order)
+		})
+		shift := func(b int, after bool) int {
+			moved := b
+			for _, p := range puts {
+				if p.at < b || p.at == b && after {
+					moved += len(p.text)
+				}
+			}
+			return moved
+		}
+		var text strings.Builder
+		at := 0
+		for _, p := range puts {
+			text.WriteString(l.Text[at:p.at])
+			text.WriteString(p.text)
+			at = p.at
+		}
+		text.WriteString(l.Text[at:])
+		l.Text = text.String()
+		var emphasis []fb2text.Span
+		for _, e := range l.Emphasis {
+			emphasis = append(emphasis, fb2text.Span{Start: shift(e.Start, true), End: shift(e.End, false)})
+		}
+		l.Emphasis = emphasis
+		out[i] = l
+	}
+	return out
 }

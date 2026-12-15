@@ -16,6 +16,14 @@ import (
 	"github.com/harleypig/termreader/internal/testsupport"
 )
 
+// ICEBOX: 2026-12-14 - hand-written book markup in this file (FB2 / XML /
+// HTML written as bytes in string literals, inline test books, literal
+// fixtures) has not been checked one by one: each may be bytes on purpose,
+// a malformed or exact shape the test needs, or a leftover that should be
+// built by the test helpers (testsupport book kinds, SampleBook, FB2,
+// EPUBFiles). Revisit only on request. #292 - findings of the 2026-12-12
+// sweep.
+
 func TestCheckBookFile(t *testing.T) {
 	if err := CheckBookFile(""); !errors.Is(err, ErrNoBook) {
 		t.Errorf("empty name: error = %v, want ErrNoBook", err)

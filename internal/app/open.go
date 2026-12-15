@@ -113,6 +113,9 @@ type Book struct {
 	// lines have text added that is not drawn; "" where none has.
 	scenes     map[int]fbutils.Scenes
 	scenesNote string
+	// listStyles is the list style the form gives each line that begins an
+	// item of a list, by its index (markers.go); nil where it gives none.
+	listStyles map[int]string
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or

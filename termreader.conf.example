@@ -165,6 +165,10 @@
 ##     never a new screen.
 ##   white-space: pre, pre-wrap, pre-line: rows broken where the book's
 ##     lines break, and still at the width.
+##   list-style-type, of a list's item: none draws no marker; disc,
+##     circle and square draw a bullet; decimal, decimal-leading-zero,
+##     roman, alpha, latin and lower-greek number it. Any other, and every
+##     list with layout off, keeps the reader's own "- " or "1. ".
 ## Space that every paragraph of the book has at a side is the page's, and
 ## readerMargin stands in its place. Layout also draws, by any line, what
 ## ::before and ::after with display: block add: their text in quotes in

@@ -10,7 +10,7 @@ func TestNoteLinesSaySo(t *testing.T) {
 		`<section epub:type="endnotes"><ol><li epub:type="endnote" id="e1"><p>End.</p></li>` +
 		`<li role="doc-endnote" id="e2">Role.</li></ol></section>` +
 		`<div role="doc-footnote">No id.</div><p>After.</p>`)
-	want := map[string]string{"Text.": "", "Foot.": "f1", "More.": "f1", "1. End.": "e1", "2. Role.": "e2", "No id.": "", "After.": ""}
+	want := map[string]string{"Text.": "", "Foot.": "f1", "More.": "f1", "End.": "e1", "Role.": "e2", "No id.": "", "After.": ""}
 	if len(lines) != len(want) {
 		t.Fatalf("lines %v", lines)
 	}

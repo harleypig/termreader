@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/harleypig/termreader/internal/common"
 	fbutils "github.com/harleypig/termreader/internal/fb2text"
@@ -65,7 +66,13 @@ func placeMark(lines []fbutils.Line, line int) string {
 //  1. A line with the text of the place: the one whose neighbours agree
 //     with the mark best, and of those the nearest to the saved number, the
 //     earlier of two as near. The character in it stays. A line without
-//     text is taken so only if a neighbour agrees.
+//     text is taken so only if a neighbour agrees. A line has the text of
+//     a fingerprint also where its text with what the display draws in it
+//     (fbutils.DrawnText: a list's marker, the bar between two cells,
+//     quotation marks) has it: the text the EPUB parser wrote into the
+//     line before the display drew them (#190). A place found so moves to
+//     the character of the text it was on, and one on what is drawn to the
+//     character it is drawn before.
 //  2. Else, the text of the place has been changed: the line after the
 //     nearest line with the text of the neighbour before, or the line
 //     before the nearest one with the text of the neighbour after,
@@ -82,9 +89,14 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 	}
 	own, before, after := parts[0], parts[1], parts[2]
 
-	marks := make([]string, len(lines))
+	// drawn[i] is the fingerprint of the text of line i with what is drawn
+	// in it, where something is; "" elsewhere
+	marks, drawn := make([]string, len(lines)), make([]string, len(lines))
 	for i, l := range lines {
 		marks[i] = textMark(l.Text)
+		if text, chars := fbutils.DrawnText(l); chars != nil {
+			drawn[i] = textMark(text)
+		}
 	}
 	// prev[i] and next[i] are the nearest lines before and after i that
 	// have text; -1 and len(lines) where there is none.
@@ -109,6 +121,11 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 		}
 		return marks[i]
 	}
+	// agrees tells whether line i has the text of the fingerprint mark,
+	// as it is or with what is drawn in it; no line (-1) agrees with "".
+	agrees := func(i int, mark string) bool {
+		return markAt(i) == mark || mark != "" && i >= 0 && i < len(lines) && drawn[i] == mark
+	}
 
 	// nearer tells whether line i is nearer to the saved number than line
 	// j, or as near and earlier; any line is nearer than none (-1).
@@ -122,14 +139,14 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 
 	best, bestScore := -1, -1
 	for i := range lines {
-		if marks[i] != own {
+		if !agrees(i, own) {
 			continue
 		}
 		score := 0
-		if markAt(prev[i]) == before {
+		if agrees(prev[i], before) {
 			score++
 		}
-		if markAt(next[i]) == after {
+		if agrees(next[i], after) {
 			score++
 		}
 		if own == "" && score == 0 {
@@ -138,6 +155,9 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 		if score > bestScore || score == bestScore && nearer(i, best) {
 			best, bestScore = i, score
 		}
+	}
+	if best >= 0 && marks[best] != own {
+		return common.Place{Paragraph: best, Offset: drawnOffset(lines[best], place.Offset)}, true
 	}
 	if best >= 0 {
 		return common.Place{Paragraph: best, Offset: place.Offset}, true
@@ -148,10 +168,10 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 		if marks[i] == "" {
 			continue
 		}
-		if before != "" && marks[i] == before && next[i] < len(lines) && nearer(next[i], best) {
+		if before != "" && agrees(i, before) && next[i] < len(lines) && nearer(next[i], best) {
 			best = next[i]
 		}
-		if after != "" && marks[i] == after && prev[i] >= 0 && nearer(prev[i], best) {
+		if after != "" && agrees(i, after) && prev[i] >= 0 && nearer(prev[i], best) {
 			best = prev[i]
 		}
 	}
@@ -169,6 +189,32 @@ func followMark(lines []fbutils.Line, place common.Place) (common.Place, bool) {
 		}
 	}
 	return place, false
+}
+
+// drawnOffset returns the character of a line's text that the character
+// offset of its text with what is drawn in it shows (fbutils.DrawnText):
+// for a drawn one, the character it is drawn before. An offset past that
+// text keeps its distance from the end.
+func drawnOffset(l fbutils.Line, offset int) int {
+	_, chars := fbutils.DrawnText(l)
+	switch {
+	case chars == nil || offset < 0:
+		return offset
+	case offset < len(chars):
+		return chars[offset]
+	}
+	return offset - len(chars) + utf8.RuneCountInString(l.Text)
+}
+
+// heldText tells whether a line has the text own is the fingerprint of
+// (textMark), as it is or with what the display draws in it
+// (fbutils.DrawnText, #190).
+func heldText(l fbutils.Line, own string) bool {
+	if textMark(l.Text) == own {
+		return true
+	}
+	text, chars := fbutils.DrawnText(l)
+	return own != "" && chars != nil && textMark(text) == own
 }
 
 // maxAddedWords is the most words a later version may have put before the

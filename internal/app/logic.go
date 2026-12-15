@@ -178,7 +178,8 @@ func (s *Session) findPlace(place *common.Place, position, total int) (int, comm
 }
 
 // holdsText tells whether a line of the open book holds the text a mark
-// was taken of, as it is or with words put before it (ownShift): a place
+// was taken of, as it is, with words put before it (ownShift) or with what
+// the display draws in it (heldText): a place
 // followed there with the mark is on its own text. True for a mark that is
 // no mark, or none, which tells nothing of the text.
 func (s *Session) holdsText(line int, mark string) bool {
@@ -190,15 +191,16 @@ func (s *Session) holdsText(line int, mark string) bool {
 		return false
 	}
 	_, ok := ownShift(s.book.parsed[line].Text, parts[0])
-	return ok
+	return ok || heldText(s.book.parsed[line], parts[0])
 }
 
 // ownText tells whether a line of the open book has the text a mark was
-// taken of: the place saved with the mark is then known to be on the text
-// it was saved on. False for a mark that is no mark, or none.
+// taken of, as it is or with what the display draws in it (heldText): the
+// place saved with the mark is then known to be on the text it was saved
+// on. False for a mark that is no mark, or none.
 func (s *Session) ownText(line int, mark string) bool {
 	own, _, found := strings.Cut(mark, ".")
-	return found && line >= 0 && line < len(s.book.parsed) && textMark(s.book.parsed[line].Text) == own
+	return found && line >= 0 && line < len(s.book.parsed) && heldText(s.book.parsed[line], own)
 }
 
 // A row of space between two paragraphs (fbutils.Space, FrameSpace) begins

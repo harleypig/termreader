@@ -58,7 +58,8 @@ func TestPicturesAreCarried(t *testing.T) {
 			"Before after.", `0 in@7 a.png "A" "T"`},
 		// counted in runes, as a Place is: in bytes it would be 7
 		{"after letters of two bytes", `<p>Жар <img src="r.png">птица</p>`, "Жар птица", "0 in@4 r.png"},
-		{"after a list marker", `<ul><li>One <img src="l.png"/>two</li></ul>`, "- One two", "0 in@6 l.png"},
+		// the marker is drawn, not text (#190): the picture is after "One "
+		{"after a list marker", `<ul><li>One <img src="l.png"/>two</li></ul>`, "One two", "0 in@4 l.png"},
 		{"at the end of a paragraph", `<p>The end <img src="e.png"/></p>`, "The end", "0 in@7 e.png"},
 		{"between paragraphs", `<p>One.</p><img src="b.png"/><p>Two.</p>`, "One.|Two.", "1 before b.png"},
 		{"before the text of its paragraph", `<p>One.</p><p><img src="b.png"/> Two.</p>`, "One.|Two.", "1 before b.png"},

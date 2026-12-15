@@ -36,9 +36,13 @@ func formEverywhere(t *testing.T, path string, book *Book) *Book {
 	if len(lines) != len(book.parsed) {
 		t.Fatalf("%d lines read with the whole form, %d without", len(lines), len(book.parsed))
 	}
+	// the marks of tags go, those of what is drawn by the text stay: they
+	// give no look (#190)
 	bare := slices.Clone(lines)
 	for i := range bare {
-		bare[i].Marks = nil
+		bare[i].Marks = slices.DeleteFunc(slices.Clone(bare[i].Marks), func(m fbutils.Mark) bool {
+			return m.Kind != fbutils.Quoted && m.Kind != fbutils.Cell
+		})
 	}
 	long := *book
 	long.parsed, long.shownAs = bare, formLooks(form, formVoices(bare, form))

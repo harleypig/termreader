@@ -73,11 +73,10 @@
 //     over several lines is noted in each of them, and emphasis inside
 //     emphasis is one emphasised part. Each is also a mark of its own kind
 //     (see below).
-//   - li starts with a marker: "- " in ul, the number and a dot in ol (the
-//     start attribute is honoured). Nested lists are not indented.
-//   - A table row is one paragraph, its cells separated by " | ". A cell
-//     that holds blocks is split into the paragraphs of these blocks; a
-//     cell after one with text that begins a line so begins it with "| ".
+//   - li writes no marker: the line that begins an item says so, with its
+//     number (see below). Nested lists are not indented.
+//   - A table row is one paragraph, its cells separated by a space. A cell
+//     that holds blocks is split into the paragraphs of these blocks.
 //   - pre keeps its lines and its spaces; a tab is four spaces.
 //   - An element is an epigraph (fb2text.Epigraph) if one of its classes or
 //     one of the words of its epub:type is "epigraph" or begins or ends with
@@ -87,7 +86,7 @@
 //     "source" are its author (fb2text.EpigraphAuthor). A blockquote that is
 //     not marked so is ordinary paragraphs: in most books it is a letter or
 //     a long quotation, which would read badly pushed to the right edge.
-//   - q puts its text in straight quotation marks.
+//   - q writes no quotation marks: its text is marked (see below).
 //   - a, span, sub, sup, code and every other inline or unknown element keep
 //     their text in place.
 //   - img leaves no text (it is a picture, below). head, title, script,
@@ -131,6 +130,13 @@
 //     found for this while the book is read; no line holds ids.
 //   - Block: blockquote, li, pre, a table row, figcaption and caption.
 //     Break: a line ended by br, or by a line break in pre.
+//   - What the display draws in a line and the text does not hold (#190):
+//     the first line of an li Begins an item, Unordered in ul (and in no
+//     list), Ordered in ol, with its Number, counted from the list's start
+//     attribute; q is a Quoted mark over its text; a cell after another
+//     cell, or after text, of a table row is a Cell mark from its first
+//     character, the space before it being the separator. fb2text draws
+//     the marker, the quotation marks and the bar ("| ").
 //   - Note: a line inside an element with an id whose epub:type has the
 //     word footnote, endnote, rearnote or note, or whose role is
 //     doc-footnote or doc-endnote.
@@ -191,11 +197,8 @@
 //     has no element for any of them, and a book marks them only by its own
 //     classes and stylesheet, which the normal form of the book's styles
 //     (#190) is the place to read. No line of an EPUB book carries them.
-//   - A list item's marker, the " | " between table cells and the quotation
-//     marks of q are written into the text. These are display choices made
-//     in the parser; taking them out changes Text, and with it every saved
-//     place and fingerprint in such a line, so it waits for an issue that
-//     moves the places with it.
+//   - An li's value attribute and an ol's reversed: the number counts up
+//     from the start attribute only, as it always has.
 //   - What skipTags and hidden elements hold (script, math, audio, video,
 //     object, iframe, canvas, map, template, noscript, noembed, noframes,
 //     form controls, page break markers, a navigation document's page list

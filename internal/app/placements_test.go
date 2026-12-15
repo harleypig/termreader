@@ -59,7 +59,7 @@ func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.
 	out := make([]strings.Builder, len(parsed))
 	for _, r := range rows {
 		if !r.Frame.IsRule() {
-			out[r.Line].WriteString(strings.NewReplacer(" ", "", fbutils.RuleChar, "", fbutils.RuleAcross, "").Replace(r.Text))
+			out[r.Line].WriteString(strings.NewReplacer(" ", "", fbutils.RuleChar, "", fbutils.RuleAcross, "").Replace(withoutDrawn(r)))
 		}
 	}
 	texts := make([]string, len(parsed))
@@ -77,6 +77,31 @@ func lineTexts(t *testing.T, what string, parsed []fbutils.Line, rows []fbutils.
 		}
 	}
 	return texts
+}
+
+// withoutDrawn returns the text of a row without what is drawn on it for
+// the book (fbutils.Drawn): a list's marker, the bar between two cells,
+// quotation marks (#190).
+func withoutDrawn(r fbutils.Row) string {
+	chars := []rune(r.Text)
+	keep := make([]bool, len(chars))
+	for i := range keep {
+		keep[i] = true
+	}
+	for _, m := range r.Marks {
+		if m.Kind == fbutils.Drawn {
+			for k := max(m.Start, 0); k < min(m.End, len(chars)); k++ {
+				keep[k] = false
+			}
+		}
+	}
+	var out strings.Builder
+	for i, c := range chars {
+		if keep[i] {
+			out.WriteRune(c)
+		}
+	}
+	return out.String()
 }
 
 // checkPlacesFound fails where a character of a line is not found by RowOf

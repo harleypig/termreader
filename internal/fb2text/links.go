@@ -19,10 +19,39 @@ import (
 
 // addition is text FormatLayout puts into the text of a line: before the
 // byte at of the line's text, or after its last byte where at is its
-// length.
+// length. kind is the RowMark kind it carries, Added for a link's address
+// and Drawn for what drawn.go draws. Of two additions at one byte, the one
+// that closes a part of the text (close) comes first, and of two that
+// close, the one whose part began later (from), and then the higher rank;
+// of two that open, the one whose part ends later (to), and then the lower
+// rank. So parts nest: what opens first closes last.
 type addition struct {
-	at   int
-	text string
+	at       int
+	text     string
+	kind     MarkKind
+	close    bool
+	from, to int
+	rank     int
+}
+
+// compareAdditions orders additions as addition says.
+func compareAdditions(a, b addition) int {
+	if c := cmp.Compare(a.at, b.at); c != 0 {
+		return c
+	}
+	if a.close != b.close {
+		return -cmp.Compare(boolInt(a.close), boolInt(b.close))
+	}
+	if a.close {
+		if c := cmp.Compare(b.from, a.from); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.rank, a.rank)
+	}
+	if c := cmp.Compare(b.to, a.to); c != 0 {
+		return c
+	}
+	return cmp.Compare(a.rank, b.rank)
 }
 
 // glues are characters a cell wide that wrap and Justify do not take for a
@@ -55,7 +84,9 @@ func linkAdditions(text string, links []Link) ([]addition, rune) {
 			!utf8.RuneStart(text[l.Start]) || l.End < len(text) && !utf8.RuneStart(text[l.End]) {
 			continue
 		}
-		adds = append(adds, addition{l.Start, "["}, addition{l.End, "](" + l.Href + ")"})
+		adds = append(adds,
+			addition{at: l.Start, text: "[", kind: Added, from: l.Start, to: l.End, rank: rankLink},
+			addition{at: l.End, text: "](" + l.Href + ")", kind: Added, close: true, from: l.Start, to: l.End, rank: rankLink})
 		end = l.End
 		spaced = spaced || strings.ContainsRune(l.Href, ' ')
 	}
@@ -121,20 +152,9 @@ func withAdditions(text string, adds []addition) string {
 // the book and is in no mark of it: a mark begins after what is put in
 // where it begins and ends before what is put in where it ends, and a mark
 // with something put in inside it is cut in two around it. After them comes
-// a mark of the kind Added on each of adds.
+// a mark of each of adds, of its kind.
 func marksWithAdditions(marks []Mark, adds []addition) []Mark {
-	// shift returns where byte b of the text is in the text with adds:
-	// after what is put in at b where after is set, else before it
-	shift := func(b int, after bool) int {
-		moved := b
-		for _, a := range adds {
-			if a.at > b || a.at == b && !after {
-				break
-			}
-			moved += len(a.text)
-		}
-		return moved
-	}
+	shift := func(b int, after bool) int { return shiftedByte(b, adds, after) }
 
 	out := make([]Mark, 0, len(marks)+len(adds))
 	for _, m := range marks {
@@ -155,9 +175,23 @@ func marksWithAdditions(marks []Mark, adds []addition) []Mark {
 	for _, a := range adds {
 		start := a.at + moved
 		moved += len(a.text)
-		out = append(out, Mark{Span: Span{start, start + len(a.text)}, Kind: Added})
+		out = append(out, Mark{Span: Span{start, start + len(a.text)}, Kind: a.kind})
 	}
 	return out
+}
+
+// shiftedByte returns where byte b of a line's text is in the text with
+// adds put into it: after what is put in at b where after is set, else
+// before it.
+func shiftedByte(b int, adds []addition, after bool) int {
+	moved := b
+	for _, a := range adds {
+		if a.at > b || a.at == b && !after {
+			break
+		}
+		moved += len(a.text)
+	}
+	return moved
 }
 
 // bookOffsets makes the Offset of each of made, rows of text, the text of a
@@ -193,9 +227,9 @@ func bookOffsets(made []Row, text string, adds []addition) {
 	}
 }
 
-// addedLast puts the marks of the kind Added of each of made after its
-// other marks, which keep their order: a caller that looks at a row's first
-// mark finds one of the book where it has any.
+// addedLast puts the marks of the kinds Added and Drawn of each of made
+// after its other marks, which keep their order: a caller that looks at a
+// row's first mark finds one of the book where it has any.
 func addedLast(made []Row) {
 	for i := range made {
 		marks := made[i].Marks
@@ -203,7 +237,7 @@ func addedLast(made []Row) {
 			continue
 		}
 		slices.SortStableFunc(marks, func(a, b RowMark) int {
-			return cmp.Compare(boolInt(a.Kind == Added), boolInt(b.Kind == Added))
+			return cmp.Compare(boolInt(a.Kind == Added || a.Kind == Drawn), boolInt(b.Kind == Added || b.Kind == Drawn))
 		})
 	}
 }
