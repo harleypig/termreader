@@ -50,10 +50,10 @@ its name. Without an argument the last opened book is opened again.
   -show-passed-over
         when an EPUB book opens, the first one and those opened from the
         library, say on the bottom line of the reader what of its
-        stylesheets was passed over and why, until the next key: the
-        first part, and how many there are if more. -styles prints them
-        all. For this start only: it is no setting. Nothing is said for
-        a book with nothing passed over.
+        stylesheets was passed over and why, until the next key: how
+        many there are, then the first of them. -styles prints them all.
+        For this start only: it is no setting. Nothing is said for a
+        book with nothing passed over.
   -styles BOOK
         print what the book asks its text to look like, and end. First
         the looks, numbered, each with how many lines use it and where
@@ -61,10 +61,8 @@ its name. Without an argument the last opened book is opened again.
         book's from its tags); then what was passed over and why; then
         the lines that have a look. A run of lines of one look is one
         entry ("lines 7-8: block ..."); a line with stretches of another
-        look is written in full, each stretch with its look. The reader
-        shows the looks of stretches, and a paragraph's alignment, side
-        space, first-row indent and space above and below
-        (readerBookStyles); the rest is not shown yet.
+        look is written in full, each stretch with its look.
+        readerBookStyles says which of them the reader takes.
   -version
         print which version of termreader this is, and end. The help
         (F1) shows the same line last.

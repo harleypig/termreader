@@ -142,3 +142,30 @@ func TestStylesChecksOptions(t *testing.T) {
 		t.Errorf("-o justify=1 -styles: exit code %d, standard error %q; want 0 and the printout", code, stderr)
 	}
 }
+
+// helpEntry is the entry of option in the -h text, from its name to the
+// next option, its rows joined by single spaces.
+func helpEntry(t *testing.T, option string) string {
+	t.Helper()
+	_, _, stderr, _ := runToBuffers(t, "-h")
+	_, entry, found := strings.Cut(stderr, "\n  "+option+"\n")
+	if !found {
+		t.Fatalf("-h has no entry %s:\n%s", option, stderr)
+	}
+	entry, _, _ = strings.Cut(entry, "\n  -")
+	return strings.Join(strings.Fields(entry), " ")
+}
+
+// -h says that readerBookStyles decides what the reader takes of what
+// -styles prints, and no list of what is not shown yet, which went stale
+// with each part the setting gained.
+// Falsifier: the 0.14.0 entry, "the rest is not shown yet".
+func TestStylesInTheHelp(t *testing.T) {
+	entry := helpEntry(t, "-styles BOOK")
+	if !strings.Contains(entry, "readerBookStyles says which of them the reader takes") {
+		t.Errorf("-h -styles does not say readerBookStyles decides what the reader takes: %q", entry)
+	}
+	if strings.Contains(entry, "not shown yet") {
+		t.Errorf("-h -styles still lists what is not shown yet: %q", entry)
+	}
+}

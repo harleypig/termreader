@@ -120,3 +120,15 @@ func TestShowPassedOverInTheHelp(t *testing.T) {
 		t.Errorf("the usage lines do not show -show-passed-over:\n%s", stderr)
 	}
 }
+
+// -h gives the bottom line in the order the program writes it: how many
+// were passed over, then the first ("styles: 2 passed over, first: ...").
+// Falsifier: the 0.14.0 entry, "the first part, and how many there are if
+// more".
+func TestShowPassedOverHelpOrder(t *testing.T) {
+	entry := helpEntry(t, "-show-passed-over")
+	count, first := strings.Index(entry, "how many there are"), strings.Index(entry, "the first of them")
+	if count < 0 || first < 0 || count > first {
+		t.Errorf("-h -show-passed-over does not give the count, then the first: %q", entry)
+	}
+}
