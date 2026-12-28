@@ -1,0 +1,4 @@
+go test fuzz v1
+string("00\xef00\xfa\x000\n1️0\xfa\x8f\xef\xb81A\xa6A\xa6\f0000")
+int(20)
+bool(true)
