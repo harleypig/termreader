@@ -1066,7 +1066,7 @@ func epiMaxWidth(parsed []Line, lineStart int, additions func([]Line, int) ([]ad
 		if adds, _ := additions(parsed, lineStart); len(adds) > 0 {
 			text = withAdditions(text, adds)
 		}
-		if w := cellsOf(text, TerminalCells); w > maxWidth {
+		if w := cellsOf(withoutEnd(text), TerminalCells); w > maxWidth {
 			maxWidth = w
 		}
 
@@ -1454,7 +1454,7 @@ func formatLine(parsed []Line, ind int, marks []Mark, additions func([]Line, int
 
 	case Title:
 		*inEpi = false
-		s := line.Text
+		s := withoutEnd(line.Text)
 		if cells := cellsOf(s, TerminalCells); cells <= maxWidth {
 			made = []Row{{Text: center(s, maxWidth)}}
 			places = []placing{{span: Span{0, len(s)}, prefix: (maxWidth - cells) / 2}}
@@ -1468,7 +1468,7 @@ func formatLine(parsed []Line, ind int, marks []Mark, additions func([]Line, int
 			*epiWidth = epiMaxWidth(parsed, ind, additions)
 		}
 
-		s := line.Text
+		s := withoutEnd(line.Text)
 		if *epiWidth <= maxWidth {
 			spNo := maxWidth - *epiWidth
 			made = []Row{{Text: strings.Repeat(" ", spNo) + s}}

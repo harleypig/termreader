@@ -4,6 +4,8 @@ The newest version first; the lines of a version in the order the changes were m
 
 ## Unreleased
 
+- [*] A title that fits in one row, and an epigraph or its author narrower than the page, leave out the non-breaking spaces at the end of the line, as every other row does; before, they took columns there, so a title stood to the left of the middle and an epigraph away from the right edge
+
 ## 0.14.1 (2026-12-15)
 
 - [*] `termreader -h` and the README no longer say the reader shows only some of what `-styles` prints and not the rest yet: `readerBookStyles` says which of it the reader takes. `-h` gives the bottom line of `-show-passed-over` in the order it is written, how many were passed over, then the first; before, it said the first, then how many

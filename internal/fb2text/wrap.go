@@ -75,6 +75,17 @@ func wrap(text string, first, rest int, m measure) []Span {
 	return rows
 }
 
+// withoutEnd is text without the non-breaking spaces after its last word.
+// They are in the line, as the book has them, and in no row (#160): they
+// would take cells, and a row of their own. Text of nothing else keeps them,
+// so that a kept line of them still shows (keptRows).
+func withoutEnd(text string) string {
+	if words := strings.TrimRight(text, noBreakSpace); words != "" {
+		return words
+	}
+	return text
+}
+
 // rows breaks text with wrap into rows of first and then rest cells and
 // returns them, each with the character of text it begins at as its Offset,
 // but for the first, whose Offset is 0: the spaces text begins with are in
@@ -86,13 +97,7 @@ func wrap(text string, first, rest int, m measure) []Span {
 // With place set, it also returns where each row is in text, for the marks
 // of the line (markRows); else nil.
 func rows(text string, first, rest int, justify, place bool) ([]Row, []placing) {
-	// The non-breaking spaces after the last word are in the line, as the
-	// book has them, and in no row (#160): they would take cells, and a
-	// row of their own. Text of nothing else keeps them, so that a kept
-	// line of them still shows (keptRows).
-	if words := strings.TrimRight(text, noBreakSpace); words != "" {
-		text = words
-	}
+	text = withoutEnd(text)
 	spans := wrap(text, first, rest, TerminalCells)
 	if len(spans) == 0 {
 		var places []placing
