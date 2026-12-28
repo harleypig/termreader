@@ -249,14 +249,25 @@ func fuzzWidth(w int) int {
 
 // letters is the text with its spaces left out: the formatter breaks lines
 // at spaces, adds spaces and cuts long words, and does nothing else to the
-// text.
+// text but leave out what withoutEndSpaces does.
 func letters(s string) string {
 	return strings.ReplaceAll(s, " ", "")
 }
 
+// withoutEndSpaces is the text of a line as its rows have it: without the
+// non-breaking spaces after its last word, which are in no row (#160). Text
+// of nothing else keeps them.
+func withoutEndSpaces(text string) string {
+	if words := strings.TrimRight(text, noBreakSpace); words != "" {
+		return words
+	}
+	return text
+}
+
 // Whatever lines a parser gives, at any width, justified or not, the
 // formatter does not panic. Below MinWidth it gives ErrTooNarrow and no
-// text, otherwise no error. All of the text is shown, in its order, and
+// text, otherwise no error. All of the text is shown, in its order, but for
+// the non-breaking spaces at the end of a line (withoutEndSpaces), and
 // nothing but spaces is added: this is what is left of "no {{...}} tag in
 // the output" since the kind of a line is held beside its text (#89), and it
 // holds as well for a text that holds such brackets itself.
@@ -293,6 +304,10 @@ func FuzzFormatBook(f *testing.F) {
 		{lns("{{epi}}"+strings.Repeat("epigraph ", 12), "", "{{epiauth}}Somebody"), 31, true},
 		{[]Line{{Kind: Title, Text: brackets}, {Kind: Paragraph, Text: brackets}, {Kind: Epigraph, Text: brackets}}, 33, true},
 		{lns("я ты он " + strings.Repeat("очень-длинное-слово", 5)), MinWidth, true},
+		// non-breaking spaces at a line's beginning, inside it, at its end
+		// and alone in it: only those at the end are in no row
+		{lns("\u00a010\u00a0km\u00a0\u00a0", "\u00a0\u00a0", "text"), 30, false},
+		{lns("{{title}}Title\u00a0", "{{epi}}Epigraph\u00a0", "{{epiauth}}Somebody\u00a0"), 30, false},
 	} {
 		f.Add(unfuzzLines(seed.lines), seed.width, seed.justify)
 	}
@@ -313,7 +328,7 @@ func FuzzFormatBook(f *testing.F) {
 
 		var want strings.Builder
 		for _, line := range lines {
-			want.WriteString(line.Text)
+			want.WriteString(withoutEndSpaces(line.Text))
 		}
 		if shown := letters(strings.Join(got, "")); shown != letters(want.String()) {
 			t.Fatalf("width %d, justify %v: shown is\n%q\nwant all of\n%q", width, justify, shown, letters(want.String()))

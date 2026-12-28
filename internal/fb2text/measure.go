@@ -22,7 +22,8 @@ type measure func(text string) (size, cells int)
 // the one to count with wherever text has to fit the rows the formatter
 // makes. Characters and widths are those of displaywidth, which the display
 // counts with as well, except that a control character takes one cell,
-// because the display draws a space for it.
+// because the display draws a space for it, and so does an emoji selector
+// without a character before it (emojiSelector).
 func TerminalCells(text string) (size, cells int) {
 	return measureWith(cellOptions, text)
 }
@@ -41,6 +42,11 @@ func ambiguousIsWide(value string) bool {
 	return wide
 }
 
+// emojiSelector (VARIATION SELECTOR-16) asks for the character before it as
+// an emoji, two cells wide. At the beginning of a text it takes no cell of
+// its own, but it widens the space a row puts before that text by one (#300).
+const emojiSelector = '\ufe0f'
+
 // measureWith is TerminalCells with the widths of options.
 func measureWith(options displaywidth.Options, text string) (size, cells int) {
 	if text == "" {
@@ -56,9 +62,13 @@ func measureWith(options displaywidth.Options, text string) (size, cells int) {
 	g := options.StringGraphemes(text)
 	g.Next()
 	cluster := g.Value()
-	if r, _ := utf8.DecodeRuneInString(cluster); unicode.IsControl(r) {
+	r, _ := utf8.DecodeRuneInString(cluster)
+	if unicode.IsControl(r) {
 		// A control character is a cluster of its own, or CR LF.
 		return len(cluster), utf8.RuneCountInString(cluster)
+	}
+	if r == emojiSelector {
+		return len(cluster), max(g.Width(), 1)
 	}
 	return len(cluster), g.Width()
 }

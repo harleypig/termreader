@@ -1,0 +1,4 @@
+go test fuzz v1
+string("\x01A Full Description\n\x05\n\x01A book in two series, by two authors\n\x04\n\x01Empty lines\n\x00This paragra\xe9ph is followed by one that holds nothing but a non-breaking space.\n\x05km.\nat was an empty line, like the next one, which is asked for with a tag.\n\x05\n\x00A non-breaking space between a number and its unit stays: 10\u00a0\n\x00Th\x04\n\x01Emphasis and its spaces\n\x00Here the emphasis has its spaces inside, and here on both sides.\n\x04\n\x01Character data\n\x00An empty section of character data adds nothing, and one with text is textt stays: 10\u00a0km.\n\x04\n\x01Eb > c.\n")
+int(39)
+bool(false)

@@ -28,6 +28,8 @@ func TestCells(t *testing.T) {
 		{"delete is a control character", "\x7fa", 1, 1, 2},
 		{"a no-break space is one cell", " a", 2, 1, 2},
 		{"a colour tag is text", "<c:red>", 1, 1, 7},
+		{"an emoji selector alone widens the space before it", "\ufe0fa", 3, 1, 2},
+		{"an emoji selector after a letter is part of it", "a\ufe0fb", 4, 2, 3},
 		{"ASCII before a combining mark is not counted alone", "äb", 3, 1, 2},
 	}
 	for _, tt := range tests {

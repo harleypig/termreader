@@ -2,6 +2,7 @@ package fb2text
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -268,5 +269,47 @@ func TestParagraphJustified(t *testing.T) {
 	}
 	if strings.Join(strings.Fields(strings.Join(got, " ")), " ") != text {
 		t.Errorf("the words changed: %q", got)
+	}
+}
+
+// A row whose text, or a word of it, begins with an emoji selector is no
+// wider than the width (#300): the selector widens the space before it.
+func TestFormatBookEmojiSelectorAfterASpace(t *testing.T) {
+	for _, kind := range []string{"", "{{title}}", "{{epi}}"} {
+		for _, text := range []string{"\ufe0f" + strings.Repeat("a", 18), strings.Repeat("\ufe0fab ", 12)} {
+			for _, justify := range []bool{false, true} {
+				for _, row := range formatted(t, lns(kind+text), MinWidth, justify) {
+					if w := cellOptions.String(row); w > MinWidth {
+						t.Errorf("%s%q, justify %v: the row %q takes %d cells of %d", kind, text, justify, row, w, MinWidth)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The non-breaking spaces at the end of a line take no column in any kind of
+// line (#300): the line stands where it stands without them, whether it fits
+// in one row or is broken into several.
+func TestFormatBookNoBreakSpacesAtTheEnd(t *testing.T) {
+	const end = "\u00a0\u00a0"
+	for _, text := range []string{"Short", "10\u00a0km", strings.Repeat("longer ", 9) + "text"} {
+		for _, kind := range []string{"", "{{title}}", "{{epi}}", "{{epiauth}}"} {
+			for _, width := range []int{MinWidth, 31, 80} {
+				for _, justify := range []bool{false, true} {
+					got, err := FormatBook(lns(kind+text+end), width, justify)
+					if err != nil {
+						t.Fatal(err)
+					}
+					want, err := FormatBook(lns(kind+text), width, justify)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !slices.Equal(got, want) {
+						t.Errorf("%s%q, width %d, justify %v: %q, want %q", kind, text, width, justify, got, want)
+					}
+				}
+			}
+		}
 	}
 }
