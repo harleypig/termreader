@@ -649,10 +649,19 @@ func (conf *Config) WriteSettingsFile() (string, error) {
 // mark from the sixth, if there is one, and the size and the time of the
 // file of the book from the seventh and the eighth, if the size is a number
 // that is not negative.
+//
+// What is not a file (NotAFile) is not opened, as a named pipe would be
+// waited on for ever, and is noted in Problems.
 func (conf *Config) ReadLastFileInfo() LastFileInfo {
 	var last LastFileInfo
 
-	file, err := os.Open(filepath.Join(conf.confPath, common.LASTFILE))
+	path := filepath.Join(conf.confPath, common.LASTFILE)
+	if err := refuseNotAFile(path); err != nil {
+		conf.problems = append(conf.problems, Problem{File: path, Text: fmt.Sprintf("cannot read the last opened book: %v", err)})
+		return last
+	}
+
+	file, err := os.Open(path)
 	if err != nil {
 		return last
 	}
@@ -1218,7 +1227,8 @@ func (p Problem) String() string {
 }
 
 // Problems returns what InitConfigIn found wrong in the configuration file,
-// in the order of the lines.
+// in the order of the lines, and then what ReadLastFileInfo found in the
+// place of the last opened book that is not a file.
 func (conf *Config) Problems() []Problem {
 	return conf.problems
 }
