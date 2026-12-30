@@ -141,7 +141,23 @@ type element struct {
 
 type list struct {
 	ordered bool
-	next    int
+	// next is the number of the next item, and step what the one after it
+	// is more: 1, or -1 in an ol that is reversed.
+	next, step int
+	// countdown is the number of a reversed list without a start attribute
+	// (converter.countdowns, from 1), whose first item has the number of
+	// items of the list, known once it is read; 0 for any other list, and
+	// once an item said its value. next is then less than 1: the number
+	// less the items of the list.
+	countdown int
+	// items is the countdown of the list whatever its items said.
+	items int
+}
+
+// countedDown is a line that begins an item of a list with a countdown, of
+// that number: its Number wants the items of that list added.
+type countedDown struct {
+	line, countdown int
 }
 
 // converter turns one HTML document into lines for fb2text.FormatBook.
@@ -156,6 +172,10 @@ type converter struct {
 	// How many outermost lists and how many items have begun: the number of
 	// the last one of each.
 	listCount, itemCount int
+	// countdowns is how many items each reversed list without a start
+	// attribute has, and waitingNumbers the lines that wait for it.
+	countdowns     []int
+	waitingNumbers []countedDown
 
 	// How many open elements skip their content, emphasise it and so on.
 	skip, em, title, epi, epiAuth, pre int
@@ -212,6 +232,9 @@ type converter struct {
 	// that holds its first text begins (fb2text.Line.Begins).
 	itemKind   fb2text.ListKind
 	itemNumber int32
+	// itemCountdown is the countdown the item's number is of
+	// (list.countdown), and countdown that of the line that is open.
+	itemCountdown, countdown int
 	// Right after <pre>: a line break here is not a line.
 	preStart bool
 
@@ -380,6 +403,9 @@ func convertDocumentForm(data []byte, findIDs bool, boxes *boxFinder, form *form
 				c.endBox()
 			}
 			c.trimEmpty()
+			for _, w := range c.waitingNumbers {
+				c.lines[w.line].Number += int32(c.countdowns[w.countdown-1])
+			}
 			if c.form != nil {
 				c.formFinish()
 			}
@@ -421,7 +447,8 @@ func localName(raw []byte) string {
 
 // tagOf returns the name of the tag the tokenizer is at, without a namespace
 // prefix, and the attributes that matter: the id, and the name of an old
-// <a name>; of a <link> its rel and href, of an <a> its href; of an <img>
+// <a name>; the value of an <li> and that an <ol> is reversed; of a <link>
+// its rel and href, of an <a> its href; of an <img>
 // its src, alt and title, and of an SVG <image> its href (or xlink:href) as
 // src. With asWritten, for the form, the class and the style attribute are kept
 // as written too, as "form-class" and "form-style": CSS reads a class in
@@ -453,6 +480,14 @@ func tagOf(z *html.Tokenizer, asWritten bool, keep map[string]bool) (string, map
 			// a class as written is how the boxes and the form match it
 			if k == "class" || asWritten && k == "style" {
 				set("form-"+k, string(val))
+			}
+		case "value":
+			if name == "li" {
+				set(k, string(val))
+			}
+		case "reversed":
+			if name == "ol" {
+				set(k, "")
 			}
 		case "id", "name":
 			// an id is matched as it is written
@@ -607,6 +642,13 @@ func (c *converter) pop() {
 	}
 }
 
+// itemValue reads the number of a start or value attribute; ok is false for
+// one that is not there or is no number.
+func itemValue(s string) (n int, ok bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	return n, err == nil
+}
+
 // closeTo closes the open elements down to the innermost one with the given
 // name, which must be open.
 func (c *converter) closeTo(name string) {
@@ -738,21 +780,35 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 		c.preStart = true
 	case name == "ul" || name == "ol":
 		flags |= fList
-		l := list{ordered: name == "ol", next: 1}
-		if n, err := strconv.Atoi(strings.TrimSpace(attrs["start"])); err == nil {
+		l := list{ordered: name == "ol", next: 1, step: 1}
+		_, reversed := attrs["reversed"]
+		if reversed {
+			l.step = -1
+		}
+		if n, ok := itemValue(attrs["start"]); ok {
 			l.next = n
+		} else if reversed {
+			c.countdowns = append(c.countdowns, 0)
+			l.next, l.countdown = 0, len(c.countdowns)
+			l.items = l.countdown
 		}
 		c.lists = append(c.lists, l)
 	case name == "li":
 		// an item outside a list is one of a list of its own
-		c.itemKind, c.itemNumber = fb2text.Unordered, 1
+		c.itemKind, c.itemNumber, c.itemCountdown = fb2text.Unordered, 1, 0
 		if n := len(c.lists); n > 0 {
 			l := &c.lists[n-1]
 			if l.ordered {
 				c.itemKind = fb2text.Ordered
 			}
-			c.itemNumber = int32(min(max(l.next, math.MinInt32), math.MaxInt32))
-			l.next++
+			if n, ok := itemValue(attrs["value"]); ok {
+				l.next, l.countdown = n, 0
+			}
+			if l.items > 0 {
+				c.countdowns[l.items-1]++
+			}
+			c.itemNumber, c.itemCountdown = int32(min(max(l.next, math.MinInt32), math.MaxInt32)), l.countdown
+			l.next += l.step
 		}
 	}
 
@@ -954,7 +1010,7 @@ func (c *converter) put(r rune) {
 			c.kind = fb2text.Paragraph
 		}
 		if c.itemKind != fb2text.NotItem {
-			c.begins, c.number = c.itemKind, c.itemNumber
+			c.begins, c.number, c.countdown = c.itemKind, c.itemNumber, c.itemCountdown
 			c.itemKind = fb2text.NotItem
 		}
 		c.block = c.blockOf()
@@ -1099,7 +1155,7 @@ func (c *converter) flush() {
 	c.counted, c.runes = 0, 0
 	c.emphasis, c.marks, c.links, c.pictures = nil, nil, nil, nil
 	c.block, c.list, c.item, c.endBreak = fb2text.PlainBlock, 0, 0, false
-	c.begins, c.number, c.cellAt = fb2text.NotItem, 0, 0
+	c.begins, c.number, c.countdown, c.cellAt = fb2text.NotItem, 0, 0, 0
 	// a separator owed stays for the line the cell's text goes on in
 	c.hasText, c.emOpen, c.blank = false, false, false
 	c.gap, c.gapBreaks = c.gap[:0], c.gapBreaks[:0]
@@ -1179,6 +1235,9 @@ func (c *converter) emit(line fb2text.Line) {
 		}
 		c.lineStretches, c.curBreaks = nil, nil
 		c.lineForm = append(c.lineForm, l)
+	}
+	if line.Begins != fb2text.NotItem && c.countdown > 0 {
+		c.waitingNumbers = append(c.waitingNumbers, countedDown{line: len(c.lines), countdown: c.countdown})
 	}
 	c.lines = append(c.lines, line)
 }

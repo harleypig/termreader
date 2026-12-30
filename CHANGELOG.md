@@ -15,6 +15,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] An EPUB stylesheet's property in a vendor's form, `-webkit-`, `-moz-`, `-ms-`, `-o-` or `-epub-` before its name, is read as the plain one where the reader reads that, and `-moz-pre-wrap` and the like as `pre-wrap`, so `white-space: pre-wrap; white-space: -moz-pre-wrap` keeps the lines; before, `-styles` listed the property and the reader passed it over, and the old value undid the plain one
 - [*] `-styles` and `-show-passed-over`: what stands in the place of a selector and is none (`p..x`) is counted apart, "1 selector that cannot be read as CSS"; before, it was among the selectors of kinds not read yet
 - [*] Settings screen: where a `readerBoxes` line below the `readerBookStyles` line changes its boxes, the row of `readerBookStyles` reads `boxes looks  follows readerBoxes`, and the explanation says the boxes come from there; before, both said that the file sets `boxes looks`, which no line of it does
+- [*] EPUB: the number drawn before a list item is the one the book gives it with the `value` of an `li`, and a list with `reversed` counts down, to 1 where it has no `start`; before, every list counted up from its `start`
 
 ## 0.14.1 (2026-12-15)
 
