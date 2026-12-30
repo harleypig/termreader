@@ -328,7 +328,7 @@ func notBook(format, fileName string, err error) error {
 // it has rows. It lets a caller refuse such a book before it sets up a
 // terminal, and costs a look at each line, not a formatting.
 func (s *Session) CheckRows(book *Book) error {
-	if !fbutils.HasRows(book.parsed, !s.conf.NoBoxes) {
+	if !fbutils.HasRows(book.parsed, !s.conf.NoBoxes, s.hides(book)) {
 		return noRowsError(book)
 	}
 	return nil

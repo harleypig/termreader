@@ -7,8 +7,9 @@ import (
 
 // HasRows (#160) answers what FormatLayout answers, without formatting: for
 // lines that put a section start, an empty line and a box at the start,
-// alone and together, with boxes shown and not (WithoutBoxes), at the
-// narrowest width and a common one. Package app ties it to the books of
+// alone and together, with boxes shown and not (WithoutBoxes), with lines
+// left out and not (Layout.Hide, #292), at the narrowest width and a common
+// one. Package app ties it to the books of
 // every kind as well. Goes red if FormatLayout makes a row from lines
 // HasRows says give none, or the other way round.
 func TestHasRowsAsFormatted(t *testing.T) {
@@ -32,15 +33,22 @@ func TestHasRowsAsFormatted(t *testing.T) {
 				shown = WithoutBoxes(lines)
 			}
 			for _, width := range []int{MinWidth, 60} {
-				t.Run(fmt.Sprintf("%s/boxes=%v/%d", name, boxes, width), func(t *testing.T) {
-					rows, err := FormatLayout(shown, Layout{Width: width})
-					if err != nil {
-						t.Fatal(err)
-					}
-					if got, want := HasRows(lines, boxes), len(rows) > 0; got != want {
-						t.Errorf("HasRows = %v, but formatting makes %d rows", got, len(rows))
-					}
-				})
+				for hidden, hide := range map[string]func(int) bool{
+					"nothing": nil,
+					"all":     func(int) bool { return true },
+					"text":    func(i int) bool { return lines[i].Text != "" },
+					"first":   func(i int) bool { return i == 0 },
+				} {
+					t.Run(fmt.Sprintf("%s/boxes=%v/%d/hidden=%s", name, boxes, width, hidden), func(t *testing.T) {
+						rows, err := FormatLayout(shown, Layout{Width: width, Hide: hide})
+						if err != nil {
+							t.Fatal(err)
+						}
+						if got, want := HasRows(lines, boxes, hide), len(rows) > 0; got != want {
+							t.Errorf("HasRows = %v, but formatting makes %d rows", got, len(rows))
+						}
+					})
+				}
 			}
 		}
 	}

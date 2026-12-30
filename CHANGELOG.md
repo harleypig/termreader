@@ -11,6 +11,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] `-o` with a name or a value the reader would refuse is refused beside `-version` too, with the same message, the usage text and exit code 2; before, it was passed over
 - [*] Reader: a block of an EPUB book that its `style` attribute hides (`display: none`) is hidden by the `hidden` part of `readerBookStyles`, as one a stylesheet hides is: with that part off it is shown, a link to it says the book's styles hide it, and `-styles` prints it; before, the reader dropped it from the book whatever the setting. An element inside a line that says so is still left out
 - [*] Reader: a non-breaking space of an EPUB book stands wherever the book has it, as in an FB2 book: at the beginning of a paragraph, where some books set it in with a few of them, and beside an ordinary space; before, only one inside or after the text was kept. In a book of either format those after the last word of a line show nothing even with a space between them. A saved place in such a paragraph opens on the same words
+- [*] Reader: where a book opens beside its saved place because a later version reads that text otherwise, and the file has not changed, the bottom line says "the text you were at is not in the book as read now: the place is a guess"; before, it said that the book had changed
 
 ## 0.14.1 (2026-12-15)
 

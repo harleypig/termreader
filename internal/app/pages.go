@@ -86,13 +86,20 @@ func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	if s.conf.BookStyles.Layout() && book.listStyles != nil {
 		layout.ListStyle = book.listStyleOf
 	}
-	if s.conf.BookStyles.Hidden() && book.hidden != nil {
-		layout.Hide = book.hiddenOf
-	}
+	layout.Hide = s.hides(book)
 	if s.conf.Links {
 		layout.Links = book.linksShown
 	}
 	return fbutils.FormatLayout(s.shownLines(book), layout)
+}
+
+// hides returns what tells the lines of a book its styles leave out
+// (fbutils.Layout.Hide), nil where the settings show them or there are none.
+func (s *Session) hides(book *Book) func(line int) bool {
+	if s.conf.BookStyles.Hidden() && book.hidden != nil {
+		return book.hiddenOf
+	}
+	return nil
 }
 
 // shownRows returns the number of lines of the book the reader shows at

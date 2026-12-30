@@ -3,9 +3,11 @@ package app
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/harleypig/termreader/internal/common"
 	cf "github.com/harleypig/termreader/internal/config"
+	fbutils "github.com/harleypig/termreader/internal/fb2text"
 	"github.com/harleypig/termreader/internal/testsupport"
 )
 
@@ -15,6 +17,8 @@ import (
 // once that the place is a guess (#160); one whose text is read as it was,
 // or with words put before it, or one saved before marks were kept, opens
 // without a word.
+//
+// Where the file has not changed, the notice does not say it has (#292).
 //
 // Goes red if findPlace does not tell a place that followMark could not
 // put on its own text, or tells one it could.
@@ -37,6 +41,7 @@ func TestGuessNoticeForTextReadOtherwise(t *testing.T) {
 		{"read as it was", book(""), false, ""},
 		{"words put before it", book("1. " + original), false, ""},
 		{"read otherwise", book("A paragraph the later version reads otherwise."), false, GuessNotice},
+		{"read otherwise by a later version alone", nil, false, ReadOtherwiseNotice},
 		{"read otherwise, saved without a mark", book("A paragraph the later version reads otherwise."), true, ""},
 	}
 	for _, tt := range tests {
@@ -60,12 +65,23 @@ func TestGuessNoticeForTextReadOtherwise(t *testing.T) {
 			if tt.noMark {
 				place.Mark = ""
 			}
+			if tt.later == nil {
+				// the mark of a text no version reads in the file now
+				place.Mark = placeMark([]fbutils.Line{{Kind: fbutils.Paragraph, Text: "Text as it was read then."}}, 0)
+			}
 			s := sessionIn(t, dir, false)
 			if err := s.conf.SaveLastFileInfo(cf.LastFileInfo{File: path, Position: 1, Length: 2, Place: &place}); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, tt.later, 0o600); err != nil {
-				t.Fatal(err)
+			if tt.later != nil {
+				if err := os.WriteFile(path, tt.later, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				// made after the place was saved, by more than the clock's step
+				later := time.Now().Add(time.Hour)
+				if err := os.Chtimes(path, later, later); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			again := sessionIn(t, dir, false)
