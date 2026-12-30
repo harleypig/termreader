@@ -167,8 +167,11 @@ func TestConvertHTML(t *testing.T) {
 			`<math><mi>x</mi></math><audio controls="">no audio</audio><video><source src="v.mp4"/>no video</video><object data="x"><p>no object</p></object>` +
 			`<iframe src="x">no frame</iframe><canvas>no canvas</canvas><noscript><p>no script</p></noscript><p>c</p>`, []string{"ab", "c"}},
 		{"form controls", `<p>a<select><option>o</option></select><textarea>t</textarea><button>b</button><input value="i"/>b</p>`, []string{"ab"}},
-		{"hidden", `<p hidden="hidden">no</p><div hidden><p>no</p></div><p style="DISPLAY : none">no</p><p style="color:red; display:none;">no</p><p style="display:block">yes</p>`,
-			[]string{"yes"}},
+		{"hidden", `<p hidden="hidden">no</p><div hidden><p>no</p></div><p>a<span style="DISPLAY : none">no</span>b<i style="color:red; display:none;">no</i></p><p style="display:block">yes</p>`,
+			[]string{"ab", "yes"}},
+		// kept, for the caller to hide by the form of the styles
+		// (TestInlineHiddenAsByClass)
+		{"a block hidden by its style attribute", `<p>one</p><p style="display:none">two</p>`, []string{"one", "two"}},
 		{"page breaks", `<p>before <span epub:type="pagebreak" title="12" id="p12">12</span>after<span epub:type="pagebreak" id="p13"/>.</p>`, []string{"before after."}},
 		{"navigation document", `<nav epub:type="toc"><h1>Contents</h1><ol><li><a href="c1.xhtml">One</a></li><li><a href="c2.xhtml">Two</a></li></ol></nav>` +
 			`<nav epub:type="page-list"><ol><li><a href="c1.xhtml#p1">1</a></li></ol></nav><nav epub:type="landmarks" hidden=""><ol><li>Cover</li></ol></nav>`,

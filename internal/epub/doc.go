@@ -91,10 +91,11 @@
 //     their text in place.
 //   - img leaves no text (it is a picture, below). head, title, script,
 //     style, svg (but for a picture in it), math, audio, video, object,
-//     iframe, form controls, and anything with the attribute hidden or the
-//     style display:none leave nothing. So do page break markers
-//     (epub:type="pagebreak") and the page-list and landmarks of a
-//     navigation document.
+//     iframe, form controls, anything with the attribute hidden, and an
+//     inline element with the style display:none leave nothing. So do page
+//     break markers (epub:type="pagebreak") and the page-list and landmarks
+//     of a navigation document. A block with the style display:none keeps
+//     its lines, and the form of the styles says they are hidden.
 //
 // White space is treated as in HTML: any run of spaces, tabs and line breaks
 // is one space, also across the borders of inline elements ("<em>a</em>
@@ -269,7 +270,8 @@
 //
 // Showing pictures; of what style sheets ask for, more than a box's border,
 // the looks of stretches of text and where a paragraph stands (not colours
-// or sizes, and display:none only in a style attribute); fonts, tables as
-// tables, ruby annotations as such, footnotes as pop-ups, the table of
-// contents as navigation, fixed-layout books, and books with DRM.
+// or sizes, and display:none of a part of a line only in a style
+// attribute); fonts, tables as tables, ruby annotations as such, footnotes
+// as pop-ups, the table of contents as navigation, fixed-layout books, and
+// books with DRM.
 package epub

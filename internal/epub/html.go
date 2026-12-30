@@ -479,7 +479,12 @@ func tagOf(z *html.Tokenizer, asWritten bool, keep map[string]bool) (string, map
 	return name, attrs
 }
 
-// isHidden tells whether an element with these attributes is not shown.
+// isHidden tells whether an element with these attributes leaves nothing. A
+// block whose style attribute says display: none is not one: its lines are
+// kept and the form says they are hidden, as it does where a class hides
+// them (fb2text.Style.Hidden), and the caller chooses (#195, #292). The
+// caller hides no part of a line, so an inline element that says it is left
+// out here.
 func isHidden(name string, attrs map[string]string) bool {
 	if attrs == nil {
 		return false
@@ -487,7 +492,7 @@ func isHidden(name string, attrs map[string]string) bool {
 	if _, ok := attrs["hidden"]; ok {
 		return true
 	}
-	if style := attrs["style"]; style != "" &&
+	if style := attrs["style"]; style != "" && !blockTags[name] &&
 		strings.Contains(strings.Join(strings.Fields(style), ""), "display:none") {
 		return true
 	}
