@@ -94,7 +94,8 @@ func TestBookStylesSaveAgrees(t *testing.T) {
 
 // Where one of readerBookStyles and readerBoxes changes the other, the list
 // says that the other follows it: changed for this run, given with -o, or
-// set in the file where the other is not. Falsifier: the other keeping the
+// set in the file where the other is not, or by a later line than the
+// other's that disagrees with it (#292). Falsifier: the other keeping the
 // source of its own line or of the default, which the screen reads as a
 // value the file gives (issue #190, the note "the file now says on").
 func TestBookStylesLinkedSource(t *testing.T) {
@@ -132,6 +133,10 @@ func TestBookStylesLinkedSource(t *testing.T) {
 		{"-o", "readerBoxes = on\n", "readerBookStyles=off", Change{}, false, "readerBoxes", SourceLinked, "readerBookStyles"},
 		{"in the file alone", "readerBookStyles = off\n", "", Change{}, false, "readerBoxes", SourceLinked, "readerBookStyles"},
 		{"both in the file", "readerBookStyles = off\nreaderBoxes = off\n", "", Change{}, false, "readerBoxes", SourceFile, ""},
+		{"the later line, boxes", "readerBookStyles = looks\nreaderBoxes = on\n", "", Change{}, false, "readerBookStyles", SourceFile, "readerBoxes"},
+		{"the later line, styles", "readerBoxes = on\nreaderBookStyles = looks\n", "", Change{}, false, "readerBoxes", SourceFile, "readerBookStyles"},
+		{"the later line itself", "readerBookStyles = looks\nreaderBoxes = on\n", "", Change{}, false, "readerBoxes", SourceFile, ""},
+		{"saved over lines that disagree", "readerBookStyles = looks\nreaderBoxes = on\n", "", Change{"readerBoxes", "off"}, true, "readerBookStyles", SourceFile, ""},
 		{"saved over the file", "readerBoxes = on\n", "", Change{"readerBookStyles", "off"}, true, "readerBoxes", SourceFile, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

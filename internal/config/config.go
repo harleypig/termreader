@@ -141,6 +141,11 @@ type Config struct {
 	// later line that disagrees about boxes is reported.
 	BookStyles                    BookStyles
 	boxesInFile, bookStylesInFile bool
+
+	// fileBoxes is what the last line of the settings file that sets
+	// readerBoxes, and the last that sets readerBookStyles, say about boxes,
+	// by the setting: the one that does not count is told in Settings.
+	fileBoxes map[string]bool
 	// Links tells that the reader shows a link of a book that leads out of
 	// it with its address, as [text](address) (readerLinks, issue #193);
 	// off, which is the default, a link shows its text alone.
@@ -784,6 +789,7 @@ func (conf *Config) readOptions() []Problem {
 	conf.NoBoxes = false
 	conf.BookStyles = BookStyles{}
 	conf.boxesInFile, conf.bookStylesInFile = false, false
+	conf.fileBoxes = map[string]bool{}
 	conf.Styles = Styles{}
 	conf.EndMark = EndMark{}
 	conf.EndSpace = DefaultEndSpace
