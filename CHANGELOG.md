@@ -8,6 +8,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] Reader: a row with an emoji variation selector (U+FE0F) that has no character before it, at the beginning of a line or after a space, is no longer a column wider than the text's width
 - [*] Reader: an EPUB stylesheet in another charset than UTF-8 is read in the one its `@charset` names, such as `iso-8859-1` or `windows-1252`, for its looks and its boxes; before, its letters that are not ASCII were dropped, so a face "Café" was "Caf". A byte order mark goes before `@charset`, and a name the reader does not know is passed over as before
 - [*] A named pipe, a socket, a device or a directory in the place of the file of the last opened book is not read: the reader starts as if no book had been open and says "cannot read the last opened book: it is a named pipe, not a file"; before, a start without a book waited on a named pipe for ever, and said nothing of the others
+- [*] `-o` with a name or a value the reader would refuse is refused beside `-version` too, with the same message, the usage text and exit code 2; before, it was passed over
 
 ## 0.14.1 (2026-12-15)
 

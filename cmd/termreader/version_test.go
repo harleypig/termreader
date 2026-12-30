@@ -16,7 +16,7 @@ import (
 // Goes red if -version or --version prints anything but the version line
 // alone on standard output, writes to standard error, starts the reader,
 // ends with another code than 0, or reads or makes the settings directory:
-// a -config-dir that is a file and an -o that is no option are no matter.
+// a -config-dir that is a file is no matter.
 func TestRunVersion(t *testing.T) {
 	inTheWay := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(inTheWay, nil, 0o644); err != nil {
@@ -27,7 +27,7 @@ func TestRunVersion(t *testing.T) {
 	for _, args := range [][]string{
 		{"-version"},
 		{"--version"},
-		{"-config-dir", inTheWay, "-o", "noSuchOption=1", "-version"},
+		{"-config-dir", inTheWay, "-o", "justify=1", "-version"},
 	} {
 		code, stdout, stderr, ui := runToBuffers(t, args...)
 		if code != 0 || stdout != want || stderr != "" || ui.started {
@@ -63,6 +63,23 @@ func TestRunVersionUsage(t *testing.T) {
 		}
 		if _, err := os.Stat(confDir); err == nil {
 			t.Fatalf("%v: %s was made", tt.args, confDir)
+		}
+	}
+}
+
+// Goes red if a bad -o beside -version prints the version, or is refused in
+// other words than without -version (#292).
+func TestRunVersionBadOption(t *testing.T) {
+	confDir := t.TempDir()
+	for _, opt := range []string{"noSuchOption=1", "readerMargin=wide", "justify"} {
+		_, _, want, _ := runToBuffers(t, "-config-dir", confDir, "-o", opt, "-paths")
+		if want == "" {
+			t.Fatalf("-o %s is not refused beside -paths", opt)
+		}
+		code, stdout, stderr, _ := runToBuffers(t, "-config-dir", confDir, "-o", opt, "-version")
+		if code != exitUsage || stdout != "" || stderr != want {
+			t.Errorf("-o %s -version: exit code %d, standard output %q, standard error %q; want %d, nothing, %q",
+				opt, code, stdout, stderr, exitUsage, want)
 		}
 	}
 }
