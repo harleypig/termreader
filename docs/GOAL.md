@@ -105,6 +105,17 @@ The proposal:
 * **The cover stays in the book file.** The store keeps a picture only where the book has none, or the user chose another.
 * **Nothing is kept beside the book.** What calibre's files beside the book are for, getting the library back, is done by a copy of all the records in a plain, documented form, kept with the store and written by termreader itself. Unlike calibre's, that copy does not travel with a book moved to another machine; exporting a book together with its record can cover that when it is wanted.
 
+## How plugins run
+
+Studied on 2026-12-30 (#294 - the trial). What was tried and measured is under question 2 of *Open questions*. The proposal:
+
+* **A plugin from outside runs as a WebAssembly module**, by a runtime written in pure Go that is built into termreader. It lets a user put a plugin in place without rebuilding termreader, runs in a browser and under WASI as well as on a desktop, and keeps the plugin away from everything it was not handed. A scripting language would do these things too, but ties every author to that one language; it was not tried.
+* **What comes with termreader stays compiled in**, behind the same interface (see *Built-in parsers register like plugins* below). A module is much slower than the same code compiled in. For a small job, such as fetching or reading metadata, that does not matter. For reading a whole book it can be borne on a desktop, and is too slow in a browser or under WASI.
+* **A plugin is handed data, not places.** termreader opens the book and hands over its bytes, and fetches a page and hands over the answer. A plugin that needs a directory gets it through Go's `os.Root`, never through the runtime's own way of handing over a directory, which lets a symbolic link lead out of it.
+* **A module is prepared once and kept.** The machine code made from it is kept on disk between runs, and a module is loaded only when it is first needed, so a plugin that is not used costs no time at the start.
+
+If the owner agrees, still to be designed are the interface itself, how a plugin asks for the network and the user allows it, and when a plugin that does not come back is stopped. If he turns it down, separate programs are the next best: they should run at full speed (not measured) and can be written in anything, but they do not run in a browser or under WASI, and they can reach everything the user can.
+
 ## Built-in parsers register like plugins
 
 The FB2 and EPUB parsers stay compiled into the program, but they register through the same interface an outside plugin uses. So the interface is used from the first day, and a plugin that replaces a parser replaces it in exactly the place ours sits.
@@ -172,9 +183,48 @@ The owner raised these on 2026-12-03, and the studies under question 4 on 2026-1
 * So a separate program works on the desktop and server systems, does not work in a browser, under WASI or (in practice) on iOS, and is restricted on Android.
 * A WebAssembly runtime written in pure Go, with no C code, keeps Go's cross-compilation. The one checked has an interpreter with no code specific to any system, "therefore … can be used for any compilation target available for Go". By default it gives a module no access to files. A module can call only the functions the runtime hands it, so it reaches the network only if termreader gives it a way to.
 
-**Not checked:** whether the runtime itself builds and runs on `js/wasm` and `wasip1/wasm` (a WebAssembly runtime inside WebAssembly), and on iOS and Android, was not tried. Its project tests Linux, macOS, Windows and several BSDs and Unixes. That a module has no network unless given one follows from how WebAssembly modules call out, as above; the runtime's documentation was not found saying it in so many words.
+**What was tried.** The owner's answer, on 2026-12-14, took WebAssembly "as a spike": to be tried before it is decided. That was done on 2026-12-30 (#294 - the trial), with the runtime wazero v1.12.0. One small job, reading the title and authors of an FB2 book, was compiled both into a program and into a module. The code is on the branch `spike/294-wasm`, at commit `9cd7f0ee7790bcce06a796b0ba809a811151d816`, in `spike/wasm-plugin`; its README lists the command behind each result below. Every figure is from one machine: an Intel i9-14900HX, Linux, Go 1.26.8.
 
-**Where it stands.** The earlier proposal was separate programs. The owner's requirement, that a plugin run wherever Go runs, weighs toward WebAssembly, which also answers the trust question: a plugin cannot read the library or the network unless termreader hands it access. The price is that a plugin's author needs a compiler that targets WebAssembly. The owner's answer, on 2026-12-14, takes WebAssembly "as a spike": it is to be tried first. **This is not decided.** The next step is that spike.
+**Where the runtime builds and runs.** The runtime has two engines. The *compiler* turns the module into machine code; the *interpreter* is far slower and has no code specific to any system.
+
+| | Compiles | Links to a program | Ran here | Engine |
+|---|---|---|---|---|
+| Linux on amd64 | yes | yes | yes | compiler or interpreter |
+| `js/wasm` | yes | yes | yes, in Node 24 and in headless Chrome 160 | interpreter only |
+| `wasip1/wasm` | yes | yes | yes, under Node's WASI and under wazero itself | interpreter only |
+| Android on arm64 | yes | yes | no | interpreter only, by its source |
+| Android on amd64, 386 and arm | yes | no: "requires external (cgo) linking" | no | interpreter only, by its source |
+| iOS on arm64 and amd64 | yes | no: "requires external (cgo) linking" | no | interpreter only, by its source |
+
+* The host program compiled for every one of the targets `go tool dist list` names, and linked for all of them but the Android and iOS ones marked "no". That was with cgo off. The refusal to link is Go's and not the runtime's: on iOS the same program without the runtime is refused in the same words.
+* On `js/wasm` and `wasip1/wasm`, asking for the compiler stops the program ("unsupported architecture"). The runtime's default choice falls back to the interpreter by itself.
+* **Not run: Android and iOS.** This machine has no Android device or emulator and no Android NDK, and Go needs `clang` and Apple's SDK, so in practice a Mac, to link for iOS. Running it would take a phone or an emulator for Android, with the NDK for the targets that did not link, and for iOS a Mac with Xcode and a device or simulator. That the compiler is not used on either is read from the list of systems in the runtime's source.
+* macOS, Windows and the BSDs were compiled for and not run here; the runtime's project says it tests them.
+
+**What it costs.**
+
+* **Size.** Linking the runtime makes termreader itself 4.4 MB larger (11.9 MB to 16.4 MB), or 3.0 MB with debugging information left out (9.0 MB to 12.0 MB). The module is 3.4 MB, or 1.0 MB compressed with gzip, because each module built with Go carries Go's own run-time code.
+* **Time.** The range of five runs each, except where the text says otherwise:
+
+| | Compiled in | Module, compiler | Module, interpreter |
+|---|---|---|---|
+| Prepare the module, once per run of the program | nothing | 875 to 899 ms; 35 ms when its machine code was kept on disk | 83 to 101 ms |
+| Start a copy of it | nothing | 2.5 to 2.9 ms | 8.4 to 8.6 ms |
+| One call: title and authors | 0.02 ms | 0.26 to 0.28 ms | 7.1 to 7.2 ms |
+| One call: walk the whole of a 1 MB book | 18 ms | 218 to 225 ms | 6.7 to 6.9 s |
+
+* So a module took 12 to 14 times as long as the same code compiled in where the compiler ran it, and more than 350 times as long where the interpreter did. The whole-book call only walks the XML; a real parser does more.
+* **Inside WebAssembly it is slower again.** In Chrome and in Node, in a single run each, reading the title and authors took about 0.1 s, and walking a book of 100 kB took 2.2 to 2.3 s, against 12 to 16 ms for the same code compiled in there. A book of 1 MB would by that take over 20 seconds. In a browser the browser's own WebAssembly engine could run the module in place of the runtime; that was not tried.
+* **What the author installs.** Go, and nothing else: `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared` made the module. The author also has to follow a convention for passing data in and out of the module's memory, a few dozen lines that termreader could supply. TinyGo, another Go compiler that aims at small programs, was not installed here, so what size it would give is not known. It needs Go as well, and for Debian and Ubuntu its instructions are to download a package (189 MB) and install it with `sudo`. Other languages were not tried.
+
+**What a module can reach.** Tried with modules that attempt each thing, with the same result from both engines:
+
+* **Handed nothing**, it read no file ("open /etc/passwd: Bad file number"), wrote none, started no program and saw no environment variables.
+* **The network.** Its attempt to connect to a listener on the same machine failed ("connect: Connection refused"), and the listener saw no connection. That refusal comes from Go's library inside the module, which has no real network there. What shows that no module could do better is the list of functions a module asks its host for: here that is the WASI set, which has none for opening a connection. A module that asked for one function more, to fetch from the network, was not started at all until the program supplied it; then it read what the listener sent.
+* **Handed one directory** to read, it read the file in it, could not write, and could not climb out with `../`. But with the runtime's own `WithReadOnlyDirMount` **it read a file outside the directory through a symbolic link** inside it, and the runtime's documentation warns that the directory can be escaped. With the same directory handed over through Go's `os.Root`, the link was refused.
+* **A module that fails** does not take the program down: one that panicked, and one in an endless loop, both ended with an error the program could report. Stopping the loop needs a setting that is off by default, and which its documentation says costs a little time; the figures above are without it.
+
+**Where it stands.** WebAssembly does what the owner's requirement asks as far as it could be tried: in a browser, under WASI and on Linux. On phones it is known only to build, and for most of them not to the last step. It also answers the trust question, provided termreader is careful in what it hands over. The price is speed, above all where only the interpreter runs. What we suggest is under *How plugins run* in *Proposed*. **This is not decided.**
 
 ## 3. Where "not a plugin" ends
 
@@ -220,6 +270,13 @@ Each was read on 2026-12-03, except where a later date is given.
 * Android 10 behaviour changes, *Removed execute permission for app home directory*: <https://developer.android.com/about/versions/10/behavior-changes-10>.
 * A WebAssembly runtime written in Go: <https://github.com/tetratelabs/wazero/blob/f534ce28f525a3b596b34fd7888cf3c8602f226f/README.md> (the interpreter and the systems tested) and `config.go` at the same commit (`WithFSConfig`: "By default, no file access is allowed").
 * A SQLite driver written in Go, v1.64.0: <https://pkg.go.dev/modernc.org/sqlite>.
+
+For the trial under question 2, *How plugins run*, each read on 2026-12-30:
+
+* wazero v1.12.0, commit `2ab480b55fa408d6b35df97fe32a60d08bd6e201`: <https://github.com/tetratelabs/wazero/blob/2ab480b55fa408d6b35df97fe32a60d08bd6e201/README.md> (the two engines); at the same commit `internal/platform/platform.go` (`compilerPlatformSupports`, the systems the compiler runs on), `fsconfig.go` (`WithDirMount` and `WithReadOnlyDirMount`, on escaping the directory) and `config.go` (`WithCloseOnContextDone`, on stopping a module and its cost).
+* Go 1.26.8: `src/net/net_fake.go` ("Fake networking for js/wasm and wasip1/wasm") and `misc/ios/README` (linking and running on iOS).
+* *Extensible Wasm Applications with Go*, on modules that stay loaded between calls (`-buildmode=c-shared`): <https://go.dev/blog/wasmexport>.
+* Installing TinyGo 0.45.0 on Linux: <https://tinygo.org/getting-started/install/linux/>; the size of its package from <https://github.com/tinygo-org/tinygo/releases/tag/v0.45.0>.
 
 For *What the store holds, and what stays in the book file*, each read on 2026-12-29:
 
