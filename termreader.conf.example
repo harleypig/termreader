@@ -140,8 +140,8 @@
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks,
-## layout, hidden. Small capitals and text the styles put in capitals are drawn in
-## capitals, text they put in small letters in small letters, and
+## layout, hidden. Small capitals and text the styles put in capitals are
+## drawn in capitals, text they put in small letters in small letters, and
 ## capitalised words with a capital at the start of each word, all letter
 ## for letter, so the text itself, and a place in it, never change.
 ## Another voice: text set apart by a colour, a background or a face (font

@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/harleypig/termreader"
 	"github.com/harleypig/termreader/internal/common"
@@ -219,5 +220,17 @@ func TestWriteSettingsFileDirectoryWhateverTheOpenSays(t *testing.T) {
 	}
 	if text := "the settings file " + want + " is a directory; it is left as it is"; err.Error() != text {
 		t.Errorf("error %q, want %q", err, text)
+	}
+}
+
+// The settings file is read in an editor of any width: no line of the
+// example is wider than the 78 columns its text is wrapped at (#292).
+//
+// Goes red if a line of it is.
+func TestExampleIsWrapped(t *testing.T) {
+	for i, line := range strings.Split(termreader.ConfigExample, "\n") {
+		if n := utf8.RuneCountInString(line); n > 78 {
+			t.Errorf("line %d is %d columns wide: %q", i+1, n, line)
+		}
 	}
 }
