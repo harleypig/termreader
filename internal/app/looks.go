@@ -157,6 +157,7 @@ func (b *Book) setForm(form *fbutils.Styles) {
 	scenes := formScenes(b.parsed, form)
 	b.scenes, b.scenesNote = scenes.lines, scenes.note()
 	b.listStyles = formListStyles(b.parsed, form)
+	b.unquoted = formUnquoted(b.parsed, form)
 	b.form = &fbutils.Styles{PassedOver: form.PassedOver}
 }
 

@@ -116,6 +116,9 @@ type Book struct {
 	// listStyles is the list style the form gives each line that begins an
 	// item of a list, by its index (markers.go); nil where it gives none.
 	listStyles map[int]string
+	// unquoted is the quotations the form draws without a quotation mark
+	// (formUnquoted), by the line and the mark; nil for none.
+	unquoted map[[2]int]unquoted
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or

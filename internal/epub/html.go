@@ -83,6 +83,8 @@ func (c *converter) markOpen(kind fb2text.MarkKind) bool {
 type openMark struct {
 	kind fb2text.MarkKind
 	at   int
+	// before and after are what the styles of a <q> add there (elemForm)
+	before, after string
 }
 
 // blockTags are the elements that end the line collected so far, at their
@@ -274,12 +276,15 @@ type converter struct {
 	// emitted. lastForm and wantStretch are the look of the last
 	// character's element and its stretch. stretchesFull is true once the
 	// line holds maxLineStretches, and it takes no more.
-	form                     *formBook
-	formSheets               []*cssSheet
-	styleText                *strings.Builder
-	lineForm                 []formLine
-	forms                    []fb2text.LineLook
-	lineStretches            []fb2text.StyleSpan
+	form          *formBook
+	formSheets    []*cssSheet
+	styleText     *strings.Builder
+	lineForm      []formLine
+	forms         []fb2text.LineLook
+	lineStretches []fb2text.StyleSpan
+	// curQuotes is what the styles of the line's quotations say of their
+	// quotation marks (fb2text.LineLook.Quotes)
+	curQuotes                []fb2text.QuoteLook
 	curLine, curRun          fb2text.Style
 	curLineOrigins           []string
 	pendingTops              []int
@@ -846,6 +851,10 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 	if c.form != nil {
 		c.stack[len(c.stack)-1].sub = sub
 		c.formOpen(name, attrs)
+		if e := &c.stack[len(c.stack)-1]; name == "q" && flags&fMark != 0 && e.formOwn {
+			m := &c.openMarks[len(c.openMarks)-1]
+			m.before, m.after = e.form.before, e.form.after
+		}
 	}
 }
 
@@ -1061,6 +1070,9 @@ func (c *converter) put(r rune) {
 		if c.openMarks[i].at < 0 {
 			c.openMarks[i].at = len(c.marks)
 			c.marks = append(c.marks, fb2text.Mark{Span: fb2text.Span{Start: c.cur.Len()}, Kind: c.openMarks[i].kind})
+			if m := c.openMarks[i]; m.before != "" || m.after != "" {
+				c.curQuotes = append(c.curQuotes, fb2text.QuoteLook{Mark: m.at, Before: m.before, After: m.after})
+			}
 		}
 	}
 
@@ -1231,9 +1243,9 @@ func (c *converter) emit(line fb2text.Line) {
 		}
 		if line.Text != "" {
 			l = formLine{style: c.form.look(c.curLine), origins: c.curLineOrigins, stretches: c.lineStretches,
-				breaks: c.curBreaks, text: true}
+				breaks: c.curBreaks, quotes: c.curQuotes, text: true}
 		}
-		c.lineStretches, c.curBreaks = nil, nil
+		c.lineStretches, c.curBreaks, c.curQuotes = nil, nil, nil
 		c.lineForm = append(c.lineForm, l)
 	}
 	if line.Begins != fb2text.NotItem && c.countdown > 0 {

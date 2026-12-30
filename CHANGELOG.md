@@ -16,6 +16,7 @@ The newest version first; the lines of a version in the order the changes were m
 - [*] `-styles` and `-show-passed-over`: what stands in the place of a selector and is none (`p..x`) is counted apart, "1 selector that cannot be read as CSS"; before, it was among the selectors of kinds not read yet
 - [*] Settings screen: where a `readerBoxes` line below the `readerBookStyles` line changes its boxes, the row of `readerBookStyles` reads `boxes looks  follows readerBoxes`, and the explanation says the boxes come from there; before, both said that the file sets `boxes looks`, which no line of it does
 - [*] EPUB: the number drawn before a list item is the one the book gives it with the `value` of an `li`, and a list with `reversed` counts down, to 1 where it has no `start`; before, every list counted up from its `start`
+- [*] EPUB: a quotation (`<q>`) whose stylesheet takes its quotation marks away, with `content: ""` or `none` on `::before` or `::after`, is drawn without them, with the `layout` part of `readerBookStyles` on; before, the reader drew its own
 
 ## 0.14.1 (2026-12-15)
 

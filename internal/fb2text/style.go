@@ -266,11 +266,24 @@ type PassedOver struct {
 // Breaks are where a line kept as written (white-space pre, pre-wrap,
 // pre-line, break-spaces) breaks in the book: each the byte of Text of the
 // space the book's line break became. The text keeps the space.
+//
+// Quotes is what the styles of the line's quotations (marks of the kind
+// Quoted) say is added before and after each, where they say it.
 type LineLook struct {
 	Style  int
 	Styles []StyleSpan
 	Tags   bool
 	Breaks []int
+	Quotes []QuoteLook
+}
+
+// QuoteLook is what a book's styles put in the place of a quotation's own
+// quotation marks: Mark is the index of its mark in Line.Marks, and Before
+// and After the content of its ::before and ::after as written ("\"\"",
+// "none"), "" where it is not said.
+type QuoteLook struct {
+	Mark          int
+	Before, After string
 }
 
 // MaxStyles is how many distinct looks a book may have, the empty style
