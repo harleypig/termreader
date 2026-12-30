@@ -75,12 +75,12 @@ func wrap(text string, first, rest int, m measure) []Span {
 	return rows
 }
 
-// withoutEnd is text without the non-breaking spaces after its last word.
-// They are in the line, as the book has them, and in no row (#160): they
-// would take cells, and a row of their own. Text of nothing else keeps them,
+// withoutEnd is text without the non-breaking spaces after its last word,
+// and the spaces between them (#292). They are in the line, as the book has
+// them, and in no row (#160): they would take cells, and a row of their own. Text of nothing else keeps them,
 // so that a kept line of them still shows (keptRows).
 func withoutEnd(text string) string {
-	if words := strings.TrimRight(text, noBreakSpace); words != "" {
+	if words := strings.TrimRight(text, " "+noBreakSpace); words != "" {
 		return words
 	}
 	return text

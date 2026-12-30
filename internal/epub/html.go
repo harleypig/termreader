@@ -194,8 +194,10 @@ type converter struct {
 	// pictures are those after text of the line, InLine; waiting those
 	// before any text, BeforeLine, which wait for the next line emitted.
 	pictures, waiting []fb2text.Picture
-	// White space that is written only if more text follows.
-	spaces, nbsp int
+	// White space that is written only if more text follows, as it stands:
+	// the non-breaking spaces and, between them, one space for each run of
+	// white space, or in preformatted text each one written.
+	gap []rune
 	// The line has nothing but non-breaking spaces: an empty line.
 	blank bool
 	// A table cell began after text of its row: a separator is owed before
@@ -265,10 +267,9 @@ type converter struct {
 	stretchesFull            bool
 	// curBreaks are where the line being collected breaks as the book
 	// writes it, where its lines are kept (fb2text.LineLook.Breaks), and
-	// formBreak tells that the spaces waiting were a line break of such
-	// text
+	// gapBreaks the spaces of gap that were a line break of such text
 	curBreaks []int
-	formBreak bool
+	gapBreaks []int
 	// formMemo is the look of each chain of elements met, and formCtx the
 	// number of the last chain (form.go)
 	formMemo map[formKey]*elemForm
@@ -902,28 +903,31 @@ func (c *converter) text(s string) {
 				}
 				continue
 			case '\t':
-				c.spaces += 4
+				c.gap = append(c.gap, ' ', ' ', ' ', ' ')
 				continue
 			case ' ':
-				c.spaces++
+				c.gap = append(c.gap, ' ')
 				continue
 			}
 		}
 
 		switch {
 		case isSpace(r):
-			if c.hasText {
-				c.spaces = 1
-				if (r == '\n' || r == '\r') && c.form != nil && c.keepsLines() {
-					c.formBreak = true
+			if !c.hasText && len(c.gap) == 0 {
+				continue
+			}
+			if n := len(c.gap); n == 0 || c.gap[n-1] != ' ' {
+				c.gap = append(c.gap, ' ')
+			}
+			if (r == '\n' || r == '\r') && c.form != nil && c.keepsLines() {
+				at := len(c.gap) - 1
+				if n := len(c.gapBreaks); n == 0 || c.gapBreaks[n-1] != at {
+					c.gapBreaks = append(c.gapBreaks, at)
 				}
 			}
 		case r == noBreakSpace:
-			if c.hasText || c.pre > 0 {
-				c.nbsp++
-			} else {
-				c.blank = true
-			}
+			c.gap = append(c.gap, r)
+			c.blank = c.blank || !c.hasText && c.pre == 0
 		case fb2text.Invisible(r):
 		default:
 			c.put(r)
@@ -962,26 +966,23 @@ func (c *converter) put(r rune) {
 		}
 	}
 
-	formSpaces := c.form != nil && (c.cellSep || c.spaces > 0 || c.nbsp > 0)
+	formSpaces := c.form != nil && (c.cellSep || len(c.gap) > 0)
 	if formSpaces {
 		c.formSpace()
 	}
-	switch {
-	case c.cellSep:
+	if c.cellSep {
 		c.cur.WriteByte(' ')
-	case c.spaces > 0:
-		if c.formBreak {
-			c.curBreaks = append(c.curBreaks, c.cur.Len())
-		}
-		for ; c.spaces > 0; c.spaces-- {
-			c.cur.WriteByte(' ')
-		}
-	default:
-		for ; c.nbsp > 0; c.nbsp-- {
-			c.cur.WriteRune(noBreakSpace)
+	} else {
+		breaks := c.gapBreaks
+		for k, space := range c.gap {
+			if len(breaks) > 0 && breaks[0] == k {
+				c.curBreaks = append(c.curBreaks, c.cur.Len())
+				breaks = breaks[1:]
+			}
+			c.cur.WriteRune(space)
 		}
 	}
-	c.cellSep, c.spaces, c.nbsp, c.formBreak = false, 0, 0, false
+	c.cellSep, c.gap, c.gapBreaks = false, c.gap[:0], c.gapBreaks[:0]
 	if formSpaces {
 		c.stretchEnd = c.cur.Len()
 	}
@@ -1072,13 +1073,14 @@ func (c *converter) flush() {
 			}
 		}
 		// White space after the last word is not written, but for the
-		// non-breaking spaces: they are something the book says, and the
-		// FB2 reader keeps them too, so that the two give the same text
-		// (#160, #195). No part of the line reaches them; the rows shown
-		// leave them out.
-		for ; c.nbsp > 0; c.nbsp-- {
-			c.cur.WriteRune(noBreakSpace)
+		// non-breaking spaces, with the spaces between them: they are
+		// something the book says, and the FB2 reader keeps them too, so
+		// that the two give the same text (#160, #195). No part of the line
+		// reaches them; the rows shown leave them out.
+		for len(c.gap) > 0 && c.gap[len(c.gap)-1] == ' ' {
+			c.gap = c.gap[:len(c.gap)-1]
 		}
+		c.cur.WriteString(string(c.gap))
 		if len(c.pictures) > 0 {
 			n := utf8.RuneCountInString(c.cur.String())
 			for i := range c.pictures {
@@ -1100,7 +1102,7 @@ func (c *converter) flush() {
 	c.begins, c.number, c.cellAt = fb2text.NotItem, 0, 0
 	// a separator owed stays for the line the cell's text goes on in
 	c.hasText, c.emOpen, c.blank = false, false, false
-	c.spaces, c.nbsp = 0, 0
+	c.gap, c.gapBreaks = c.gap[:0], c.gapBreaks[:0]
 }
 
 // lineBreak ends the line; without a line to end it is an empty line.
@@ -1223,15 +1225,10 @@ func (c *converter) nextOffset() int {
 	c.runes += utf8.RuneCountInString(c.cur.String()[c.counted:])
 	c.counted = c.cur.Len()
 	offset := c.runes
-	switch {
-	case c.cellSep:
-		offset++
-	case c.spaces > 0:
-		offset += c.spaces
-	default:
-		offset += c.nbsp
+	if c.cellSep {
+		return offset + 1
 	}
-	return offset
+	return offset + len(c.gap)
 }
 
 // trimEmpty removes empty lines from the end of the result. Their pictures
