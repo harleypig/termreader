@@ -150,10 +150,9 @@ func TestSheetKindsForm(t *testing.T) {
 		{"epub-sheet-utf16", []string{
 			`"Coloured by a stylesheet in UTF-16.": colour #0000bb`,
 		}, "[]"},
-		// @charset is passed over and the byte that is not UTF-8 dropped:
-		// the face is "Caf", where a reader honouring @charset has "Café"
+		// the byte that is not UTF-8 is read in the charset @charset names
 		{"epub-sheet-charset", []string{
-			`"In a face named in Latin-1.": colour #b0b0b0, face Caf`,
+			`"In a face named in Latin-1.": colour #b0b0b0, face Café`,
 		}, "[]"},
 	} {
 		t.Run(tt.kind, func(t *testing.T) {

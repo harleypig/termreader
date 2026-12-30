@@ -6,6 +6,7 @@ The newest version first; the lines of a version in the order the changes were m
 
 - [*] A title that fits in one row, and an epigraph or its author narrower than the page, leave out the non-breaking spaces at the end of the line, as every other row does; before, they took columns there, so a title stood to the left of the middle and an epigraph away from the right edge
 - [*] Reader: a row with an emoji variation selector (U+FE0F) that has no character before it, at the beginning of a line or after a space, is no longer a column wider than the text's width
+- [*] Reader: an EPUB stylesheet in another charset than UTF-8 is read in the one its `@charset` names, such as `iso-8859-1` or `windows-1252`, for its looks and its boxes; before, its letters that are not ASCII were dropped, so a face "Café" was "Caf". A byte order mark goes before `@charset`, and a name the reader does not know is passed over as before
 
 ## 0.14.1 (2026-12-15)
 
