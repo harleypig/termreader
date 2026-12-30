@@ -69,10 +69,13 @@ jobs:
       # runs that order again.
       # -json keeps the whole output in test.json for the list of skipped
       # tests; the log shows what go test shows without -json.
+      # -timeout=10m, for each package: go test's own limit, written here so
+      # that it is a decision (#302). internal/epub came to 578 s of it
+      # before three slow tests were made cheaper.
       - name: Test
         run: |
           status=0
-          go test -race -shuffle=on -coverprofile=coverage.out -json ./... > test.json || status=$?
+          go test -race -shuffle=on -timeout=10m -coverprofile=coverage.out -json ./... > test.json || status=$?
           scripts/ci/test-output.sh test.json
           exit "$status"
 
