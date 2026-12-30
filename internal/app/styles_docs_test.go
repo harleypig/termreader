@@ -41,3 +41,40 @@ func TestDocsNameTheOffPageBounds(t *testing.T) {
 		}
 	}
 }
+
+// The README says what the reader takes of a book's stylesheets once, in
+// the entry of readerBookStyles, and points there from the two other places
+// that speak of it (#292): a list in each went stale on its own.
+//
+// Goes red if the entry stops saying what is not shown, or if one of the
+// other two lists what is taken again or no longer points at the entry.
+func TestReadmeSaysOnceWhatIsTakenOfStylesheets(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lineOf := func(begins string) string {
+		for line := range strings.Lines(string(data)) {
+			if strings.HasPrefix(line, begins) {
+				return line
+			}
+		}
+		t.Fatalf("no line begins %q", begins)
+		return ""
+	}
+
+	if entry := lineOf("* **readerBookStyles** - "); !strings.Contains(entry, "overline, sizes and the colours themselves are not shown") {
+		t.Error("the entry of readerBookStyles does not say what is not shown")
+	}
+	for _, begins := range []string{"* Of an EPUB book only the text is shown", "* `-styles` prints, on standard output"} {
+		line := lineOf(begins)
+		if !strings.Contains(line, "**readerBookStyles** below") {
+			t.Errorf("%q does not point at readerBookStyles", begins)
+		}
+		for _, listed := range []string{"overline", "boxes", "scene break", "where paragraphs stand"} {
+			if strings.Contains(strings.ToLower(line), listed) {
+				t.Errorf("%q lists what is taken: %q", begins, listed)
+			}
+		}
+	}
+}
