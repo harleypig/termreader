@@ -37,7 +37,7 @@ These are the owner's decisions.
   * An EPUB's package document (the OPF file) records the book's metadata as Dublin Core elements. EPUB 3.3 requires at least one `dc:identifier`, `dc:title` and `dc:language`, and allows the other Dublin Core elements. A book's series is a `meta` element with the property `belongs-to-collection`, refined by `collection-type` (for instance `series`) and `group-position` (the book's number in it). The reader already parses the title, creator, language and subject of a package document, and its series (`internal/epub`).
   * OPDS catalogues are Atom feeds over HTTP, and the OPDS 1.2 specification encourages catalogues to carry Dublin Core terms "whenever appropriate", so a server would emit the same terms in its feeds.
   * The other standards looked at are made for other users: MARC and its newer linked-data model BIBFRAME for libraries, ONIX for Books for publishers and sellers, and schema.org's `Book` type (with properties such as `isbn`, `bookFormat`, `bookEdition` and `numberOfPages`). That they hold far more detail than Dublin Core is a judgement from their stated purpose; their fields were not counted.
-* **The library is stored in SQLite, and a book stays a file of its own.** Decided on 2026-12-14. The store is SQLite, through a driver written in pure Go. That driver describes itself as a "CGo-free port" of SQLite, so building termreader still needs no C compiler. It is said to add roughly 10 MB to the program; **that size was not measured here.** The owner's condition: "I want the actual book (epub or fb2) to remain as a separate file". The database holds the records; the EPUB or FB2 file is never put inside it. What the records can hold, and what is kept beside a book file, are still to be studied (see *Open questions*, 4).
+* **The library is stored in SQLite, and a book stays a file of its own.** Decided on 2026-12-14. The store is SQLite, through a driver written in pure Go. That driver describes itself as a "CGo-free port" of SQLite, so building termreader still needs no C compiler. It is said to add roughly 10 MB to the program; **that size was not measured here.** The owner's condition: "I want the actual book (epub or fb2) to remain as a separate file". The database holds the records; the EPUB or FB2 file is never put inside it. What the records hold, and what is kept beside a book file, are proposed (see *What the store holds, and what stays in the book file* under *Proposed*).
 * **How decisions are made.** We lay out what we think; the owner comments or picks another route. A proposal below becomes a decision only when he says so.
 
 # Proposed
@@ -63,6 +63,47 @@ The proposal is to grow these into records of **books** rather than of files:
 * early on, a **read-only import from an existing calibre library**, so that the two can be used side by side while termreader takes over.
 
 What the fields of a record are called, and where the records are stored, are decided (see *A book's record uses Dublin Core* and *The library is stored in SQLite* under *Decided*).
+
+## What the store holds, and what stays in the book file
+
+The owner asked, on 2026-12-14: "we need to look into how much metadata can actually be stored in the different formats", and "why does calibre store the books with the cover and metadata.opf files separate from the epub file?" Both were studied on 2026-12-29 (#293 - the study; see *Sources*). The findings come first, the proposal after them.
+
+**How much a book file can hold.** Nearly everything that describes the book, in both formats. The reader takes only a small part of it today (`internal/epub`, `internal/fb2text`).
+
+| What a record wants | EPUB: the package document | FB2: the `description` element | What the reader takes today |
+|---|---|---|---|
+| Title | `dc:title`, one or more | `book-title`, one | one title |
+| Authors | `dc:creator`, any number, each with a role and a name to sort by | `author`, one or more, the name in parts (first, middle, last, nickname) | one author, first and last name |
+| Translators and others | `dc:contributor`, any number, with a role | `translator`, any number | nothing |
+| Series and number | `belongs-to-collection` with `group-position`, any number; the number can have parts, as in `2.2.1` | `sequence`, any number, one inside another; the number is a whole number | one series and its number |
+| Subjects, tags | `dc:subject`, any number, any text | `genre`, one or more, from a fixed list; `keywords`, one field of free text | the first subject or genre |
+| Language | `dc:language`, one or more | `lang`, one; `src-lang` for the original of a translation | one language, not the original's |
+| Identifiers | `dc:identifier`, one or more, which can say it is an ISBN | `isbn`, of the published book the file was made from; `id`, of the FB2 document itself | nothing |
+| Description | `dc:description` | `annotation` | nothing |
+| Publisher and dates | `dc:publisher`; one `dc:date`, the publication; the date the file was last modified | `publisher`, `city` and `year` of the published book; `date`, when the book was written | nothing |
+| Cover | a picture in the file, marked `cover-image`; the mark is optional | `coverpage`, naming one or more pictures in the file | nothing, as a cover |
+
+* The EPUB column is EPUB 3.3. The EPUB 2 package document (OPF 2.0.1) has the same Dublin Core elements but names no field for a series; the reader takes one from a `meta` element named `calibre:series`, which is no part of the standard.
+* **Both formats have an open end.** An EPUB can use terms of other vocabularies and can link to a whole record in another format, inside the file or outside it. An FB2 file can hold any number of `custom-info` elements, for "any other information about the book/document that didnt fit in the above groups".
+* The table is what the standards allow. **How much of it real books fill in was not measured.**
+
+**What neither format has a field for.** Reading state (the place, completed, the dates), tags that are the reader's own and not the book's, and which files are one book. The open ends could be made to carry the first two, and calibre's viewer does so: it saves bookmarks, highlights and the last read position "in the EPUB file itself". But other programs need not understand what is put there. And a file can say who it is, by an identifier, but not reliably which other files are the same book, since those come and go without it.
+
+**Why calibre keeps files beside the book.** Its manual gives a reason for the record, and none was found for the cover.
+
+* **The record is a backup of the database.** calibre keeps its metadata in one SQLite file, `metadata.db`. In the manual's words: "If this file gets corrupted (a very rare event), you can lose the metadata. Fortunately, calibre automatically backs up the metadata for every individual book in the book's folder as an OPF file." The database can be rebuilt from those files. They are written again "every time metadata is changed".
+* **The book file is mostly left alone.** "Normally, metadata is updated only when exporting files from calibre"; a separate command updates the files in place. The manual warns that "different file formats support different amounts of metadata", and some formats it cannot write to at all. It does not give this as the reason for the record beside the book; **that it is one is our reading.**
+* **The cover.** The manual names covers together with the book files and `metadata.opf`, and its check of a library reports missing ones. Where the cover file lies and what it is called was not found in the pages read, **nor a reason for keeping it apart from the book.** Our guess is that one picture then serves every format of the book, a cover the user chose is kept without changing the book, and a list of covers can be drawn without opening each book.
+
+**What follows for termreader.** calibre's reason holds for us as well: one database is one thing to lose, where today each record is a file of its own. Its answer fits us less well. calibre copies each book into a folder it manages; our files stay where they are (see *The library* above), so a record beside each book would put our files all over the user's directories. In a calibre library, used side by side with termreader, they could be lost: its manual says not to add files to its folder by hand, "as they may be automatically deleted".
+
+The proposal:
+
+* **The book file keeps what the book says of itself**, and termreader only reads it. It is never changed in passing: not to save a place, a tag or a correction. Writing metadata into a book is something the user asks for, on a file he names. A changed file would also look to the reader like a book made again, since a saved place keeps the size and time of its file.
+* **The store holds everything the library needs to work without opening the books**: a copy of what the book says, for lists and searches, and what no book file has a field for: reading state, the user's own tags, the dates a book was added and completed, and which files are that book.
+* **A correction stays in the store and wins.** Where the user, or metadata fetched from the network, changes a title or a series, the store keeps that apart from what the book says, so reading the book again does not undo it.
+* **The cover stays in the book file.** The store keeps a picture only where the book has none, or the user chose another.
+* **Nothing is kept beside the book.** What calibre's files beside the book are for, getting the library back, is done by a copy of all the records in a plain, documented form, kept with the store and written by termreader itself. Unlike calibre's, that copy does not travel with a book moved to another machine; exporting a book together with its record can cover that when it is wanted.
 
 ## Built-in parsers register like plugins
 
@@ -143,10 +184,7 @@ Partly answered on 2026-12-03 (see *The terminal app is one front end* under *De
 
 ## 4. Storage
 
-Decided: SQLite, with each book kept as a file of its own (see *The library is stored in SQLite* under *Decided*). Open: two studies the owner asked for, in his words "we need to look into how much metadata can actually be stored in the different formats" and "why does calibre store the books with the cover and metadata.opf files separate from the epub file?"
-
-* **How much metadata each format can hold.** What an EPUB's package document and an FB2 file's description can each record, set against what a book's record holds. Not yet studied.
-* **Why a library keeps a record and a cover beside the book file.** The owner describes calibre keeping a cover and a `metadata.opf` file beside each EPUB; neither that nor why it does so has been checked yet. An answer comes from its own documentation (see *Clean room* under *Decided*) and names its source.
+Decided: SQLite, with each book kept as a file of its own (see *The library is stored in SQLite* under *Decided*). The two studies the owner asked for, on how much metadata each format holds and why a library keeps files beside a book, are done, and what they lead to is proposed (see *What the store holds, and what stays in the book file* under *Proposed*). Open, once he has taken or changed that: what form the copy of the records takes and when it is written, and whether a cover the store keeps is in the database or a file next to it.
 
 ## 5. One program or several, and the name
 
@@ -168,7 +206,7 @@ A proposal moves to *Decided* when the owner says so, with the date it was decid
 
 # Sources
 
-Each was read on 2026-12-03.
+Each was read on 2026-12-03, except where a later date is given.
 
 * EPUB 3.3, W3C Recommendation 13 January 2026: <https://www.w3.org/TR/epub-33/>, the `metadata` element (required `dc:identifier`, `dc:title`, `dc:language`; the optional Dublin Core elements) and the `belongs-to-collection`, `collection-type` and `group-position` properties.
 * DCMI Metadata Terms: <https://www.dublincore.org/specifications/dublin-core/dcmi-terms/>, the fifteen terms of the Dublin Core Metadata Element Set.
@@ -182,3 +220,15 @@ Each was read on 2026-12-03.
 * Android 10 behaviour changes, *Removed execute permission for app home directory*: <https://developer.android.com/about/versions/10/behavior-changes-10>.
 * A WebAssembly runtime written in Go: <https://github.com/tetratelabs/wazero/blob/f534ce28f525a3b596b34fd7888cf3c8602f226f/README.md> (the interpreter and the systems tested) and `config.go` at the same commit (`WithFSConfig`: "By default, no file access is allowed").
 * A SQLite driver written in Go, v1.64.0: <https://pkg.go.dev/modernc.org/sqlite>.
+
+For *What the store holds, and what stays in the book file*, each read on 2026-12-29:
+
+* EPUB 3.3, as above: *Metadata section* (the Dublin Core elements, `meta`, the last modified date, `link`), the `cover-image` property, and in *Meta properties vocabulary* `role`, `file-as`, `identifier-type`, `belongs-to-collection` and `group-position`.
+* Open Packaging Format 2.0.1, the package document of EPUB 2: <https://idpf.org/epub/20/spec/OPF_2.0.1_draft.htm>, its metadata section. A search of its text for "series" found nothing.
+* The FictionBook 2 schema, from the repository of its author, Dmitry Gribov: <https://github.com/gribuser/fb2/blob/14b5fcc672c9b7bca436c7d5c1b7c87b5e75bde7/FictionBook.xsd> (`description`, `title-infoType`, `authorType`, `sequenceType`) and `FictionBookGenres.xsd` at the same commit (the list of genres). FB2 has no standard from a standards body; this schema is the source.
+* The calibre user manual, version 9.21.0:
+  * *The Graphical User Interface*, <https://manual.calibre-ebook.com/gui.html>: the note under *Library maintenance* (the backup as an OPF file).
+  * *calibredb*, <https://manual.calibre-ebook.com/generated/en/calibredb.html>: `backup_metadata`, `restore_database`, `embed_metadata`, `check_library` and `data_files`.
+  * *Frequently Asked Questions*, <https://manual.calibre-ebook.com/faq.html>: *Where are the book files stored?* (`metadata.db`; not adding files by hand).
+  * *The E-book viewer*, <https://manual.calibre-ebook.com/viewer.html>: what is saved in an EPUB file.
+  * *Editing e-book metadata*, <https://manual.calibre-ebook.com/metadata.html>: read for a reason for the separate cover; none found.
