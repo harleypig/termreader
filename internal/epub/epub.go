@@ -481,9 +481,7 @@ func (a *archive) formSheets(form *formBook) func(dir, href string) []*cssSheet 
 				break
 			}
 			sheet := parseFormSheet(text, f.Name)
-			if sheet.passed > 0 {
-				form.table.PassOver(f.Name, passedSelectors(sheet.passed))
-			}
+			sheet.tellPassed(form.table)
 			for _, imp := range sheet.imports {
 				if depth >= maxImportDepth {
 					form.table.PassOver(imp.href, "imported more than "+strconv.Itoa(maxImportDepth)+" deep")

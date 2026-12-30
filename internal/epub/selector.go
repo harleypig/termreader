@@ -216,6 +216,111 @@ func splitSelectors(list string) []string {
 	return append(out, list[start:])
 }
 
+// isSelector tells whether CSS could read text as a selector, of whatever
+// kind: compounds of names, attributes and pseudo-classes joined as
+// parseSelector joins them, the names free to hold escapes, and what stands
+// in brackets not looked into. It tells a selector the form does not read
+// from text that is none.
+func isSelector(text string) bool {
+	p := selScan{s: strings.TrimSpace(text)}
+	for {
+		if !p.anyCompound() {
+			return false
+		}
+		space := p.spaces()
+		if p.i == len(p.s) {
+			return true
+		}
+		if strings.IndexByte(">+~", p.s[p.i]) >= 0 {
+			p.i++
+			p.spaces()
+		} else if !space {
+			return false
+		}
+	}
+}
+
+// anyCompound steps over a compound for isSelector, and tells whether there
+// was one.
+func (p *selScan) anyCompound() bool {
+	start := p.i
+	next := func(c byte) bool {
+		if p.i < len(p.s) && p.s[p.i] == c {
+			p.i++
+			return true
+		}
+		return false
+	}
+
+	element := next('*') || p.ident()
+	if next('|') && !next('*') && !p.ident() {
+		return false
+	}
+	for p.i < len(p.s) {
+		ok := false
+		switch {
+		case next('.'), next('#'):
+			ok = p.ident()
+		case next('['):
+			p.spaces()
+			ok = p.i < len(p.s) && p.s[p.i] != ']' && p.inside(']')
+		case next(':'):
+			next(':')
+			ok = p.ident() && (!next('(') || p.inside(')'))
+		default:
+			return element || p.i > start
+		}
+		if !ok {
+			return false
+		}
+	}
+	return p.i > start
+}
+
+// ident steps over a name that may hold escapes and does not begin with a
+// digit, and tells whether there was one.
+func (p *selScan) ident() bool {
+	start := p.i
+	if p.i < len(p.s) && p.s[p.i] >= '0' && p.s[p.i] <= '9' {
+		return false
+	}
+	for {
+		p.name()
+		if p.i+1 >= len(p.s) || p.s[p.i] != '\\' {
+			return p.i > start
+		}
+		p.i += 2
+	}
+}
+
+// inside steps past the bracket end that closes one just stepped over, and
+// tells whether there is one; those in quotes or in brackets of the same
+// kind aside.
+func (p *selScan) inside(end byte) bool {
+	depth := 0
+	var quote byte
+	for ; p.i < len(p.s); p.i++ {
+		switch c := p.s[p.i]; {
+		case c == '\\':
+			p.i++
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+		case c == '(' && end == ')':
+			depth++
+		case c == end && depth > 0:
+			depth--
+		case c == end:
+			p.i++
+			return true
+		}
+	}
+	return false
+}
+
 // pseudoElement tells which pseudo-element a selector ends in: genBefore
 // or genAfter for ::before and ::after, genOther for another ("::name",
 // or the two other CSS 2 wrote with one colon), genNone for none; rest is

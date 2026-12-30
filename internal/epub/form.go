@@ -246,9 +246,7 @@ func (c *converter) formStyleElement() {
 		text = strings.ReplaceAll(text, mark, " ")
 	}
 	sheet := parseFormSheet(text, "<style> of "+fb.doc)
-	if sheet.passed > 0 {
-		fb.table.PassOver(sheet.name, passedSelectors(sheet.passed))
-	}
+	sheet.tellPassed(fb.table)
 	c.formMemo = nil
 	for _, imp := range sheet.imports {
 		c.formSheets = append(c.formSheets, fb.sheets(fb.dir, imp.href)...)
@@ -361,13 +359,33 @@ func (c *converter) loseShape(why string) {
 		"; :last-child, :has() and the like match nothing here")
 }
 
+// tellPassed notes in the table the selectors of the stylesheet that were
+// passed over: those of kinds not read, and what is no selector.
+func (sheet *cssSheet) tellPassed(table *fb2text.Styles) {
+	if sheet.passed > 0 {
+		table.PassOver(sheet.name, passedSelectors(sheet.passed))
+	}
+	if sheet.unparsed > 0 {
+		table.PassOver(sheet.name, unparsedSelectors(sheet.unparsed))
+	}
+}
+
+// unparsedSelectors says why n of the parts of selector lists were passed
+// over that are no selector.
+func unparsedSelectors(n int) string {
+	if n == 1 {
+		return "1 selector that cannot be read as CSS"
+	}
+	return strconv.Itoa(n) + " selectors that cannot be read as CSS"
+}
+
 // passedSelectors says why n selectors were passed over.
 func passedSelectors(n int) string {
 	what := " selectors of kinds"
 	if n == 1 {
 		what = " selector of a kind"
 	}
-	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)"
+	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, or a pseudo-element)"
 }
 
 // formOpen gives the element just pushed its look.

@@ -117,11 +117,11 @@ func TestSheetKindsForm(t *testing.T) {
 			`"named short long rgb rgba":  | "named": colour #800000 | "short": colour #aa00bb | "long": colour #a0b0c0 | "rgb": colour #0a141e | "rgba": colour #0a141e`,
 			`"pt rem pc vh pct px":  | "pt": size 12pt | "rem": size 1.2rem | "pc": size 1pc | "vh": size 3vh | "pct": size 80% | "px": size 14px`,
 		}, "[]"},
-		// vendor forms are carried as written, not taken as the plain
-		// property (crengine takes them as hyphens)
+		// a property whose plain form is not read (hyphens) is carried as
+		// written; white-space is read, so its value is taken as the plain
 		{"epub-sheet-vendor", []string{
 			`"Hyphens in three spellings.": -epub-hyphens: auto; -epub-writing-mode: horizontal-tb; -webkit-hyphens: auto; adobe-hyphenate: none`,
-			`"A value in a vendor form.": white space -moz-pre-wrap`,
+			`"A value in a vendor form.": lines kept`,
 		}, "[]"},
 		// @font-face, @page and @media aural are stepped over in silence
 		{"epub-sheet-at-rules", []string{
@@ -135,15 +135,14 @@ func TestSheetKindsForm(t *testing.T) {
 		{"epub-sheet-too-large", []string{
 			`"Not coloured: its stylesheet is too large.": `,
 		}, "[{OEBPS/sheet.css larger than 1 MiB}]"},
-		// differs from CSS twice: the bad selector list is counted as
-		// selectors of kinds not read yet rather than dropped as a parse
-		// error, and the block left open is read, which CSS also does
+		// the parts of the bad selector list are counted as what they are;
+		// the block left open is read, as in CSS
 		{"epub-sheet-unparseable", []string{
 			`"After an unknown at-rule.": colour #111111`,
 			`"A selector that is no selector.": `,
 			`"After an unknown block.": colour #222222`,
 			`"In a block left open.": colour #444444`,
-		}, `[{OEBPS/sheet.css 2 selectors of kinds not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)}]`},
+		}, `[{OEBPS/sheet.css 2 selectors that cannot be read as CSS}]`},
 		{"epub-sheet-bom", []string{
 			`"Coloured past a byte order mark.": colour #00bb00`,
 		}, "[]"},
