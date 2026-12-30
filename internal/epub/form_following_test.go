@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -145,6 +146,24 @@ func lostShape(doc []byte) (bool, []fb2text.PassedOver) {
 	return strings.Contains(fmt.Sprint(table.PassedOver), "not known"), table.PassedOver
 }
 
+// withoutMiddle returns a document larger than any that is read
+// (maxDocumentSize) without the middle of its text, and every other as it
+// is. The converter is never given a document of that size, and going
+// through 32 MiB of one letter, in one paragraph, took 60 to 173 s in CI
+// (#302). What is left out holds no tag: the test fails if it does.
+func withoutMiddle(t *testing.T, name string, doc []byte) []byte {
+	t.Helper()
+	const kept = 64 << 10
+	if int64(len(doc)) <= maxDocumentSize {
+		return doc
+	}
+	head, middle, tail := doc[:kept], doc[kept:len(doc)-kept], doc[len(doc)-kept:]
+	if bytes.ContainsAny(middle, "<>&") {
+		t.Fatalf("%s: more than text in the middle of the document", name)
+	}
+	return slices.Concat(head, tail)
+}
+
 // The count of a document's elements ahead (scanShape) and the converter
 // open and close the same elements, in every document of every EPUB test
 // book and in documents made to differ: tags not closed, a <p> a block
@@ -165,7 +184,7 @@ func TestShapeAgrees(t *testing.T) {
 			continue
 		}
 		for name, doc := range documents(t, testsupport.BuildKind(t, k.Name).Data) {
-			docs[k.Name+"/"+name] = doc
+			docs[k.Name+"/"+name] = withoutMiddle(t, k.Name+"/"+name, doc)
 		}
 	}
 	for name, doc := range docs {

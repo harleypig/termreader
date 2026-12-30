@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/harleypig/termreader/internal/fb2text"
 	"github.com/harleypig/termreader/internal/testsupport"
 )
 
@@ -21,11 +22,16 @@ import (
 // first paragraphs lose theirs. A book with an ordinary stylesheet, even a
 // large one, never comes near the bound: every paragraph of it is a box,
 // which goes red if the bound is made too small for real books.
+//
+// The work is not done up to the bound but begun three paragraphs short of
+// it: doing the whole of it for both stylesheets took 75 to 146 s in CI,
+// under the race detector and with coverage (#302). That the documents of
+// a book share one count from its first paragraph on is pinned by
+// TestBoxWorkSpentIsPassedOver, which does the whole work once.
 func TestBoxStylesheetWorkBounded(t *testing.T) {
 	const paragraphs = 20000
-	body := strings.Repeat(`<p class="a">x</p>`, paragraphs)
-	countBoxes := func(data []byte) int {
-		_, lines := mustParse(t, data)
+	const rule = `.a{border:1px solid}`
+	boxesOf := func(lines []fb2text.Line) int {
 		n := 0
 		for _, l := range lines {
 			if l.Box != 0 {
@@ -35,12 +41,38 @@ func TestBoxStylesheetWorkBounded(t *testing.T) {
 		return n
 	}
 	hostile := map[string]string{
-		"rules":    strings.Repeat(`.a{border:1px solid}`, maxStyleSize/20),
+		"rules":    strings.Repeat(rule, maxStyleSize/len(rule)),
 		"selector": "." + strings.Repeat("a.", maxStyleSize/2-20) + "a{border:1px solid}",
 	}
 	for name, css := range hostile {
-		if n := countBoxes(styledBook(t, css, body)); n == 0 || n >= paragraphs {
-			t.Errorf("%s: %d of %d paragraphs are boxes; want some, and the bound to stop the rest", name, n, paragraphs)
+		// from the first paragraph of a book, the whole way through parse
+		if _, lines := mustParse(t, styledBook(t, css, `<p class="a">x</p>`)); boxesOf(lines) != 1 {
+			t.Errorf("%s: the first paragraph of a book is no box", name)
+		}
+
+		sheet := parseStyleSheet(css)
+		w := 0
+		f := &boxFinder{styles: func(string) *styleSheet { return sheet }, work: &w}
+		boxes := func(paragraphs int) int {
+			body := strings.Repeat(`<p class="a">x</p>`, paragraphs)
+			doc := `<html><head><link rel="stylesheet" href="style.css"/></head><body>` + body + `</body></html>`
+			return boxesOf(convertDocument([]byte(doc), false, f).lines)
+		}
+		if n := boxes(1); n != 1 {
+			t.Fatalf("%s: one paragraph gives %d boxes", name, n)
+		}
+		each := w
+		if each*paragraphs <= maxStyleWork {
+			t.Errorf("%s: %d paragraphs of %d units each stay within the bound %d", name, paragraphs, each, maxStyleWork)
+		}
+
+		w = maxStyleWork - 3*each
+		if n := boxes(10); n != 3 {
+			t.Errorf("%s: %d of 10 paragraphs are boxes with work left for 3", name, n)
+		}
+		// and the bound, once reached, holds in the documents after it
+		if n := boxes(10); n != 0 {
+			t.Errorf("%s: %d paragraphs of the next document are boxes past the bound", name, n)
 		}
 	}
 
@@ -53,7 +85,8 @@ func TestBoxStylesheetWorkBounded(t *testing.T) {
 		fmt.Fprintf(&css, ".calibre%d { margin: 0 0 0 %dpx; border-top: 0 }\n", i, i)
 	}
 	css.WriteString(".a { border: 1px solid }\n")
-	if n := countBoxes(styledBook(t, css.String(), strings.Repeat(`<p class="calibre7 a">x</p>`, paragraphs))); n != paragraphs {
+	_, lines := mustParse(t, styledBook(t, css.String(), strings.Repeat(`<p class="calibre7 a">x</p>`, paragraphs)))
+	if n := boxesOf(lines); n != paragraphs {
 		t.Errorf("an ordinary stylesheet: %d of %d paragraphs are boxes", n, paragraphs)
 	}
 }

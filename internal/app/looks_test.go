@@ -56,6 +56,11 @@ func shownBook(t *testing.T, conf cf.Config, book *Book, width int) ([]fbutils.R
 // The layout part is left out of on here: where a paragraph stands is
 // pinned apart (TestLayoutPins). So are the voices, which on draws plain
 // (voice1:plain and the rest): they are pinned apart (TestVoicesPins).
+//
+// fb2-too-large is read at 1 MiB, the same book with less filler after its
+// text, and so whole: reading its 256 MiB twice took most of the 69 to
+// 177 s of this test in CI (#302). A book of which only a part is read is
+// here all the same, as fb2-cut and the other partial kinds.
 func TestLooksPins(t *testing.T) {
 	var on, off cf.Config
 	if err := off.SetOption("readerBookStyles = off"); err != nil {
@@ -71,7 +76,12 @@ func TestLooksPins(t *testing.T) {
 		if kind.Outcome == testsupport.Refused {
 			continue
 		}
-		built := testsupport.BuildKind(t, kind.Name)
+		var built testsupport.Built
+		if kind.Name == "fb2-too-large" {
+			built = testsupport.FB2OfSize(t, 1<<20)
+		} else {
+			built = testsupport.BuildKind(t, kind.Name)
+		}
 		path := testsupport.TempFile(t, built.Name, built.Data)
 		plain, err := ReadBook(path)
 		if err != nil {
