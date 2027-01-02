@@ -3,8 +3,12 @@ name: Fuzz
 # Runs each fuzz test for a few minutes (#54). Fuzzing takes too long for
 # the pull request checks, so it runs once a week, and can be started by
 # hand. Their seeds run with every go test all the same. If a run finds an
-# input that fails, the job fails, shows the input in its summary and keeps
-# it as an artifact named after the test.
+# input that fails, the job goes on looking for others until its time is up
+# (scripts/ci/fuzz.sh), then fails, shows the inputs in its summary and keeps
+# them as an artifact named after the test.
+#
+# There is one job for each fuzz test in the tree, so a new one is run
+# without being named here. A test that fails does not stop the other jobs.
 #
 # To run one of them locally, name it and its package:
 #
@@ -24,54 +28,58 @@ on:
 permissions:
   contents: read
 
+# A download of the Go cache that hangs is given up after two minutes (ten by
+# default), and the job goes on without the cache. It takes a few seconds.
+env:
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+
 jobs:
+  list:
+    name: List the fuzz tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.list.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: List the fuzz tests
+        id: list
+        run: |
+          tests=$(scripts/ci/fuzz-list.sh)
+          echo "$tests"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+
   fuzz:
     name: ${{ matrix.test }}
+    needs: list
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { package: ./internal/fb2text, test: FuzzParseBook }
-          - { package: ./internal/fb2text, test: FuzzFormatBook }
-          - { package: ./internal/fb2text, test: FuzzPlaceAcrossWidths }
-          - { package: ./internal/fb2text, test: FuzzJustify }
-          - { package: ./internal/app, test: FuzzScalePosition }
-          - { package: ./internal/app, test: FuzzBookPath }
-          - { package: ./internal/epub, test: FuzzParse }
-          - { package: ./internal/epub, test: FuzzConvertHTML }
-          - { package: ./internal/config, test: FuzzParseColour }
+        include: ${{ fromJSON(needs.list.outputs.tests) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # the latest Go release: go.mod only names the oldest supported one,
+          # whose standard library has known vulnerabilities fixed since
+          go-version: stable
 
       - name: Fuzz
         env:
           PACKAGE: ${{ matrix.package }}
           TEST: ${{ matrix.test }}
-        run: go test -run '^$' -fuzz "^${TEST}\$" -fuzztime 5m -fuzzminimizetime 0 "$PACKAGE"
+        run: scripts/ci/fuzz.sh "$PACKAGE" "$TEST" 300
 
-      - name: Show the failing input
-        if: failure()
-        env:
-          PACKAGE: ${{ matrix.package }}
-          TEST: ${{ matrix.test }}
-        run: |
-          for input in "$PACKAGE/testdata/fuzz/$TEST"/*; do
-            [ -f "$input" ] || continue
-            {
-              echo "### $input"
-              echo '```'
-              cat "$input"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          done
-
-      - name: Keep the failing input
+      # kept for the default 90 days: it can be the only copy of the input
+      - name: Keep the failing inputs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
