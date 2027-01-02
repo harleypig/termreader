@@ -4,7 +4,8 @@ name: Terminal tests
 # internal/termtest. A terminal is not the same thing everywhere, so there
 # are two jobs: in tmux on Linux, and in a pseudo-console on Windows. Not
 # required checks: a problem with the terminal of the runner should not block
-# a pull request.
+# a pull request. On master after a merge they run unless the pull request's
+# run already tested the same content.
 
 on:
   push:
@@ -20,8 +21,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # As in ci.yml, where the comments say why each line is as it is: after a
+  # merge, the tests are left out when the pull request's run of this workflow
+  # passed on the same content, and run in every other case.
+  #
+  # On Windows, pull requests then restore the Go cache that the weekly run
+  # of cross-platform.yml saves on master.
+  already-tested:
+    name: Already tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.answer.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Look for a pull request that tested this content
+        id: answer
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/already-tested.sh "$GITHUB_SHA" terminal.yml
+
   terminal:
     name: Terminal tests
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,6 +95,8 @@ jobs:
 
   windows-console:
     name: Terminal tests (Windows console)
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

@@ -24,8 +24,12 @@ jobs:
   # commit as failed whose tests passed.
   #
   # Leaving the others out takes no Go cache away from pull requests, which
-  # restore the one saved on master: vulncheck.yml and terminal.yml run on
-  # the same push and save it under the same key.
+  # restore the one saved on master: vulncheck.yml runs on the same push and
+  # saves it under the same key.
+  #
+  # The step has a time limit of its own, below the job's: a step that runs
+  # out of time has failed, which continue-on-error covers, while a job that
+  # does is cancelled.
   already-tested:
     name: Already tested
     if: github.event_name == 'push'
@@ -43,15 +47,18 @@ jobs:
 
       - name: Look for a pull request that tested this content
         id: answer
+        timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/ci/already-tested.sh "$GITHUB_SHA"
+        run: scripts/ci/already-tested.sh "$GITHUB_SHA" ci.yml
 
   test:
     name: Test
     needs: already-tested
     # !cancelled(): without it, this job is skipped when already-tested was
-    # skipped or failed
+    # skipped, as it is on every pull request, or failed. A required check
+    # that is skipped counts as passed: pull requests could then be merged
+    # with no test run. The same holds for the two jobs below.
     if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:

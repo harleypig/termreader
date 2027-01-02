@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Says whether a pull request's passing run of ci.yml already tested the
+# Says whether a pull request's passing run of a workflow already tested the
 # content of a commit on master (#309).
 #
-#   scripts/ci/already-tested.sh COMMIT
+#   scripts/ci/already-tested.sh COMMIT WORKFLOW
 #
-# COMMIT is a full commit id. The answer is "tested=true" or "tested=false",
+# COMMIT is a full commit id, WORKFLOW the file name of a workflow that runs
+# on pull requests, such as ci.yml: only its own runs count. The answer is "tested=true" or "tested=false",
 # with the reason; both go to standard output and, in a workflow, the answer
 # to the step's outputs and the reason to the job summary. It reads only the
 # GitHub API (gh, with a token that can read), so it runs the same on a
@@ -21,7 +22,7 @@
 #   - the master it was merged into is part of that head. Every earlier
 #     master is then too, and merging one of them changes nothing: the run
 #     tested the tree of the head;
-#   - the newest run of ci.yml for that head passed.
+#   - the newest run of WORKFLOW for that head passed.
 #
 # Anything else, a failed request included, is "tested=false": a second run
 # costs minutes, a run left out wrongly hides a fault. The exit status is 0
@@ -31,12 +32,13 @@
 
 set -euo pipefail
 
-if (($# != 1)); then
-  echo "usage: $0 COMMIT" >&2
+if (($# != 2)); then
+  echo "usage: $0 COMMIT WORKFLOW" >&2
   exit 2
 fi
 
 commit=$1
+workflow=$2
 repo=repos/${GITHUB_REPOSITORY:-harleypig/termreader}
 
 # answer true|false REASON: writes the answer and ends the script.
@@ -64,6 +66,8 @@ ask() {
 
 [[ $commit =~ ^[0-9a-f]{40}$ ]] ||
   answer false "Testing: '$commit' is not a full commit id."
+[[ $workflow =~ ^[a-z0-9-]+\.yml$ ]] ||
+  answer false "Testing: '$workflow' is not the file name of a workflow."
 
 tree=$(ask "commits/$commit" .commit.tree.sha) ||
   answer false "Testing: the tree of $commit could not be read."
@@ -92,11 +96,11 @@ behind=$(ask "compare/$parent...$head" .behind_by) ||
 [[ $behind == 0 ]] ||
   answer false "Testing: #$number was behind master by $behind commit(s) when it was merged."
 
-run=$(ask "actions/workflows/ci.yml/runs?event=pull_request&head_sha=$head" \
+run=$(ask "actions/workflows/$workflow/runs?event=pull_request&head_sha=$head" \
   '.workflow_runs | max_by(.created_at) | select(.) | "\(.conclusion) \(.html_url)"') ||
-  answer false "Testing: no run of ci.yml was found for #$number's head $head."
+  answer false "Testing: no run of $workflow was found for #$number's head $head."
 read -r conclusion url <<<"$run"
 [[ $conclusion == success ]] ||
-  answer false "Testing: the newest run for #$number's head did not pass ($conclusion): $url"
+  answer false "Testing: the newest run of $workflow for #$number's head did not pass ($conclusion): $url"
 
-answer true "Already tested: $commit has the content that the run of #$number passed with: $url"
+answer true "Already tested: $commit has the content that the run of $workflow for #$number passed with: $url"
