@@ -183,6 +183,9 @@ func runTo(args []string, stdout, stderr io.Writer, startUI func(*cf.Config, *ap
 
 	// before the settings are read: the version needs none of them
 	if *version {
+		if code := checkOptions(stderr, options); code != 0 {
+			return code
+		}
 		fmt.Fprintln(stdout, app.VersionLine())
 		return 0
 	}
@@ -193,13 +196,8 @@ func runTo(args []string, stdout, stderr io.Writer, startUI func(*cf.Config, *ap
 			fmt.Fprint(stderr, "termreader: -styles takes one book, and nothing else\n\n", usageText)
 			return exitUsage
 		}
-		// no settings are read, but an -o the reader would refuse is
-		// refused here too
-		for _, opt := range options {
-			if err := cf.CheckOption(opt); err != nil {
-				fmt.Fprintf(stderr, "termreader: -o %s: %v\n\n%s", opt, err, usageText)
-				return exitUsage
-			}
+		if code := checkOptions(stderr, options); code != 0 {
+			return code
 		}
 		if err := app.WriteStyles(stdout, flags.Arg(0)); err != nil {
 			return reportError(stderr, err)
@@ -294,6 +292,19 @@ func runTo(args []string, stdout, stderr io.Writer, startUI func(*cf.Config, *ap
 			return 0
 		}
 		return code
+	}
+	return 0
+}
+
+// checkOptions refuses, for a run that reads no settings, an -o the reader
+// would refuse, with the same message; it returns the exit code, 0 for
+// options that are all right.
+func checkOptions(stderr io.Writer, options []string) int {
+	for _, opt := range options {
+		if err := cf.CheckOption(opt); err != nil {
+			fmt.Fprintf(stderr, "termreader: -o %s: %v\n\n%s", opt, err, usageText)
+			return exitUsage
+		}
 	}
 	return 0
 }

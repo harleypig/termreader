@@ -170,7 +170,9 @@ func (c *Config) setBookStyles(report func(string, ...any), value string, fromFi
 			shortened(value), onOff(b.Boxes()))
 	}
 	c.BookStyles, c.NoBoxes = b, b.noBoxes
-	c.bookStylesInFile = c.bookStylesInFile || fromFile
+	if fromFile {
+		c.bookStylesInFile, c.fileBoxes["readerBookStyles"] = true, b.Boxes()
+	}
 }
 
 // linkedTo returns the other of readerBookStyles and readerBoxes, whose
@@ -312,5 +314,7 @@ func (c *Config) setBoxes(report func(string, ...any), name, value string, fromF
 		c.BookStyles = c.BookStyles.withBoxes(on)
 	}
 	c.NoBoxes = !on
-	c.boxesInFile = c.boxesInFile || fromFile
+	if fromFile {
+		c.boxesInFile, c.fileBoxes["readerBoxes"] = true, on
+	}
 }

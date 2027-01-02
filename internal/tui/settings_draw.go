@@ -232,6 +232,10 @@ func (d display) settingsHelp(width int) []string {
 	switch {
 	case !settingEditable(s):
 		where := notChangeableWhere(s)
+		if s.Follows != "" {
+			text = append(text, strings.ToUpper(where[:1])+where[1:]+", the boxes by "+s.Follows+"; change it there.")
+			break
+		}
 		text = append(text, strings.ToUpper(where[:1])+where[1:]+" as "+s.Value+"; change it there.")
 	case s.Kind == cf.KindNames:
 		text = append(text, "Each value on or off; the line shows them in this order.")
@@ -360,6 +364,10 @@ func settingSource(s cf.Setting, changed bool, fileValue string) string {
 	// file has changed to another is a change all the same (#160)
 	case fileValue != "":
 		return noteFileSays + fileValue
+	// also of a list the screen cannot step to, whose boxes are another
+	// setting's (#292)
+	case s.Follows != "":
+		return noteFollows + s.Follows
 	// A line at the top in another order than the screen's is plain to the
 	// reader, but the screen leaves it alone as it does a pattern.
 	case !settingEditable(s):
@@ -373,8 +381,6 @@ func settingSource(s cf.Setting, changed bool, fileValue string) string {
 		return noteCommandLine
 	case cf.SourceThisRun:
 		return noteThisRun
-	case cf.SourceLinked:
-		return noteFollows + s.Follows
 	}
 	return ""
 }

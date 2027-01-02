@@ -116,6 +116,9 @@ type Book struct {
 	// listStyles is the list style the form gives each line that begins an
 	// item of a list, by its index (markers.go); nil where it gives none.
 	listStyles map[int]string
+	// unquoted is the quotations the form draws without a quotation mark
+	// (formUnquoted), by the line and the mark; nil for none.
+	unquoted map[[2]int]unquoted
 }
 
 // DamagedBookError says that a book is shown in part only: it is damaged, or
@@ -328,7 +331,7 @@ func notBook(format, fileName string, err error) error {
 // it has rows. It lets a caller refuse such a book before it sets up a
 // terminal, and costs a look at each line, not a formatting.
 func (s *Session) CheckRows(book *Book) error {
-	if !fbutils.HasRows(book.parsed, !s.conf.NoBoxes) {
+	if !fbutils.HasRows(book.parsed, !s.conf.NoBoxes, s.hides(book)) {
 		return noRowsError(book)
 	}
 	return nil

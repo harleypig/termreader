@@ -141,6 +141,11 @@ type Config struct {
 	// later line that disagrees about boxes is reported.
 	BookStyles                    BookStyles
 	boxesInFile, bookStylesInFile bool
+
+	// fileBoxes is what the last line of the settings file that sets
+	// readerBoxes, and the last that sets readerBookStyles, say about boxes,
+	// by the setting: the one that does not count is told in Settings.
+	fileBoxes map[string]bool
 	// Links tells that the reader shows a link of a book that leads out of
 	// it with its address, as [text](address) (readerLinks, issue #193);
 	// off, which is the default, a link shows its text alone.
@@ -649,10 +654,19 @@ func (conf *Config) WriteSettingsFile() (string, error) {
 // mark from the sixth, if there is one, and the size and the time of the
 // file of the book from the seventh and the eighth, if the size is a number
 // that is not negative.
+//
+// What is not a file (NotAFile) is not opened, as a named pipe would be
+// waited on for ever, and is noted in Problems.
 func (conf *Config) ReadLastFileInfo() LastFileInfo {
 	var last LastFileInfo
 
-	file, err := os.Open(filepath.Join(conf.confPath, common.LASTFILE))
+	path := filepath.Join(conf.confPath, common.LASTFILE)
+	if err := refuseNotAFile(path); err != nil {
+		conf.problems = append(conf.problems, Problem{File: path, Text: fmt.Sprintf("cannot read the last opened book: %v", err)})
+		return last
+	}
+
+	file, err := os.Open(path)
 	if err != nil {
 		return last
 	}
@@ -775,6 +789,7 @@ func (conf *Config) readOptions() []Problem {
 	conf.NoBoxes = false
 	conf.BookStyles = BookStyles{}
 	conf.boxesInFile, conf.bookStylesInFile = false, false
+	conf.fileBoxes = map[string]bool{}
 	conf.Styles = Styles{}
 	conf.EndMark = EndMark{}
 	conf.EndSpace = DefaultEndSpace
@@ -1218,7 +1233,8 @@ func (p Problem) String() string {
 }
 
 // Problems returns what InitConfigIn found wrong in the configuration file,
-// in the order of the lines.
+// in the order of the lines, and then what ReadLastFileInfo found in the
+// place of the last opened book that is not a file.
 func (conf *Config) Problems() []Problem {
 	return conf.problems
 }

@@ -258,7 +258,7 @@ func letters(s string) string {
 // non-breaking spaces after its last word, which are in no row (#160). Text
 // of nothing else keeps them.
 func withoutEndSpaces(text string) string {
-	if words := strings.TrimRight(text, noBreakSpace); words != "" {
+	if words := strings.TrimRight(text, " "+noBreakSpace); words != "" {
 		return words
 	}
 	return text

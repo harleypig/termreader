@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding"
 
 	"github.com/harleypig/termreader/internal/fb2text"
 )
@@ -372,10 +373,32 @@ func (a *archive) pictureRefs(dir string, pictures []fb2text.Picture) {
 	}
 }
 
-// sheetText returns the text of a stylesheet for the form: UTF-16 with a
-// byte order mark decoded, UTF-8 with its bytes that are not UTF-8
+// sheetEncoding returns the encoding a stylesheet names in @charset, nil for
+// UTF-8 and for a name that is not known. As in CSS, @charset counts only
+// where the file begins with exactly that, in lower case and with double
+// quotes, and UTF-16 named so is UTF-8, as the name could be read.
+func sheetEncoding(data []byte) encoding.Encoding {
+	rest, ok := bytes.CutPrefix(data, []byte(`@charset "`))
+	if !ok {
+		return nil
+	}
+	label, _, ok := bytes.Cut(rest[:min(len(rest), 1024)], []byte(`";`))
+	if !ok {
+		return nil
+	}
+	e, name := charset.Lookup(string(label))
+	if name == "utf-8" || strings.HasPrefix(name, "utf-16") || name == "replacement" {
+		return nil
+	}
+	return e
+}
+
+// sheetText returns the text of a stylesheet: UTF-16 with a byte order mark
+// decoded, else, without the mark of UTF-8, what @charset names
+// (sheetEncoding) decoded, else UTF-8 with its bytes that are not UTF-8
 // dropped. ok is false for one that holds a NUL byte otherwise, which is
-// UTF-16 or UTF-32 without a mark and would read as garbage.
+// most likely UTF-16 or UTF-32 without a mark and garbage: the form passes
+// it over, and the boxes take what they can read of it.
 func sheetText(data []byte) (string, bool) {
 	if len(data) >= 2 && (data[0] == 0xff && data[1] == 0xfe || data[0] == 0xfe && data[1] == 0xff) {
 		big := data[0] == 0xfe
@@ -390,10 +413,13 @@ func sheetText(data []byte) (string, bool) {
 		text := string(utf16.Decode(units))
 		return text, !strings.ContainsRune(text, 0)
 	}
-	if bytes.IndexByte(data, 0) >= 0 {
-		return "", false
+	ok := bytes.IndexByte(data, 0) < 0
+	if e := sheetEncoding(data); e != nil {
+		if text, err := e.NewDecoder().Bytes(data); err == nil {
+			return string(text), ok
+		}
 	}
-	return string(bytes.ToValidUTF8(bytes.TrimPrefix(data, utf8BOM), nil)), true
+	return string(bytes.ToValidUTF8(bytes.TrimPrefix(data, utf8BOM), nil)), ok
 }
 
 // formSheets returns what reads the stylesheets a link names for the form
@@ -455,9 +481,7 @@ func (a *archive) formSheets(form *formBook) func(dir, href string) []*cssSheet 
 				break
 			}
 			sheet := parseFormSheet(text, f.Name)
-			if sheet.passed > 0 {
-				form.table.PassOver(f.Name, passedSelectors(sheet.passed))
-			}
+			sheet.tellPassed(form.table)
 			for _, imp := range sheet.imports {
 				if depth >= maxImportDepth {
 					form.table.PassOver(imp.href, "imported more than "+strconv.Itoa(maxImportDepth)+" deep")
@@ -495,7 +519,8 @@ func (a *archive) styleSheets(dir string, read map[*zip.File]*styleSheet, size *
 			data, err := readFile(f, min(maxStyleSize, remaining))
 			*size += int64(len(data))
 			if err == nil {
-				sheet = parseStyleSheet(string(bytes.ToValidUTF8(bytes.TrimPrefix(data, utf8BOM), nil)))
+				text, _ := sheetText(data)
+				sheet = parseStyleSheet(text)
 			}
 		}
 		read[f] = sheet

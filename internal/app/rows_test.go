@@ -57,11 +57,32 @@ func TestHasRowsAsFormatted(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if got, want := fbutils.HasRows(lines, !noBoxes), len(rows) > 0; got != want {
+					if got, want := fbutils.HasRows(lines, !noBoxes, nil), len(rows) > 0; got != want {
 						t.Errorf("HasRows = %v, but formatting makes %d rows", got, len(rows))
 					}
 				})
 			}
+		}
+	}
+}
+
+// CheckRows answers what Start does where the hidden part of
+// readerBookStyles leaves out every line (#292). hiddenLines hides none
+// where it would hide all, so the book is made by hand.
+//
+// Goes red if CheckRows does not ask which lines are left out.
+func TestCheckRowsOfHiddenLines(t *testing.T) {
+	book := &Book{FileName: filepath.Join(t.TempDir(), "hidden.epub"), format: "EPUB",
+		parsed: []fbutils.Line{{Kind: fbutils.SectionStart}, {Kind: fbutils.Paragraph, Text: "Hidden."}},
+		hidden: []bool{false, true}}
+	for value, refused := range map[string]bool{"on": true, "looks": false} {
+		s := sessionIn(t, t.TempDir(), false)
+		if err := s.conf.SetOption("readerBookStyles = " + value); err != nil {
+			t.Fatal(err)
+		}
+		_, startErr := s.Start(book, 60, 20)
+		if checkErr := s.CheckRows(book); (checkErr != nil) != refused || (startErr != nil) != refused {
+			t.Errorf("%s: CheckRows says %v and Start %v, want refused %v", value, checkErr, startErr, refused)
 		}
 	}
 }

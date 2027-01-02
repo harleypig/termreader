@@ -82,7 +82,8 @@ type Setting struct {
 	ZeroMeans string
 	Source    Source
 	// Follows names the setting the value follows, where Source is
-	// SourceLinked; "" otherwise.
+	// SourceLinked, or where it is SourceFile and a later line of the file,
+	// which sets that other one, says otherwise about boxes; "" otherwise.
 	Follows string
 	// Expressive tells that the value is in a form the list cannot show; the
 	// setting is then not changed through the list (SaveSettings and
@@ -321,7 +322,9 @@ func (conf *Config) Settings() []Setting {
 		case source == SourceDefault && follows != "" && value != row.value(defaults):
 			source = SourceLinked
 		}
-		if source != SourceLinked {
+		boxes, said := conf.fileBoxes[row.name]
+		overruled := source == SourceFile && said && boxes != conf.BookStyles.Boxes()
+		if source != SourceLinked && !overruled {
 			follows = ""
 		}
 
@@ -406,6 +409,10 @@ func (conf *Config) WithChanges(changes []Change, saved bool) (*Config, error) {
 		delete(changed.overrides, strings.ToLower(row.name))
 		if saved {
 			changed.fileSet[row.name] = true
+			if other != "" {
+				// SaveSettings brought both lines into agreement
+				changed.fileBoxes = nil
+			}
 		} else {
 			changed.overrides[strings.ToLower(row.name)] = SourceThisRun
 		}

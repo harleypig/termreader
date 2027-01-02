@@ -2,6 +2,7 @@ package epub
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -153,10 +154,13 @@ func TestFormHiddenUnsure(t *testing.T) {
 
 // A book made to cost with hidden blocks, at-rules not read and @supports
 // nested deep reads in about the time of an ordinary book of as many
-// paragraphs: within four times, and a second at most.
+// paragraphs, within four times, and with little of the work of matching.
+// No bound is a time alone, which would measure how busy the machine is:
+// both books wait for that alike, and the work is a count.
 //
-// Falsifier: the nesting followed without a bound, or each at-rule matched
-// against every element without counting the work.
+// Falsifier: the nesting followed without a bound, or the rules of each
+// at-rule matched against every element though any block could be shown
+// (the work); the nest read again for every hidden block (the time).
 func TestFormHiddenCraftedCost(t *testing.T) {
 	crafted := testsupport.BuildKind(t, "epub-hidden-crafted").Data
 	var plain strings.Builder
@@ -177,10 +181,19 @@ func TestFormHiddenCraftedCost(t *testing.T) {
 	}
 	c, o := read(crafted), read(ordinary)
 	t.Logf("crafted %v, ordinary %v", c, o)
-	if c > 4*o+20*time.Millisecond || c > time.Second {
+	if c > 4*o+20*time.Millisecond {
 		t.Errorf("the crafted book read in %v, an ordinary one in %v", c, o)
 	}
+
+	// the book takes at most half of this, and with the nesting followed
+	// without a bound more than four times it
+	old := maxFormWork
+	maxFormWork = 1 << 16
+	defer func() { maxFormWork = old }()
 	_, table := styledForm(t, crafted)
+	if strings.Contains(fmt.Sprint(table.PassedOver), "work of matching") {
+		t.Errorf("the crafted book takes more work than %d: %v", maxFormWork, table.PassedOver)
+	}
 	if !slices.ContainsFunc(table.PassedOver, func(p fb2text.PassedOver) bool { return strings.Contains(p.Why, "could show it") }) {
 		t.Error("the crafted book's hidden blocks are not said to be unsure")
 	}

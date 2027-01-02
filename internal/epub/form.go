@@ -158,6 +158,9 @@ type elemForm struct {
 	// number, -1 until a character needs it
 	stretch    *fb2text.Style
 	stretchNum int
+	// before and after are the content of its ::before and ::after as
+	// written, "" where no rule says it
+	before, after string
 	// For a block: its right and left space and border with those of the
 	// blocks around it, and where they came from.
 	sideM, sideP [2]fb2text.Length
@@ -189,6 +192,7 @@ type formLine struct {
 	origins   []string
 	stretches []fb2text.StyleSpan
 	breaks    []int
+	quotes    []fb2text.QuoteLook
 	text      bool
 	// rule is true for the empty line of an <hr>, whose look is the
 	// element's
@@ -246,9 +250,7 @@ func (c *converter) formStyleElement() {
 		text = strings.ReplaceAll(text, mark, " ")
 	}
 	sheet := parseFormSheet(text, "<style> of "+fb.doc)
-	if sheet.passed > 0 {
-		fb.table.PassOver(sheet.name, passedSelectors(sheet.passed))
-	}
+	sheet.tellPassed(fb.table)
 	c.formMemo = nil
 	for _, imp := range sheet.imports {
 		c.formSheets = append(c.formSheets, fb.sheets(fb.dir, imp.href)...)
@@ -361,13 +363,33 @@ func (c *converter) loseShape(why string) {
 		"; :last-child, :has() and the like match nothing here")
 }
 
+// tellPassed notes in the table the selectors of the stylesheet that were
+// passed over: those of kinds not read, and what is no selector.
+func (sheet *cssSheet) tellPassed(table *fb2text.Styles) {
+	if sheet.passed > 0 {
+		table.PassOver(sheet.name, passedSelectors(sheet.passed))
+	}
+	if sheet.unparsed > 0 {
+		table.PassOver(sheet.name, unparsedSelectors(sheet.unparsed))
+	}
+}
+
+// unparsedSelectors says why n of the parts of selector lists were passed
+// over that are no selector.
+func unparsedSelectors(n int) string {
+	if n == 1 {
+		return "1 selector that cannot be read as CSS"
+	}
+	return strconv.Itoa(n) + " selectors that cannot be read as CSS"
+}
+
 // passedSelectors says why n selectors were passed over.
 func passedSelectors(n int) string {
 	what := " selectors of kinds"
 	if n == 1 {
 		what = " selector of a kind"
 	}
-	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, a pseudo-element, or no selector at all)"
+	return strconv.Itoa(n) + what + " not read yet (a pseudo-class of a reader's act, :has() of more than one compound, :nth-child() of a selector, or a pseudo-element)"
 }
 
 // formOpen gives the element just pushed its look.
@@ -702,7 +724,8 @@ func (c *converter) cascade(f *elemForm, s *subject, attrs map[string]string, pa
 	if other != nil {
 		own.Other = fb2text.JoinOther(other)
 	}
-	own.Before, own.After = generated(before), generated(after)
+	own.Before, f.before = generated(before)
+	own.After, f.after = generated(after)
 	return own
 }
 
@@ -728,13 +751,14 @@ func sortCascade(found []matched) {
 // ::after that match an element add, in the order of the cascade: its
 // content as written, its display, borders and width. Without content, or
 // with none or normal, CSS adds nothing, and so does the form.
-func generated(found []matched) fb2text.Generated {
+//
+// content is that of the rules, none and normal too, "" where none says it.
+func generated(found []matched) (g fb2text.Generated, content string) {
 	if len(found) == 0 {
-		return fb2text.Generated{}
+		return fb2text.Generated{}, ""
 	}
 	sortCascade(found)
 	var s fb2text.Style
-	var g fb2text.Generated
 	for _, m := range found {
 		switch {
 		case m.d.key == "other:content":
@@ -747,10 +771,10 @@ func generated(found []matched) fb2text.Generated {
 	}
 	switch strings.ToLower(g.Content) {
 	case "", "none", "normal", "initial", "unset", "inherit", "revert":
-		return fb2text.Generated{}
+		return fb2text.Generated{}, g.Content
 	}
 	g.Display, g.Border = s.Display, s.Border
-	return g
+	return g, g.Content
 }
 
 // lengthAsWritten returns a length a book writes, its word as the unit
@@ -1040,7 +1064,7 @@ func (c *converter) formFinish() {
 	for i := range c.forms {
 		if i < len(c.lineForm) && (c.lineForm[i].text || c.lineForm[i].rule) {
 			f := &c.lineForm[i]
-			c.forms[i] = fb2text.LineLook{Style: c.form.table.Intern(*f.style, f.origins...), Styles: f.stretches, Breaks: f.breaks}
+			c.forms[i] = fb2text.LineLook{Style: c.form.table.Intern(*f.style, f.origins...), Styles: f.stretches, Breaks: f.breaks, Quotes: f.quotes}
 		}
 	}
 	c.lineForm = nil

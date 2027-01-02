@@ -91,18 +91,20 @@
 //     their text in place.
 //   - img leaves no text (it is a picture, below). head, title, script,
 //     style, svg (but for a picture in it), math, audio, video, object,
-//     iframe, form controls, and anything with the attribute hidden or the
-//     style display:none leave nothing. So do page break markers
-//     (epub:type="pagebreak") and the page-list and landmarks of a
-//     navigation document.
+//     iframe, form controls, anything with the attribute hidden, and an
+//     inline element with the style display:none leave nothing. So do page
+//     break markers (epub:type="pagebreak") and the page-list and landmarks
+//     of a navigation document. A block with the style display:none keeps
+//     its lines, and the form of the styles says they are hidden.
 //
 // White space is treated as in HTML: any run of spaces, tabs and line breaks
 // is one space, also across the borders of inline elements ("<em>a</em>
 // <strong>b</strong>" keeps its space), and there is none at the beginning
-// or the end of a paragraph. A non-breaking space inside a paragraph stays
-// what it is, and so do those at its end, as in an FB2 book; those at its
-// beginning are left out. Soft hyphens, zero-width spaces and control characters are
-// removed. Nothing else is: whatever characters the text of a book consists
+// or the end of a paragraph. A non-breaking space stays what it is, at the
+// beginning and the end of a paragraph and beside a space too, as in an FB2
+// book; only beside the space between two cells of a table is it left out.
+// Soft hyphens, zero-width spaces and control characters are removed.
+// Nothing else is: whatever characters the text of a book consists
 // of, curly brackets included, is its text.
 //
 // An EPUB 3 navigation document is not read as such: the table of contents
@@ -132,11 +134,13 @@
 //     Break: a line ended by br, or by a line break in pre.
 //   - What the display draws in a line and the text does not hold (#190):
 //     the first line of an li Begins an item, Unordered in ul (and in no
-//     list), Ordered in ol, with its Number, counted from the list's start
-//     attribute; q is a Quoted mark over its text; a cell after another
-//     cell, or after text, of a table row is a Cell mark from its first
-//     character, the space before it being the separator. fb2text draws
-//     the marker, the quotation marks and the bar ("| ").
+//     list), Ordered in ol, with its Number, counted on by one from the
+//     list's start attribute, else from 1, or from the value attribute of an
+//     li; in an ol that is reversed it is counted down, from the number of
+//     its items where it has no start. q is a Quoted mark over its text; a
+//     cell after another cell, or after text, of a table row is a Cell mark
+//     from its first character, the space before it being the separator.
+//     fb2text draws the marker, the quotation marks and the bar ("| ").
 //   - Note: a line inside an element with an id whose epub:type has the
 //     word footnote, endnote, rearnote or note, or whose role is
 //     doc-footnote or doc-endnote.
@@ -197,8 +201,6 @@
 //     has no element for any of them, and a book marks them only by its own
 //     classes and stylesheet, which the normal form of the book's styles
 //     (#190) is the place to read. No line of an EPUB book carries them.
-//   - An li's value attribute and an ol's reversed: the number counts up
-//     from the start attribute only, as it always has.
 //   - What skipTags and hidden elements hold (script, math, audio, video,
 //     object, iframe, canvas, map, template, noscript, noembed, noframes,
 //     form controls, page break markers, a navigation document's page list
@@ -269,7 +271,8 @@
 //
 // Showing pictures; of what style sheets ask for, more than a box's border,
 // the looks of stretches of text and where a paragraph stands (not colours
-// or sizes, and display:none only in a style attribute); fonts, tables as
-// tables, ruby annotations as such, footnotes as pop-ups, the table of
-// contents as navigation, fixed-layout books, and books with DRM.
+// or sizes, and display:none of a part of a line only in a style
+// attribute); fonts, tables as tables, ruby annotations as such, footnotes
+// as pop-ups, the table of contents as navigation, fixed-layout books, and
+// books with DRM.
 package epub

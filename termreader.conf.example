@@ -140,8 +140,8 @@
 ##
 ## In this file on and off take the same values as useDb. To take some of
 ## it, list the parts, separated by spaces or commas: boxes, looks,
-## layout, hidden. Small capitals and text the styles put in capitals are drawn in
-## capitals, text they put in small letters in small letters, and
+## layout, hidden. Small capitals and text the styles put in capitals are
+## drawn in capitals, text they put in small letters in small letters, and
 ## capitalised words with a capital at the start of each word, all letter
 ## for letter, so the text itself, and a place in it, never change.
 ## Another voice: text set apart by a colour, a background or a face (font
@@ -178,11 +178,12 @@
 ## holds no text; text added inside a line is not drawn.
 ##
 ## What hidden takes: a block with display: none or visibility: hidden, or
-## placed off the page (position: absolute and left: -999em, as Standard
-## Ebooks hides a title page for screen readers), is not shown, unless a
-## rule the reader does not read (one inside an at-rule such as @supports,
-## or of a selector it does not read, such as :hover) could show it;
-## then it is shown.
+## placed off the page (position: absolute or fixed, and left at least
+## 50em, 800px, 600pt or 100% to the left, as Standard Ebooks hides a title
+## page for screen readers with -999em), is not shown, unless a rule the
+## reader does not read (one inside an at-rule such as @supports, or of a
+## selector it does not read, such as :hover) could show it; then it is
+## shown.
 ##
 ## The text never moves: a place in the book, a search and a copy are the
 ## same with layout and hidden on or off; a place in a hidden block opens

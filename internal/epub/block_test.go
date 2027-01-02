@@ -1,6 +1,7 @@
 package epub
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/harleypig/termreader/internal/fb2text"
@@ -68,5 +69,44 @@ func TestLineSaysItsListAndItem(t *testing.T) {
 		if w := want[i]; l.Text != w.text || (got{l.List, l.Item, l.Begins, l.Number}) != w.got {
 			t.Errorf("line %d %#v; want %q %+v", i, l, w.text, w.got)
 		}
+	}
+}
+
+// An item's number is what the book says of it (#292): an li's value, from
+// which the items after it count on, and in an ol that is reversed a count
+// down, from the start attribute, or to 1 from as many items as it has, one
+// without text and those after a value included. The numbers of a list are
+// not touched by a list inside it.
+//
+// Goes red if value or reversed is not read, if a reversed list counts from
+// 1, or if the count of its items takes in those of a list inside it or
+// leaves out one without text.
+func TestItemNumbersAsTheBookSays(t *testing.T) {
+	for _, c := range []struct {
+		name, html string
+		want       []int32
+	}{
+		{"value", `<ol><li>a</li><li value="7">b</li><li>c</li></ol>`, []int32{1, 7, 8}},
+		{"no number", `<ol><li>a</li><li value="x">b</li></ol>`, []int32{1, 2}},
+		{"value below the list's own", `<ol start="5"><li>a</li><li value=" -2 ">b</li><li>c</li></ol>`, []int32{5, -2, -1}},
+		{"reversed", `<ol reversed="reversed"><li>a</li><li>b</li><li>c</li></ol>`, []int32{3, 2, 1}},
+		{"reversed, not closed", `<ol reversed><li>a<li>b`, []int32{2, 1}},
+		{"reversed from a start", `<ol reversed="" start="10"><li>a</li><li>b</li></ol>`, []int32{10, 9}},
+		{"reversed with a value", `<ol reversed=""><li>a</li><li value="9">b</li><li>c</li><li>d</li></ol>`, []int32{4, 9, 8, 7}},
+		{"reversed, an item without text", `<ol reversed=""><li>a</li><li></li><li>c</li></ol>`, []int32{3, 1}},
+		{"reversed, lists inside", `<ol reversed=""><li>a<ol><li>x</li><li>y</li></ol></li><li>b<ol reversed=""><li>z</li><li>w</li><li>v</li></ol></li></ol>`,
+			[]int32{2, 1, 2, 1, 3, 2, 1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var got []int32
+			for _, l := range textLines(c.html) {
+				if l.Begins != fb2text.NotItem {
+					got = append(got, l.Number)
+				}
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("numbers %v, want %v", got, c.want)
+			}
+		})
 	}
 }

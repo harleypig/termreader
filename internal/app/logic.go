@@ -73,8 +73,9 @@ func ScalePosition(position, total, lines int) int {
 // saved earlier for that book survives.
 //
 // The size and the time of the book's file are taken then (stampFile), to
-// be saved with its place. A last file of an earlier version, which has no
-// place, was saved when the file was last changed: a book file that is
+// be saved with its place, and a place that has them tells whether the file
+// has changed since. A last file of an earlier version, whose place has
+// none, was saved when the file was last changed: a book file that is
 // newer has changed since (see restorePlace).
 func (s *Session) restorePosition(fileName string) {
 	if len(s.lines) == 0 {
@@ -84,7 +85,10 @@ func (s *Session) restorePosition(fileName string) {
 	s.stampFile(fileName)
 
 	place, position, total := s.saved.Place, s.saved.Position, s.saved.Length
-	changed := place == nil && !s.lastSaved.IsZero() && s.fileTime.After(s.lastSaved)
+	changed := !s.lastSaved.IsZero() && s.fileTime.After(s.lastSaved)
+	if place != nil && place.Stamped() {
+		changed = !s.stampedAs(place)
+	}
 	if fileName != "" && !SameBook(&s.conf, s.saved.File, s.file) {
 		// not the book the saved position belongs to
 		place, position, total, changed = nil, 0, 0, false
@@ -102,8 +106,13 @@ func (s *Session) restorePosition(fileName string) {
 // opened at a place that is a guess: it was saved by an earlier version as
 // a line and a number of lines only, and the book's file has changed since;
 // or the text it was saved on is not in the book as it is read now
-// (findPlace).
+// (findPlace), and the book's file has changed.
 const GuessNotice = "this book has changed since it was read: the place it opened at is a guess"
+
+// ReadOtherwiseNotice is said in place of GuessNotice where the text is not
+// in the book and the book's file is not known to have changed: this version
+// of the program reads it otherwise than the one that saved the place.
+const ReadOtherwiseNotice = "the text you were at is not in the book as read now: the place is a guess"
 
 // restorePlace returns the line to show first for a saved place, and the
 // place it holds, as findPlace does; changed tells that the book's file has
@@ -115,7 +124,8 @@ const GuessNotice = "this book has changed since it was read: the place it opene
 // further on, in the text that was added. The line is taken as a line of
 // the book as it is now instead, which is exact for a book that has grown
 // after the place and is read at the width it was read at; the reader is
-// told that the place is a guess (GuessNotice). Otherwise, as the book
+// told that the place is a guess (GuessNotice, or ReadOtherwiseNotice where
+// the file has not changed). Otherwise, as the book
 // opens, it may be told what of its styles was passed over
 // (passedOverNotice).
 func (s *Session) restorePlace(place *common.Place, position, total int, changed bool) (int, common.Place) {
@@ -125,7 +135,22 @@ func (s *Session) restorePlace(place *common.Place, position, total int, changed
 		line := ScalePosition(position, 0, len(s.lines))
 		return line, s.placeAt(line)
 	}
-	return s.findPlace(place, position, total)
+	line, found := s.findPlace(place, position, total)
+	if s.placeNotice == GuessNotice && !changed {
+		s.placeNotice = ReadOtherwiseNotice
+	}
+	return line, found
+}
+
+// stampedAs tells whether the file the book was read from has the size and
+// the time saved with a place (stampFile).
+func (s *Session) stampedAs(place *common.Place) bool {
+	return place.FileSize == s.fileSize && place.FileTime == s.fileStamp()
+}
+
+// fileStamp is the time of the book's file as it is saved with a place.
+func (s *Session) fileStamp() string {
+	return s.fileTime.UTC().Format(time.RFC3339Nano)
 }
 
 // stampFile takes the size and the time of the file a book was read from,
@@ -305,7 +330,7 @@ func (s *Session) markPlace(place common.Place) common.Place {
 	place.Mark = placeMark(s.book.parsed, place.Paragraph)
 	if !s.fileTime.IsZero() {
 		place.FileSize = s.fileSize
-		place.FileTime = s.fileTime.UTC().Format(time.RFC3339Nano)
+		place.FileTime = s.fileStamp()
 	}
 	return place
 }

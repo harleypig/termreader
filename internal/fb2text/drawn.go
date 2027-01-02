@@ -137,16 +137,17 @@ func alphabetic(n int, letters []rune) string {
 
 // drawnAdditions returns what is drawn in line, whose item's list style
 // is style (ItemMarker), as additions of the kind Drawn: the marker, a bar
-// before each Cell mark and quotation marks around each Quoted mark. A
-// mark that is empty, outside the text or splits a character draws
-// nothing.
-func drawnAdditions(line Line, style string) []addition {
+// before each Cell mark and quotation marks around each Quoted mark, but
+// for those unquoted, where not nil, leaves out by the mark's index
+// (Layout.Unquoted). A mark that is empty, outside the text or splits a
+// character draws nothing.
+func drawnAdditions(line Line, style string, unquoted func(mark int) (open, close bool)) []addition {
 	var adds []addition
 	if m := ItemMarker(line.Begins, line.Number, style); m != "" {
 		adds = append(adds, addition{at: 0, text: m, kind: Drawn, to: math.MaxInt, rank: rankMarker})
 	}
 	text := line.Text
-	for _, m := range line.Marks {
+	for i, m := range line.Marks {
 		if m.Kind != Cell && m.Kind != Quoted {
 			continue
 		}
@@ -158,16 +159,24 @@ func drawnAdditions(line Line, style string) []addition {
 			adds = append(adds, addition{at: m.Start, text: "| ", kind: Drawn, from: m.Start, to: math.MaxInt, rank: rankCell})
 			continue
 		}
-		adds = append(adds,
-			addition{at: m.Start, text: `"`, kind: Drawn, from: m.Start, to: m.End, rank: rankQuote},
-			addition{at: m.End, text: `"`, kind: Drawn, close: true, from: m.Start, to: m.End, rank: rankQuote})
+		noOpen, noClose := false, false
+		if unquoted != nil {
+			noOpen, noClose = unquoted(i)
+		}
+		if !noOpen {
+			adds = append(adds, addition{at: m.Start, text: `"`, kind: Drawn, from: m.Start, to: m.End, rank: rankQuote})
+		}
+		if !noClose {
+			adds = append(adds, addition{at: m.End, text: `"`, kind: Drawn, close: true, from: m.Start, to: m.End, rank: rankQuote})
+		}
 	}
 	return adds
 }
 
 // additions returns what FormatLayout puts into the text of the line ind
 // of parsed, in order (addition): what is drawn for it (drawnAdditions),
-// in the list style Layout.ListStyle gives, and the addresses of its links
+// in the list style Layout.ListStyle gives and without the quotation marks
+// Layout.Unquoted leaves out, and the addresses of its links
 // shown with them (Layout.Links), with the glue of those (linkAdditions).
 func (layout *Layout) additions(parsed []Line, ind int) ([]addition, rune) {
 	line := parsed[ind]
@@ -175,7 +184,11 @@ func (layout *Layout) additions(parsed []Line, ind int) ([]addition, rune) {
 	if layout.ListStyle != nil && line.Begins != NotItem {
 		style, _ = layout.ListStyle(ind)
 	}
-	adds := drawnAdditions(line, style)
+	var unquoted func(mark int) (open, close bool)
+	if layout.Unquoted != nil {
+		unquoted = func(mark int) (open, close bool) { return layout.Unquoted(ind, mark) }
+	}
+	adds := drawnAdditions(line, style, unquoted)
 	var glue rune
 	if layout.Links != nil {
 		var links []addition
@@ -198,7 +211,7 @@ func (layout *Layout) additions(parsed []Line, ind int) ([]addition, rune) {
 // It is the text the EPUB parser wrote into a line before the display drew
 // these (#190), so a place taken in that text is found in this one.
 func DrawnText(l Line) (text string, chars []int) {
-	adds := drawnAdditions(l, "")
+	adds := drawnAdditions(l, "", nil)
 	if len(adds) == 0 {
 		return l.Text, nil
 	}

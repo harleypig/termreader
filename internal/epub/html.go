@@ -83,6 +83,8 @@ func (c *converter) markOpen(kind fb2text.MarkKind) bool {
 type openMark struct {
 	kind fb2text.MarkKind
 	at   int
+	// before and after are what the styles of a <q> add there (elemForm)
+	before, after string
 }
 
 // blockTags are the elements that end the line collected so far, at their
@@ -141,7 +143,23 @@ type element struct {
 
 type list struct {
 	ordered bool
-	next    int
+	// next is the number of the next item, and step what the one after it
+	// is more: 1, or -1 in an ol that is reversed.
+	next, step int
+	// countdown is the number of a reversed list without a start attribute
+	// (converter.countdowns, from 1), whose first item has the number of
+	// items of the list, known once it is read; 0 for any other list, and
+	// once an item said its value. next is then less than 1: the number
+	// less the items of the list.
+	countdown int
+	// items is the countdown of the list whatever its items said.
+	items int
+}
+
+// countedDown is a line that begins an item of a list with a countdown, of
+// that number: its Number wants the items of that list added.
+type countedDown struct {
+	line, countdown int
 }
 
 // converter turns one HTML document into lines for fb2text.FormatBook.
@@ -156,6 +174,10 @@ type converter struct {
 	// How many outermost lists and how many items have begun: the number of
 	// the last one of each.
 	listCount, itemCount int
+	// countdowns is how many items each reversed list without a start
+	// attribute has, and waitingNumbers the lines that wait for it.
+	countdowns     []int
+	waitingNumbers []countedDown
 
 	// How many open elements skip their content, emphasise it and so on.
 	skip, em, title, epi, epiAuth, pre int
@@ -194,8 +216,10 @@ type converter struct {
 	// pictures are those after text of the line, InLine; waiting those
 	// before any text, BeforeLine, which wait for the next line emitted.
 	pictures, waiting []fb2text.Picture
-	// White space that is written only if more text follows.
-	spaces, nbsp int
+	// White space that is written only if more text follows, as it stands:
+	// the non-breaking spaces and, between them, one space for each run of
+	// white space, or in preformatted text each one written.
+	gap []rune
 	// The line has nothing but non-breaking spaces: an empty line.
 	blank bool
 	// A table cell began after text of its row: a separator is owed before
@@ -210,6 +234,9 @@ type converter struct {
 	// that holds its first text begins (fb2text.Line.Begins).
 	itemKind   fb2text.ListKind
 	itemNumber int32
+	// itemCountdown is the countdown the item's number is of
+	// (list.countdown), and countdown that of the line that is open.
+	itemCountdown, countdown int
 	// Right after <pre>: a line break here is not a line.
 	preStart bool
 
@@ -249,12 +276,15 @@ type converter struct {
 	// emitted. lastForm and wantStretch are the look of the last
 	// character's element and its stretch. stretchesFull is true once the
 	// line holds maxLineStretches, and it takes no more.
-	form                     *formBook
-	formSheets               []*cssSheet
-	styleText                *strings.Builder
-	lineForm                 []formLine
-	forms                    []fb2text.LineLook
-	lineStretches            []fb2text.StyleSpan
+	form          *formBook
+	formSheets    []*cssSheet
+	styleText     *strings.Builder
+	lineForm      []formLine
+	forms         []fb2text.LineLook
+	lineStretches []fb2text.StyleSpan
+	// curQuotes is what the styles of the line's quotations say of their
+	// quotation marks (fb2text.LineLook.Quotes)
+	curQuotes                []fb2text.QuoteLook
 	curLine, curRun          fb2text.Style
 	curLineOrigins           []string
 	pendingTops              []int
@@ -265,10 +295,9 @@ type converter struct {
 	stretchesFull            bool
 	// curBreaks are where the line being collected breaks as the book
 	// writes it, where its lines are kept (fb2text.LineLook.Breaks), and
-	// formBreak tells that the spaces waiting were a line break of such
-	// text
+	// gapBreaks the spaces of gap that were a line break of such text
 	curBreaks []int
-	formBreak bool
+	gapBreaks []int
 	// formMemo is the look of each chain of elements met, and formCtx the
 	// number of the last chain (form.go)
 	formMemo map[formKey]*elemForm
@@ -379,6 +408,9 @@ func convertDocumentForm(data []byte, findIDs bool, boxes *boxFinder, form *form
 				c.endBox()
 			}
 			c.trimEmpty()
+			for _, w := range c.waitingNumbers {
+				c.lines[w.line].Number += int32(c.countdowns[w.countdown-1])
+			}
 			if c.form != nil {
 				c.formFinish()
 			}
@@ -420,7 +452,8 @@ func localName(raw []byte) string {
 
 // tagOf returns the name of the tag the tokenizer is at, without a namespace
 // prefix, and the attributes that matter: the id, and the name of an old
-// <a name>; of a <link> its rel and href, of an <a> its href; of an <img>
+// <a name>; the value of an <li> and that an <ol> is reversed; of a <link>
+// its rel and href, of an <a> its href; of an <img>
 // its src, alt and title, and of an SVG <image> its href (or xlink:href) as
 // src. With asWritten, for the form, the class and the style attribute are kept
 // as written too, as "form-class" and "form-style": CSS reads a class in
@@ -453,6 +486,14 @@ func tagOf(z *html.Tokenizer, asWritten bool, keep map[string]bool) (string, map
 			if k == "class" || asWritten && k == "style" {
 				set("form-"+k, string(val))
 			}
+		case "value":
+			if name == "li" {
+				set(k, string(val))
+			}
+		case "reversed":
+			if name == "ol" {
+				set(k, "")
+			}
 		case "id", "name":
 			// an id is matched as it is written
 			set(k, string(val))
@@ -479,7 +520,12 @@ func tagOf(z *html.Tokenizer, asWritten bool, keep map[string]bool) (string, map
 	return name, attrs
 }
 
-// isHidden tells whether an element with these attributes is not shown.
+// isHidden tells whether an element with these attributes leaves nothing. A
+// block whose style attribute says display: none is not one: its lines are
+// kept and the form says they are hidden, as it does where a class hides
+// them (fb2text.Style.Hidden), and the caller chooses (#195, #292). The
+// caller hides no part of a line, so an inline element that says it is left
+// out here.
 func isHidden(name string, attrs map[string]string) bool {
 	if attrs == nil {
 		return false
@@ -487,7 +533,7 @@ func isHidden(name string, attrs map[string]string) bool {
 	if _, ok := attrs["hidden"]; ok {
 		return true
 	}
-	if style := attrs["style"]; style != "" &&
+	if style := attrs["style"]; style != "" && !blockTags[name] &&
 		strings.Contains(strings.Join(strings.Fields(style), ""), "display:none") {
 		return true
 	}
@@ -599,6 +645,13 @@ func (c *converter) pop() {
 	if e.name == "li" {
 		c.itemKind = fb2text.NotItem
 	}
+}
+
+// itemValue reads the number of a start or value attribute; ok is false for
+// one that is not there or is no number.
+func itemValue(s string) (n int, ok bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	return n, err == nil
 }
 
 // closeTo closes the open elements down to the innermost one with the given
@@ -732,21 +785,35 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 		c.preStart = true
 	case name == "ul" || name == "ol":
 		flags |= fList
-		l := list{ordered: name == "ol", next: 1}
-		if n, err := strconv.Atoi(strings.TrimSpace(attrs["start"])); err == nil {
+		l := list{ordered: name == "ol", next: 1, step: 1}
+		_, reversed := attrs["reversed"]
+		if reversed {
+			l.step = -1
+		}
+		if n, ok := itemValue(attrs["start"]); ok {
 			l.next = n
+		} else if reversed {
+			c.countdowns = append(c.countdowns, 0)
+			l.next, l.countdown = 0, len(c.countdowns)
+			l.items = l.countdown
 		}
 		c.lists = append(c.lists, l)
 	case name == "li":
 		// an item outside a list is one of a list of its own
-		c.itemKind, c.itemNumber = fb2text.Unordered, 1
+		c.itemKind, c.itemNumber, c.itemCountdown = fb2text.Unordered, 1, 0
 		if n := len(c.lists); n > 0 {
 			l := &c.lists[n-1]
 			if l.ordered {
 				c.itemKind = fb2text.Ordered
 			}
-			c.itemNumber = int32(min(max(l.next, math.MinInt32), math.MaxInt32))
-			l.next++
+			if n, ok := itemValue(attrs["value"]); ok {
+				l.next, l.countdown = n, 0
+			}
+			if l.items > 0 {
+				c.countdowns[l.items-1]++
+			}
+			c.itemNumber, c.itemCountdown = int32(min(max(l.next, math.MinInt32), math.MaxInt32)), l.countdown
+			l.next += l.step
 		}
 	}
 
@@ -784,6 +851,10 @@ func (c *converter) start(name string, attrs map[string]string, selfClosing bool
 	if c.form != nil {
 		c.stack[len(c.stack)-1].sub = sub
 		c.formOpen(name, attrs)
+		if e := &c.stack[len(c.stack)-1]; name == "q" && flags&fMark != 0 && e.formOwn {
+			m := &c.openMarks[len(c.openMarks)-1]
+			m.before, m.after = e.form.before, e.form.after
+		}
 	}
 }
 
@@ -897,28 +968,31 @@ func (c *converter) text(s string) {
 				}
 				continue
 			case '\t':
-				c.spaces += 4
+				c.gap = append(c.gap, ' ', ' ', ' ', ' ')
 				continue
 			case ' ':
-				c.spaces++
+				c.gap = append(c.gap, ' ')
 				continue
 			}
 		}
 
 		switch {
 		case isSpace(r):
-			if c.hasText {
-				c.spaces = 1
-				if (r == '\n' || r == '\r') && c.form != nil && c.keepsLines() {
-					c.formBreak = true
+			if !c.hasText && len(c.gap) == 0 {
+				continue
+			}
+			if n := len(c.gap); n == 0 || c.gap[n-1] != ' ' {
+				c.gap = append(c.gap, ' ')
+			}
+			if (r == '\n' || r == '\r') && c.form != nil && c.keepsLines() {
+				at := len(c.gap) - 1
+				if n := len(c.gapBreaks); n == 0 || c.gapBreaks[n-1] != at {
+					c.gapBreaks = append(c.gapBreaks, at)
 				}
 			}
 		case r == noBreakSpace:
-			if c.hasText || c.pre > 0 {
-				c.nbsp++
-			} else {
-				c.blank = true
-			}
+			c.gap = append(c.gap, r)
+			c.blank = c.blank || !c.hasText && c.pre == 0
 		case fb2text.Invisible(r):
 		default:
 			c.put(r)
@@ -945,7 +1019,7 @@ func (c *converter) put(r rune) {
 			c.kind = fb2text.Paragraph
 		}
 		if c.itemKind != fb2text.NotItem {
-			c.begins, c.number = c.itemKind, c.itemNumber
+			c.begins, c.number, c.countdown = c.itemKind, c.itemNumber, c.itemCountdown
 			c.itemKind = fb2text.NotItem
 		}
 		c.block = c.blockOf()
@@ -957,26 +1031,23 @@ func (c *converter) put(r rune) {
 		}
 	}
 
-	formSpaces := c.form != nil && (c.cellSep || c.spaces > 0 || c.nbsp > 0)
+	formSpaces := c.form != nil && (c.cellSep || len(c.gap) > 0)
 	if formSpaces {
 		c.formSpace()
 	}
-	switch {
-	case c.cellSep:
+	if c.cellSep {
 		c.cur.WriteByte(' ')
-	case c.spaces > 0:
-		if c.formBreak {
-			c.curBreaks = append(c.curBreaks, c.cur.Len())
-		}
-		for ; c.spaces > 0; c.spaces-- {
-			c.cur.WriteByte(' ')
-		}
-	default:
-		for ; c.nbsp > 0; c.nbsp-- {
-			c.cur.WriteRune(noBreakSpace)
+	} else {
+		breaks := c.gapBreaks
+		for k, space := range c.gap {
+			if len(breaks) > 0 && breaks[0] == k {
+				c.curBreaks = append(c.curBreaks, c.cur.Len())
+				breaks = breaks[1:]
+			}
+			c.cur.WriteRune(space)
 		}
 	}
-	c.cellSep, c.spaces, c.nbsp, c.formBreak = false, 0, 0, false
+	c.cellSep, c.gap, c.gapBreaks = false, c.gap[:0], c.gapBreaks[:0]
 	if formSpaces {
 		c.stretchEnd = c.cur.Len()
 	}
@@ -999,6 +1070,9 @@ func (c *converter) put(r rune) {
 		if c.openMarks[i].at < 0 {
 			c.openMarks[i].at = len(c.marks)
 			c.marks = append(c.marks, fb2text.Mark{Span: fb2text.Span{Start: c.cur.Len()}, Kind: c.openMarks[i].kind})
+			if m := c.openMarks[i]; m.before != "" || m.after != "" {
+				c.curQuotes = append(c.curQuotes, fb2text.QuoteLook{Mark: m.at, Before: m.before, After: m.after})
+			}
 		}
 	}
 
@@ -1067,13 +1141,14 @@ func (c *converter) flush() {
 			}
 		}
 		// White space after the last word is not written, but for the
-		// non-breaking spaces: they are something the book says, and the
-		// FB2 reader keeps them too, so that the two give the same text
-		// (#160, #195). No part of the line reaches them; the rows shown
-		// leave them out.
-		for ; c.nbsp > 0; c.nbsp-- {
-			c.cur.WriteRune(noBreakSpace)
+		// non-breaking spaces, with the spaces between them: they are
+		// something the book says, and the FB2 reader keeps them too, so
+		// that the two give the same text (#160, #195). No part of the line
+		// reaches them; the rows shown leave them out.
+		for len(c.gap) > 0 && c.gap[len(c.gap)-1] == ' ' {
+			c.gap = c.gap[:len(c.gap)-1]
 		}
+		c.cur.WriteString(string(c.gap))
 		if len(c.pictures) > 0 {
 			n := utf8.RuneCountInString(c.cur.String())
 			for i := range c.pictures {
@@ -1092,10 +1167,10 @@ func (c *converter) flush() {
 	c.counted, c.runes = 0, 0
 	c.emphasis, c.marks, c.links, c.pictures = nil, nil, nil, nil
 	c.block, c.list, c.item, c.endBreak = fb2text.PlainBlock, 0, 0, false
-	c.begins, c.number, c.cellAt = fb2text.NotItem, 0, 0
+	c.begins, c.number, c.countdown, c.cellAt = fb2text.NotItem, 0, 0, 0
 	// a separator owed stays for the line the cell's text goes on in
 	c.hasText, c.emOpen, c.blank = false, false, false
-	c.spaces, c.nbsp = 0, 0
+	c.gap, c.gapBreaks = c.gap[:0], c.gapBreaks[:0]
 }
 
 // lineBreak ends the line; without a line to end it is an empty line.
@@ -1168,10 +1243,13 @@ func (c *converter) emit(line fb2text.Line) {
 		}
 		if line.Text != "" {
 			l = formLine{style: c.form.look(c.curLine), origins: c.curLineOrigins, stretches: c.lineStretches,
-				breaks: c.curBreaks, text: true}
+				breaks: c.curBreaks, quotes: c.curQuotes, text: true}
 		}
-		c.lineStretches, c.curBreaks = nil, nil
+		c.lineStretches, c.curBreaks, c.curQuotes = nil, nil, nil
 		c.lineForm = append(c.lineForm, l)
+	}
+	if line.Begins != fb2text.NotItem && c.countdown > 0 {
+		c.waitingNumbers = append(c.waitingNumbers, countedDown{line: len(c.lines), countdown: c.countdown})
 	}
 	c.lines = append(c.lines, line)
 }
@@ -1218,15 +1296,10 @@ func (c *converter) nextOffset() int {
 	c.runes += utf8.RuneCountInString(c.cur.String()[c.counted:])
 	c.counted = c.cur.Len()
 	offset := c.runes
-	switch {
-	case c.cellSep:
-		offset++
-	case c.spaces > 0:
-		offset += c.spaces
-	default:
-		offset += c.nbsp
+	if c.cellSep {
+		return offset + 1
 	}
-	return offset
+	return offset + len(c.gap)
 }
 
 // trimEmpty removes empty lines from the end of the result. Their pictures

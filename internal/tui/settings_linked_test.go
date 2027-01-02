@@ -119,3 +119,30 @@ func TestSettingsBoxesAfterBookStylesInOneVisit(t *testing.T) {
 		t.Error("the program runs with the boxes")
 	}
 }
+
+// A file whose readerBoxes line overrules the readerBookStyles line above
+// it (#292): the row of readerBookStyles, whose value has the boxes its own
+// line does not name, says that it follows readerBoxes.
+//
+// Goes red if the row says "set in the file", or the explanation "set in the
+// file as boxes looks": the file holds "looks".
+func TestSettingsBookStylesRowNamesTheLaterLine(t *testing.T) {
+	s := openBook(t, bookOptions{conf: "readerBookStyles = looks\nreaderBoxes = on\n"})
+	s.press("s")
+	for name, want := range map[string]string{
+		"readerBookStyles": "readerBookStyles boxes looks follows readerBoxes",
+		"readerBoxes":      "readerBoxes on from the file",
+	} {
+		if got := strings.Join(strings.Fields(strings.Trim(s.settingLine(name), frameVertical)), " "); got != want {
+			t.Errorf("the row is %q, want %q", got, want)
+		}
+	}
+	s.selectSetting("readerBookStyles", "")
+	screen := strings.Join(strings.Fields(strings.Join(s.screen(), " ")), " ")
+	if strings.Contains(screen, "file as boxes looks") {
+		t.Errorf("the explanation says what the file does not hold:\n%s", screen)
+	}
+	if help := strings.Join(s.display.settingsHelp(200), " "); !strings.Contains(help, "Set in the file, the boxes by readerBoxes; change it there.") {
+		t.Errorf("the explanation is %q", help)
+	}
+}

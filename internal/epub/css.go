@@ -16,7 +16,8 @@ import (
 // as an element opens); every declaration, with !important; @media for the
 // screen or all media, @supports for a property the form knows, and the
 // @import rules before the first rule. A selector of another kind is
-// passed over and counted, and the rest of its list stays; other at-rules
+// passed over and counted, as is what is no selector at all, apart, and
+// the rest of its list stays; other at-rules
 // are passed over, @font-face with its font files among them.
 
 // compound is one part of a selector between combinators: an element (""
@@ -75,8 +76,9 @@ type cssSheet struct {
 	// none; each rule is found under one of them, in the order written
 	byID, byClass, byElement, byAttr map[string][]int
 	any                              []int
-	// passed counts the selectors of kinds the form does not read yet
-	passed int
+	// passed counts the selectors of kinds the form does not read yet, and
+	// unparsed what stands in a selector's place and is none
+	passed, unparsed int
 	// need is what the elements must carry for the selectors read to be
 	// matched (needAttrs and the rest, selector.go), and attrs the names of
 	// the attributes they name, in lower case
@@ -217,7 +219,11 @@ func (sheet *cssSheet) read(text string, top bool) {
 			sel, ok, styles := parseSelector(text)
 			if !ok {
 				if text != "" {
-					sheet.passed++
+					if isSelector(text) {
+						sheet.passed++
+					} else {
+						sheet.unparsed++
+					}
 					// a pseudo-element styles no element, so shows none
 					sheet.undoAny = sheet.undoAny || styles && showing(decls)
 				}
@@ -340,6 +346,33 @@ func splitDecls(body string) []string {
 	return append(out, body[start:])
 }
 
+// vendorPrefixes are the beginnings of a name that a program or a standard
+// gave a property, or a value, before CSS had it.
+var vendorPrefixes = []string{"-webkit-", "-moz-", "-ms-", "-o-", "-epub-"}
+
+// withoutVendor returns a name without the vendor prefix it begins with; ok
+// is false for one that has none.
+func withoutVendor(name string) (plain string, ok bool) {
+	for _, prefix := range vendorPrefixes {
+		if plain, ok := strings.CutPrefix(name, prefix); ok {
+			return plain, true
+		}
+	}
+	return name, false
+}
+
+// expandAny is expand, and reads a property in a vendor's form as the plain
+// one where the form reads that; another is carried under its own name.
+func expandAny(name, value string) []decl {
+	if plain, ok := withoutVendor(name); ok && knownProperty(plain) {
+		out := expand(plain, value)
+		if len(out) == 0 || !strings.HasPrefix(out[0].key, "other:") {
+			return out
+		}
+	}
+	return expand(name, value)
+}
+
 // parseDecls reads the declarations of a rule or a style attribute.
 func parseDecls(body string) []decl {
 	var out []decl
@@ -361,7 +394,7 @@ func parseDecls(body string) []decl {
 		if name == "" || value == "" {
 			continue
 		}
-		for _, x := range expand(name, value) {
+		for _, x := range expandAny(name, value) {
 			x.important = important
 			out = append(out, x)
 		}
@@ -508,7 +541,17 @@ func expand(name, value string) []decl {
 	case "border-style", "border-width", "border-color":
 		suffix := name[len("border"):]
 		return readSides(sideKeys("border", suffix), lower, nil)
-	case "display", "visibility", "position", "white-space", "page-break-before",
+	case "white-space":
+		// -moz-pre-wrap, -o-pre-wrap and -pre-wrap, written for programs
+		// older than the plain word, often after it
+		if strings.HasSuffix(lower, "-pre-wrap") {
+			lower = "pre-wrap"
+		}
+		if isWord(lower) {
+			return one("white-space", lower)
+		}
+		return nil
+	case "display", "visibility", "position", "page-break-before",
 		"break-before", "page-break-after", "break-after", "list-style-type":
 		if isWord(lower) {
 			return one(propertyKeys[name], lower)

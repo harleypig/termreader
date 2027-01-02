@@ -130,10 +130,11 @@ type Line struct {
 	// (EPUB <li>), and of which kind of list; NotItem for every other line,
 	// an item's later paragraphs included. Number is that item's number in
 	// its list: the list's start (EPUB <ol start>), else 1, counted on by
-	// one for each item, in a list of either kind; 0 where Begins is
-	// NotItem. The text holds no marker: FormatLayout draws one before it
-	// (ItemMarker, Layout.ListStyle). Both lie in the padding after Block,
-	// so a line is no larger for them.
+	// one for each item, in a list of either kind, an item's own value
+	// (<li value>) counted on from, and counted down in a list that is
+	// reversed; 0 where Begins is NotItem. The text holds no marker:
+	// FormatLayout draws one before it (ItemMarker, Layout.ListStyle). Both
+	// lie in the padding after Block, so a line is no larger for them.
 	Begins ListKind
 	Number int32
 	// List and Item tell which list and which item of it the line stands

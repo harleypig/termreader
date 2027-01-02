@@ -64,12 +64,12 @@ func (s *Session) layout(width int) int {
 // with marks of the book's tags or, where the looks part of
 // readerBookStyles is on and the book was read with them, of its styles
 // (looks.go), each paragraph where the book's styles ask it to stand and
-// what they add before and after a block and the markers of a list's items
-// where the layout part is on (place.go, scenes.go, markers.go), without
-// the lines it leaves out where the hidden part is on, with the space
-// between paragraphs and
-// the margin in a box,
-// and with the addresses of its links where readerLinks is on (links.go).
+// what they add before and after a block, the markers of a list's items and
+// a quotation without its quotation marks where the layout part is on
+// (place.go, scenes.go, markers.go), without the lines it leaves out where
+// the hidden part is on, with the space between paragraphs and the margin
+// in a box, and with the addresses of its links where readerLinks is on
+// (links.go).
 func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	layout := fbutils.Layout{
 		Width: width, Justify: s.conf.Justify, Space: s.conf.ParagraphSpace, BoxMargin: s.conf.Margin,
@@ -86,13 +86,23 @@ func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	if s.conf.BookStyles.Layout() && book.listStyles != nil {
 		layout.ListStyle = book.listStyleOf
 	}
-	if s.conf.BookStyles.Hidden() && book.hidden != nil {
-		layout.Hide = book.hiddenOf
+	if s.conf.BookStyles.Layout() && book.unquoted != nil {
+		layout.Unquoted = book.unquotedOf
 	}
+	layout.Hide = s.hides(book)
 	if s.conf.Links {
 		layout.Links = book.linksShown
 	}
 	return fbutils.FormatLayout(s.shownLines(book), layout)
+}
+
+// hides returns what tells the lines of a book its styles leave out
+// (fbutils.Layout.Hide), nil where the settings show them or there are none.
+func (s *Session) hides(book *Book) func(line int) bool {
+	if s.conf.BookStyles.Hidden() && book.hidden != nil {
+		return book.hiddenOf
+	}
+	return nil
 }
 
 // shownRows returns the number of lines of the book the reader shows at

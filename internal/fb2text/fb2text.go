@@ -1215,6 +1215,11 @@ type Layout struct {
 	// quotation (drawn.go), is drawn whatever the layout; the lines are not
 	// changed, and the places of the rows are those of the book's own text.
 	ListStyle func(line int) (style string, ok bool)
+	// Unquoted, where not nil, tells for a mark of the kind Quoted, by the
+	// index of its line and its own in Line.Marks, whether its opening and
+	// its closing quotation mark are not drawn, as a book's styles may ask
+	// (q::before { content: "" }).
+	Unquoted func(line, mark int) (open, close bool)
 }
 
 // FormatLayout is FormatRows with the space between paragraphs and the
