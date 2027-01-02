@@ -2,10 +2,12 @@ name: Cross-platform
 
 # Builds and tests on every supported operating system. Not run on pull
 # requests (#22): pull requests are tested on Linux only. So that a break on
-# Windows or macOS is noticed before a release, it runs once a week; start it
-# manually as well before a release, or push a version tag. A run after each
-# merge that touches code for one system would miss most of that code: it is
-# in files for all systems, behind runtime.GOOS.
+# Windows or macOS is noticed before a release, it runs once a week. Before a
+# release, start it manually on master and wait for it to pass, then tag: the
+# run a version tag starts is a second check, not the gate (see
+# docs/RELEASING.md). A run after each merge that touches code for one system
+# would miss most of that code: it is in files for all systems, behind
+# runtime.GOOS.
 
 on:
   schedule:
