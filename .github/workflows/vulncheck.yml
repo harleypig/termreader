@@ -15,12 +15,19 @@ on:
 permissions:
   contents: read
 
+# A download of the Go cache that hangs is given up after two minutes (ten by
+# default), and the job goes on without the cache. It takes a few seconds.
+env:
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+
 jobs:
   govulncheck:
     name: govulncheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v7
         with:
@@ -28,5 +35,8 @@ jobs:
           # whose standard library has known vulnerabilities fixed since
           go-version: stable
 
+      # Pinned, as staticcheck is in ci.yml: a new release of the tool is
+      # taken on purpose. What it checks against does not age with it: the
+      # database is read anew on each run.
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

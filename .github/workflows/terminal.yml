@@ -16,8 +16,16 @@ on:
 permissions:
   contents: read
 
+# A download of the Go cache that hangs is given up after two minutes (ten by
+# default), and the job goes on without the cache. It takes a few seconds.
+env:
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
+
+# A new push to a pull request cancels the run of the one before. Any other
+# run has a group of its own: in one group for master, a merge would cancel
+# the run of the merge before it, or the one that waits for its turn.
 concurrency:
-  group: terminal-${{ github.ref }}
+  group: terminal-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -58,6 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v7
         with:
@@ -100,6 +110,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@v7
         with:
