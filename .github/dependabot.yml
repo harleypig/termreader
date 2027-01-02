@@ -1,9 +1,15 @@
 version: 2
+
+# cooldown: a release is proposed only once it is a week old (Dependabot's
+# own default is three days), so that one withdrawn soon after it came out is
+# not taken. Security updates do not wait.
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       go-modules:
         patterns: ["*"]
@@ -12,6 +18,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]

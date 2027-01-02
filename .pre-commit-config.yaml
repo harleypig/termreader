@@ -135,3 +135,20 @@ repos:
         entry: scripts/ci/duplicate-helpers.sh
         files: '(\.go|^scripts/ci/duplicate-helpers\.(sh|allow))$'
         pass_filenames: false
+
+      # CI: only here. The script decides that tests are left out after a
+      # merge, so a fault in it is one that nothing else would show.
+      - id: already-tested-check
+        name: the check of already-tested.sh
+        language: system
+        entry: scripts/ci/already-tested-check.sh
+        files: '^scripts/ci/already-tested(-check)?\.sh$'
+        pass_filenames: false
+
+      # CI: only here. It takes some 10 s.
+      - id: fuzz-check
+        name: the check of fuzz.sh and fuzz-list.sh
+        language: system
+        entry: scripts/ci/fuzz-check.sh
+        files: '^scripts/ci/fuzz(-list|-check)?\.sh$'
+        pass_filenames: false
