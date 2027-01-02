@@ -1,8 +1,10 @@
 package epub
 
 import (
+	"encoding/binary"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 // The charset of a stylesheet (#292): a byte order mark, then what @charset
@@ -47,5 +49,26 @@ func TestBoxSheetCharset(t *testing.T) {
 	css := "@charset \"iso-8859-1\";.n\xe9{border:1px solid}"
 	if got := boxLines(t, styledBook(t, css, body)); got != boxedTwo {
 		t.Errorf("lines:\n%s\nwant:\n%s", got, boxedTwo)
+	}
+}
+
+// The boxes read a stylesheet in UTF-16 that begins with a byte order mark,
+// in either order of the bytes, as the form does (#292).
+//
+// Falsifier: the boxes left to read the bytes as UTF-8, where every letter
+// has a NUL beside it and no rule is found, or one order taken for the other.
+func TestBoxSheetUTF16(t *testing.T) {
+	for name, order := range map[string]binary.AppendByteOrder{
+		"little endian": binary.LittleEndian, "big endian": binary.BigEndian,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var css []byte
+			for _, u := range utf16.Encode([]rune("\ufeff.n { border: 1px solid }")) {
+				css = order.AppendUint16(css, u)
+			}
+			if got := boxLines(t, styledBook(t, string(css), twoParagraphs)); got != boxedTwo {
+				t.Errorf("lines:\n%s\nwant:\n%s", got, boxedTwo)
+			}
+		})
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/harleypig/termreader/internal/fb2text"
 	"github.com/harleypig/termreader/internal/testsupport"
@@ -262,37 +261,61 @@ func TestFormBounds(t *testing.T) {
 	})
 	// Rules that all match every paragraph spend the work, which stops
 	// within its bound; the bound is lowered here so that the race detector
-	// does not make the test slow, and the counter is what the test pins.
-	// At the real bound, 30,000 such rules over 3,000 paragraphs stopped in
-	// 0.4 s (2026-12-04). Falsifier: a matching rule or a style attribute not
-	// counted, or the count not checked before a step.
+	// does not make the test slow. At the real bound, 30,000 such rules over
+	// 3,000 paragraphs stopped in 0.4 s (2026-12-04).
+	//
+	// No time is measured, which would tell how busy the machine is: a
+	// paragraph costs at least its matching rules at declWork each, so the
+	// bound allows only so many paragraphs a look of the rules or of their
+	// style attribute, and work that is not counted gives it to more.
+	// Falsifier: a matching rule counted for nothing or as one look-up, a
+	// style attribute not counted and so read past the bound, or the count
+	// not checked before a step.
 	t.Run("work", func(t *testing.T) {
 		old := maxFormWork
 		maxFormWork = 1 << 20
 		defer func() { maxFormWork = old }()
+		const rules, paragraphs = 2000, 300
 		var css strings.Builder
-		for i := range 2000 {
-			fmt.Fprintf(&css, "div p.x { margin-left: %dpx }\n", i)
+		for i := range rules {
+			fmt.Fprintf(&css, "div p.x { margin-left: %dpx }\n", i+1)
 		}
 		// each paragraph's own style attribute, so that none takes the look
 		// of one before it (formMemo) and each is matched
 		var body strings.Builder
-		for i := range 300 {
+		for i := range paragraphs {
 			fmt.Fprintf(&body, `<div><div><p class="x" style="color: red; z-index: %d">Text.</p></div></div>`, i)
 		}
 		doc := []byte(`<html><head><style>` + css.String() + `</style></head><body>` + body.String() + `</body></html>`)
 		form := &formBook{table: fb2text.NewStyles(), sheets: func(string, string) []*cssSheet { return nil }}
-		start := time.Now()
-		convertDocumentForm(doc, true, &boxFinder{}, form)
+		got := convertDocumentForm(doc, true, &boxFinder{}, form)
 		if !form.spent || form.work > maxFormWork {
 			t.Errorf("spent %v, work %d of %d", form.spent, form.work, maxFormWork)
 		}
 		if !strings.Contains(fmt.Sprint(form.table.PassedOver), "work of matching") {
 			t.Errorf("passed over %v, want the work", form.table.PassedOver)
 		}
-		// room for a runner many times slower than this machine
-		if d := time.Since(start); d > 30*time.Second {
-			t.Errorf("took %v", d)
+
+		var byRules, byAttribute int
+		for _, f := range got.forms {
+			s := form.table.Table[f.Style]
+			if s.Margin[3].Said {
+				byRules++
+			}
+			if s.Color != "" {
+				byAttribute++
+			}
+		}
+		// one more than are paid for in full: the one the work ends in
+		most := maxFormWork/(rules*declWork) + 1
+		if most >= paragraphs {
+			t.Fatalf("the bound allows %d paragraphs, and the book has %d: nothing is tested", most, paragraphs)
+		}
+		if byRules < 1 || byRules > most {
+			t.Errorf("%d paragraphs have the look of the rules, want 1 to %d", byRules, most)
+		}
+		if byAttribute < 1 || byAttribute > most {
+			t.Errorf("%d paragraphs have the look of their style attribute, want 1 to %d", byAttribute, most)
 		}
 	})
 	t.Run("looks", func(t *testing.T) {
