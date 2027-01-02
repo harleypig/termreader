@@ -1,7 +1,9 @@
 name: CI
 
-# Runs on every pull request. Tests on all operating systems are in
-# cross-platform.yml, which runs once a week and before a release.
+# Runs on every pull request, and on master after a merge unless the pull
+# request's run already tested the same content (#309). Tests on all operating
+# systems are in cross-platform.yml, which runs once a week and before a
+# release.
 
 on:
   push:
@@ -16,8 +18,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Only on a push to master: on a pull request this job is skipped and the
+  # others run. They are left out only when it answers true, so a failure
+  # here means that they run; continue-on-error, so that it does not mark a
+  # commit as failed whose tests passed.
+  #
+  # Leaving the others out takes no Go cache away from pull requests, which
+  # restore the one saved on master: vulncheck.yml and terminal.yml run on
+  # the same push and save it under the same key.
+  already-tested:
+    name: Already tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.answer.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for a pull request that tested this content
+        id: answer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/already-tested.sh "$GITHUB_SHA"
+
   test:
     name: Test
+    needs: already-tested
+    # !cancelled(): without it, this job is skipped when already-tested was
+    # skipped or failed
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -126,6 +161,8 @@ jobs:
 
   tidy:
     name: go.mod is tidy
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -143,6 +180,8 @@ jobs:
   # rather than on a contributor's commit. Not a required check.
   pre-commit:
     name: pre-commit
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
