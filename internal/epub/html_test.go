@@ -171,7 +171,7 @@ func TestConvertHTML(t *testing.T) {
 		{"hidden", `<p hidden="hidden">no</p><div hidden><p>no</p></div><p>a<span style="DISPLAY : none">no</span>b<i style="color:red; display:none;">no</i></p><p style="display:block">yes</p>`,
 			[]string{"ab", "yes"}},
 		// kept, for the caller to hide by the form of the styles
-		// (TestInlineHiddenAsByClass)
+		// (TestInlineHiddenBlockAsByClass in internal/app)
 		{"a block hidden by its style attribute", `<p>one</p><p style="display:none">two</p>`, []string{"one", "two"}},
 		{"page breaks", `<p>before <span epub:type="pagebreak" title="12" id="p12">12</span>after<span epub:type="pagebreak" id="p13"/>.</p>`, []string{"before after."}},
 		{"navigation document", `<nav epub:type="toc"><h1>Contents</h1><ol><li><a href="c1.xhtml">One</a></li><li><a href="c2.xhtml">Two</a></li></ol></nav>` +

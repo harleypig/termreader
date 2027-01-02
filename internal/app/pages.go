@@ -65,11 +65,11 @@ func (s *Session) layout(width int) int {
 // readerBookStyles is on and the book was read with them, of its styles
 // (looks.go), each paragraph where the book's styles ask it to stand and
 // what they add before and after a block, the markers of a list's items and
-// a quotation without its quotation marks where the layout part is on (place.go, scenes.go, markers.go), without
-// the lines it leaves out where the hidden part is on, with the space
-// between paragraphs and
-// the margin in a box,
-// and with the addresses of its links where readerLinks is on (links.go).
+// a quotation without its quotation marks where the layout part is on
+// (place.go, scenes.go, markers.go), without the lines it leaves out where
+// the hidden part is on, with the space between paragraphs and the margin
+// in a box, and with the addresses of its links where readerLinks is on
+// (links.go).
 func (s *Session) formatRows(book *Book, width int) ([]fbutils.Row, error) {
 	layout := fbutils.Layout{
 		Width: width, Justify: s.conf.Justify, Space: s.conf.ParagraphSpace, BoxMargin: s.conf.Margin,
